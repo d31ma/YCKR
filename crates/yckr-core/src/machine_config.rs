@@ -4,6 +4,7 @@ mod gradle_toolchain;
 mod home_toolchain;
 mod kotlin_toolchain;
 mod machine_cache_settings;
+mod machine_engines;
 mod machine_handler_settings;
 mod machine_launcher_settings;
 mod machine_toolchains;
@@ -12,6 +13,7 @@ mod webview2_toolchain;
 
 use crate::failure::{Failure, diagnostic};
 use machine_cache_settings::MachineCacheSettings;
+use machine_engines::MachineEngines;
 use machine_handler_settings::MachineHandlerSettings;
 use machine_launcher_settings::MachineLauncherSettings;
 use machine_toolchains::MachineToolchains;
@@ -35,6 +37,8 @@ pub struct MachineConfig {
     toolchains: MachineToolchains,
     #[serde(default)]
     handlers: MachineHandlerSettings,
+    #[serde(default)]
+    engines: MachineEngines,
 }
 
 impl Default for MachineConfig {
@@ -45,6 +49,7 @@ impl Default for MachineConfig {
             launcher: MachineLauncherSettings::default(),
             toolchains: MachineToolchains::default(),
             handlers: MachineHandlerSettings::default(),
+            engines: MachineEngines::default(),
         }
     }
 }
@@ -55,7 +60,7 @@ impl MachineConfig {
     pub const FILE_NAME: &'static str = "config.json";
     pub const SHOWN_PATH: &'static str = "~/.yckr/config.json";
     const FAILURE_CODE: u16 = 1504;
-    const FIX_HELP: &'static str = "Correct ~/.yckr/config.json (on Windows %USERPROFILE%\\.yckr\\config.json), or remove it to use the defaults. The file accepts only the keys yckr knows, and it never holds a secret.";
+    const FIX_HELP: &'static str = "Correct ~/.yckr/config.json (on Windows %USERPROFILE%\\.yckr\\config.json), or remove it to use the defaults. The file accepts only the keys yckr knows, engines accepts only kwyckr, kyckr and byckr with absolute paths, and the file never holds a secret.";
     #[cfg(windows)]
     const HOME_VARIABLE: &'static str = "USERPROFILE";
     #[cfg(not(windows))]
@@ -71,6 +76,7 @@ impl MachineConfig {
         let config = Self::parse(text.as_deref(), &path)?;
         config.check_format(&path)?;
         config.check_release_base(&path)?;
+        config.check_engine_paths(&path)?;
         Ok(config)
     }
 
@@ -155,6 +161,21 @@ impl MachineConfig {
     }
 
     #[must_use]
+    pub fn kwyckr_engine(&self) -> Option<&Path> {
+        self.engines.kwyckr.as_deref()
+    }
+
+    #[must_use]
+    pub fn kyckr_engine(&self) -> Option<&Path> {
+        self.engines.kyckr.as_deref()
+    }
+
+    #[must_use]
+    pub fn byckr_engine(&self) -> Option<&Path> {
+        self.engines.byckr.as_deref()
+    }
+
+    #[must_use]
     pub fn handler_compile_seconds(&self) -> Option<u64> {
         self.handlers.compile_seconds.map(NonZeroU64::get)
     }
@@ -213,6 +234,17 @@ impl MachineConfig {
             "launcher.releaseBase in the machine settings file {} holds a user name or a password. {} never holds a secret; remove them from the address.",
             path.display(),
             Self::SHOWN_PATH
+        )))
+    }
+
+    fn check_engine_paths(&self, path: &Path) -> Result<(), Failure> {
+        let Some((name, engine)) = self.engines.first_relative() else {
+            return Ok(());
+        };
+        Err(Self::failure(format!(
+            "engines.{name} in the machine settings file {} is the relative path {}. Write the absolute path of the {name} executable.",
+            path.display(),
+            engine.display()
         )))
     }
 
@@ -425,6 +457,56 @@ mod tests {
         let message =
             refusal(r#"{"format": 1, "launcher": {"releaseBase": "https://robot@example.com"}}"#);
         assert!(message.contains("user name or a password"), "{message}");
+    }
+
+    fn engines_file(engines: &serde_json::Value) -> String {
+        serde_json::json!({ "format": 1, "engines": engines }).to_string()
+    }
+
+    #[test]
+    fn every_engine_key_is_read_as_an_absolute_path() {
+        let tools = tempfile::tempdir().expect("tools");
+        let kwyckr = tools.path().join("kwyckr");
+        let kyckr = tools.path().join("kyckr");
+        let byckr = tools.path().join("byckr");
+        let config = loaded(&engines_file(&serde_json::json!({
+            "kwyckr": kwyckr, "kyckr": kyckr, "byckr": byckr
+        })));
+        assert_eq!(config.kwyckr_engine(), Some(kwyckr.as_path()));
+        assert_eq!(config.kyckr_engine(), Some(kyckr.as_path()));
+        assert_eq!(config.byckr_engine(), Some(byckr.as_path()));
+    }
+
+    #[test]
+    fn engines_are_empty_by_default() {
+        let config = loaded(r#"{"format": 1, "engines": {}}"#);
+        assert_eq!(config, MachineConfig::default());
+        assert_eq!(config.kyckr_engine(), None);
+    }
+
+    #[test]
+    fn a_relative_engine_path_is_refused_with_its_name() {
+        let message = refusal(&engines_file(&serde_json::json!({"kyckr": "bin/kyckr"})));
+        assert!(message.contains("engines.kyckr"), "{message}");
+        assert!(message.contains("relative path bin/kyckr"), "{message}");
+        assert!(
+            message.contains("absolute path of the kyckr executable"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn an_unknown_engine_name_is_refused_by_name() {
+        let tools = tempfile::tempdir().expect("tools");
+        let message = refusal(&engines_file(&serde_json::json!({"ty": tools.path()})));
+        assert!(message.contains("unknown field `ty`"), "{message}");
+        assert!(message.contains("YC1504"), "{message}");
+    }
+
+    #[test]
+    fn an_engine_path_that_is_not_text_is_refused() {
+        let message = refusal(r#"{"format": 1, "engines": {"byckr": 5}}"#);
+        assert!(message.contains("is not valid"), "{message}");
     }
 
     #[test]
