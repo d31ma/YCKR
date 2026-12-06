@@ -178,7 +178,7 @@ impl<'a> ModelMapping<'a> {
     pub fn required_fields(source: &str, target: &str, missing: &[String]) -> Result<(), String> {
         if !missing.is_empty() {
             return Err(format!(
-                "{target} has fields that {source} does not have: {}. Tachyon never leaves a target field unset: give {source} the same field, or add a Convert entry for each (a source path, or a constant such as null)",
+                "{target} has fields that {source} does not have: {}. yckr never leaves a target field unset: give {source} the same field, or add a Convert entry for each (a source path, or a constant such as null)",
                 missing.join(", ")
             ));
         }

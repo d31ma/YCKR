@@ -72,7 +72,7 @@ pub(super) fn validate_error_source(path: &Path, source: &str) -> Result<(), Fai
         return Err(input.failure(
             0,
             "Application error types are plain native types, not annotated providers",
-            "Keep the error declaration here without Tachyon annotations. Put @ErrorHandler on its handler in server/controllers.",
+            "Keep the error declaration here without yckr annotations. Put @ErrorHandler on its handler in server/controllers.",
         ));
     }
     let mut parser = Parser::new(&input, &tokens);
@@ -1016,13 +1016,13 @@ impl<'a, 'b> Parser<'a, 'b> {
             return self.input.failure(
                 0,
                 format!("Found type '{name}'; Go root middleware declares type Middleware with Before(request) and After(request)"),
-                "Rename the type to Middleware. Move the code that runs before the route into its Before method and the code that runs after it into its After method. Tachyon calls both for every request, whatever its HTTP method. A missing Before or After lets the request pass.",
+                "Rename the type to Middleware. Move the code that runs before the route into its Before method and the code that runs after it into its After method. yckr calls both for every request, whatever its HTTP method. A missing Before or After lets the request pass.",
             );
         }
         self.input.failure(
             0,
             format!("Found class '{name}'; root middleware declares class Middleware with before(request) and after(request)"),
-            "Rename the class to Middleware. Move the code that runs before the route into before(request) and the code that runs after it into after(request). Tachyon calls both for every request, whatever its HTTP method. A missing before or after lets the request pass.",
+            "Rename the class to Middleware. Move the code that runs before the route into before(request) and the code that runs after it into after(request). yckr calls both for every request, whatever its HTTP method. A missing before or after lets the request pass.",
         )
     }
 }

@@ -25,7 +25,7 @@ impl Topics {
     pub const MISSING_CODE: u16 = 1322;
     pub const ANNOTATION: &'static str = "Topic";
     pub const HELP: &'static str = "Write @Topic on its own line above a model in a models folder, for example 'server/models/OrderPlaced.py'. JavaScript writes it inside the model's @typedef block (ADR 0061).";
-    pub const MISSING_HELP: &'static str = "Tachyon refuses every topic stream by default (ADR 0061, ADR 0068). Next to @Topic, write @Public when anyone may read the topic stream, @SignedIn when any signed-in user may read it, or @Allow(Role) when only some roles may read it.";
+    pub const MISSING_HELP: &'static str = "yckr refuses every topic stream by default (ADR 0061, ADR 0068). Next to @Topic, write @Public when anyone may read the topic stream, @SignedIn when any signed-in user may read it, or @Allow(Role) when only some roles may read it.";
     pub const ACCESS_HELP: &'static str = "Write one of @Public, @SignedIn or @Allow(Role) next to @Topic on the server model, in the spelling of its language: for example `// @SignedIn` in Go, `/** @SignedIn */` in TypeScript, `#[SignedIn]` in Rust, `[SignedIn]` in C# and `@signed_in` in Python (ADR 0061).";
     pub const CLIENT_ACCESS: &'static str = "A page cannot decide who reads a topic. Write the access rule on the server model of this topic, in server/models";
 

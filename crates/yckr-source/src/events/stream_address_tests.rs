@@ -220,10 +220,10 @@ fn a_stream_event_name_must_be_a_plain_name_that_tachyon_does_not_read_itself() 
     let root = StreamAddress::project();
     let template = StreamAddress::CLIENTS[1].1;
     for (arguments, said) in [
-        (r#"{"event": "message"}"#, "Tachyon reads those itself"),
-        (r#"{"event": "heartbeat"}"#, "Tachyon reads those itself"),
-        (r#"{"event": "end"}"#, "Tachyon reads those itself"),
-        (r#"{"event": "error"}"#, "Tachyon reads those itself"),
+        (r#"{"event": "message"}"#, "yckr reads those itself"),
+        (r#"{"event": "heartbeat"}"#, "yckr reads those itself"),
+        (r#"{"event": "end"}"#, "yckr reads those itself"),
+        (r#"{"event": "error"}"#, "yckr reads those itself"),
         (r#"{"event": "1state"}"#, "starts with a letter"),
         (r#"{"event": "state/now"}"#, "starts with a letter"),
         (r#"{"event": ""}"#, "starts with a letter"),

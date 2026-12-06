@@ -35,7 +35,7 @@ impl GoSharedCode {
         if crate::annotation_layout::has_framework_annotation(relative, source)? {
             return Err(Self::failure(
                 &portable,
-                format!("'{portable}' is plain shared code and cannot carry a Tachyon annotation."),
+                format!("'{portable}' is plain shared code and cannot carry a yckr annotation."),
             ));
         }
         let code = yckr_core::source_mask::masked_source(relative, source)?;

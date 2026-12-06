@@ -102,7 +102,7 @@ impl<'a> ContractCheck<'a> {
         let role = declaration.role;
         let spelled = Messages::spelled(self.form.language, role.marker);
         let message = format!(
-            "{} is a {spelled} that names no Entity. A Store names the Entity it keeps as its first argument, followed by its options (fields, defaultSize and maxSize), and Tachyon generates each query. Move other logic into a service.",
+            "{} is a {spelled} that names no Entity. A Store names the Entity it keeps as its first argument, followed by its options (fields, defaultSize and maxSize), and yckr generates each query. Move other logic into a service.",
             declaration.name
         );
         let missing = [role.names_entity, declaration.names_entity] == [true, false];
@@ -200,7 +200,7 @@ impl<'a> ContractCheck<'a> {
         ] == [true, true];
         let noun = role.noun;
         let message = format!(
-            "{name} holds `{text}`. Tachyon creates the behavior context of a {noun} itself, and a {noun} keeps no other state. {}",
+            "{name} holds `{text}`. yckr creates the behavior context of a {noun} itself, and a {noun} keeps no other state. {}",
             role.no_implementation
         );
         ([member.method, type_only] == [false, false]).then_some((member.start, message))

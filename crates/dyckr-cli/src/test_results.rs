@@ -13,7 +13,7 @@ pub struct TestResults {
 }
 
 impl TestResults {
-    const TY_PRODUCT: &'static str = "ty";
+    const BACKEND_COMMAND: &'static str = "yckr --k";
     const CLIENT_HINT: &'static str = "Fix the reported cases.";
 
     #[must_use]
@@ -55,13 +55,15 @@ impl TestResults {
         if self.failed == 0 {
             return Ok(self.calls);
         }
-        Err(Self::failed_cases(Self::handler_hint(Self::TY_PRODUCT)))
+        Err(Self::failed_cases(Self::handler_hint(
+            Self::BACKEND_COMMAND,
+        )))
     }
 
     pub fn finish(&self, project: &Path, coverage: bool) -> Result<(), Failure> {
         self.print_summary();
         self.write_record(project)?;
-        self.verdict(project, coverage, Self::handler_hint(Self::TY_PRODUCT))
+        self.verdict(project, coverage, Self::handler_hint(Self::BACKEND_COMMAND))
     }
 
     pub fn finish_client(&self, project: &Path, coverage: bool) -> Result<(), Failure> {

@@ -11,7 +11,7 @@ impl StreamEventName {
     const NAME_MARKS: &'static [u8; 3] = b".-_";
     const RESERVED: [&'static str; 4] = ["message", "end", "error", "heartbeat"];
     const FORM: &'static str = "event names the server-sent event type that carries the messages, the text after `event:` in the stream, such as \"state\". A name starts with a letter and has at most 64 letters, digits, dots, dashes and underscores. Leave event out for messages without a name";
-    const TAKEN: &'static str = "event cannot be \"message\", \"end\", \"error\" or \"heartbeat\": Tachyon reads those itself. Leave event out for messages without a name";
+    const TAKEN: &'static str = "event cannot be \"message\", \"end\", \"error\" or \"heartbeat\": yckr reads those itself. Leave event out for messages without a name";
 
     pub fn read(value: &Value) -> Result<Self, String> {
         let name = value

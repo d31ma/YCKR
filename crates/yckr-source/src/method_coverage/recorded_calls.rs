@@ -267,7 +267,7 @@ impl RecordedCalls {
                 path.display()
             ),
             Some(String::from(
-                "Keep .tachyon/coverage a regular directory inside the project that ty can write.",
+                "Keep .tachyon/coverage a regular directory inside the project that yckr can write.",
             )),
             None,
         ))

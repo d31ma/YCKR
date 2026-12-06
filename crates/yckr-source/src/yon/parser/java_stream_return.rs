@@ -41,7 +41,7 @@ impl JavaStreamReturn {
     fn wrong_return(input: &Input<'_>) -> String {
         let language = Self::LANGUAGES[usize::from(GroovySource::is_groovy(input.path))];
         format!(
-            "A {language} @StreamRoute method returns java.util.stream.Stream<T> or java.util.Iterator<T>, so Tachyon can send each value as one event"
+            "A {language} @StreamRoute method returns java.util.stream.Stream<T> or java.util.Iterator<T>, so yckr can send each value as one event"
         )
     }
 }

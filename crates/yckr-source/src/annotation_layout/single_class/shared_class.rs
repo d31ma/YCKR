@@ -18,7 +18,7 @@ impl SharedClass {
         if tokens.has_framework_marker() {
             return Err(input.failure(
                 0,
-                "Shared code cannot carry a Tachyon annotation",
+                "Shared code cannot carry a yckr annotation",
                 "Put an annotated class in its server role folder. Keep one plain class and its imports in server/shared/.",
             ));
         }

@@ -16,7 +16,7 @@ impl CppYonErrorType {
     const FOLDER: &'static str = "server/errors";
     const BASE_WORDS: [&'static str; 4] = ["public", "protected", "private", "virtual"];
     const PLACE: &'static str = "A C++ error type is one class directly in server/errors, named after its file, for example `class OrderNotFound : public std::runtime_error { public: using std::runtime_error::runtime_error; };`";
-    const PLAIN: &'static str = "A C++ error type is a plain class without Tachyon markers. Put [[ErrorHandler]] on its handler in server/controllers";
+    const PLAIN: &'static str = "A C++ error type is a plain class without yckr markers. Put [[ErrorHandler]] on its handler in server/controllers";
 
     pub fn read(path: &Path, source: &str) -> Result<Self, Failure> {
         let file = CppFile::read(path, source)?;

@@ -8,7 +8,7 @@ pub struct NativeHttp;
 impl NativeHttp {
     const REMOVED: [&str; 4] = ["YonRequest", "YonResponse", "YonJSON", "YonEmpty"];
     const LANGUAGES_THAT_HAD_THEM: [&str; 7] = ["php", "java", "kt", "cs", "rs", "dart", "go"];
-    const MIGRATION: &str = "`ty migrate fix --write` changes the simple cases (docs/adr/0062-yon-uses-native-http-types.md).";
+    const MIGRATION: &str = "`yckr --k migrate fix --write` changes the simple cases (docs/adr/0062-yon-uses-native-http-types.md).";
 
     pub fn request(extension: &str) -> &'static str {
         Self::request_type(extension)
@@ -57,7 +57,7 @@ impl NativeHttp {
         let end = start + name.len();
         Failure::one(diagnostic(
             Failure::yckr_code(2015),
-            format!("'{portable}' uses {name}, which Tachyon removed."),
+            format!("'{portable}' uses {name}, which yckr removed."),
             Some(Self::advice(&YonConvention::extension(source), name)),
             source_span(&portable, start, end),
         ))

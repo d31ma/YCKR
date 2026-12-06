@@ -6,7 +6,7 @@ pub fn config_failure(message: &str) -> Failure {
         Failure::yckr_code(1601),
         message,
         Some(String::from(
-            "Correct client/manifest.json. Its tac member holds Tachyon's settings: origin, application, scripts, styles, cache, metadata and sitemap.",
+            "Correct client/manifest.json. Its tac member holds yckr's settings: origin, application, scripts, styles, cache, metadata and sitemap.",
         )),
         source_span(file_name, 0, file_name.len()),
     ))

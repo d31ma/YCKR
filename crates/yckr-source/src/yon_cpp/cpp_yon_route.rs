@@ -124,7 +124,7 @@ impl<'a> CppYonRoute<'a> {
 
     fn check_static(&self) -> Result<(), Failure> {
         let message = format!(
-            "{} is static, but a C++ route method is an instance method: Tachyon makes one controller object for each request. Remove static",
+            "{} is static, but a C++ route method is an instance method: yckr makes one controller object for each request. Remove static",
             self.member.name
         );
         (!self.member.is_static)

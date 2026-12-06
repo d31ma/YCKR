@@ -382,7 +382,7 @@ impl AnnotationRules {
         Rule::new(
             "Needs",
             Self::FIELD_OR_TYPE,
-            "asks Tachyon to supply an object that this class uses",
+            "asks yckr to supply an object that this class uses",
         )
         .reach(TAC, Self::YON_ROLES)
         .refuses_nullable(),
@@ -685,7 +685,7 @@ impl AnnotationRules {
         Rule::retired(
             "Behaviors",
             "",
-            "Behaviors is a name that Tachyon generates for its own code; it is not an annotation",
+            "Behaviors is a name that yckr generates for its own code; it is not an annotation",
         ),
         Rule::new(
             "RequestRoute",
@@ -755,7 +755,7 @@ impl AnnotationRules {
         Rule::new(
             "StreamRequest",
             Self::METHOD,
-            "means Tachyon keeps a stream of server-sent events open and passes each message to this method",
+            "means yckr keeps a stream of server-sent events open and passes each message to this method",
         )
         .request()
         .instance()
@@ -771,7 +771,7 @@ impl AnnotationRules {
         Rule::new(
             "SocketRequest",
             Self::METHOD,
-            "means Tachyon keeps a WebSocket open and passes each incoming message to this method",
+            "means yckr keeps a WebSocket open and passes each incoming message to this method",
         )
         .request()
         .instance()
@@ -809,7 +809,7 @@ impl AnnotationRules {
         Rule::retired(
             "Stream",
             "StreamRoute",
-            "write @StreamRoute alone instead of @GetRoute and @Stream, and start the method name with 'stream'. `ty migrate fix --write` converts it",
+            "write @StreamRoute alone instead of @GetRoute and @Stream, and start the method name with 'stream'. `yckr --k migrate fix --write` converts it",
         ),
     ];
 

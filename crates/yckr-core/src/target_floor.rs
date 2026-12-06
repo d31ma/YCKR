@@ -206,7 +206,7 @@ impl TargetFloor {
         let oldest = Self::filled(self.system, self.base);
         let platform = self.platform;
         format!(
-            "Manifest {member} is {shown}, below {oldest}, the oldest system the Tachyon {platform} app supports."
+            "Manifest {member} is {shown}, below {oldest}, the oldest system the yckr {platform} app supports."
         )
     }
 
@@ -234,7 +234,7 @@ impl TargetFloor {
         let newest = self.newest_major;
         let platform = self.platform;
         format!(
-            "Manifest {member} is {shown}, above API level {newest}, the newest the Tachyon {platform} app compiles against."
+            "Manifest {member} is {shown}, above API level {newest}, the newest the yckr {platform} app compiles against."
         )
     }
 

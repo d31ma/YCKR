@@ -23,7 +23,7 @@ impl CppModel {
     const TOPIC: &'static str = "Topic";
     const TOPIC_FORM: &'static str = "[[Topic]] goes on a C++ struct or class model with fields, for example `struct [[Topic]] OrderPlaced { int total = 0; };`";
     const DESCRIBED_ALONE: &'static str =
-        "[[Description]] describes a model that has another Tachyon marker, such as [[Checked]]";
+        "[[Description]] describes a model that has another yckr marker, such as [[Checked]]";
     const PURE_ENDS: [&'static str; 4] = [")=0;", ")const=0;", ")noexcept=0;", ")constnoexcept=0;"];
     const REALM: &'static str = "A C++ model goes in client/models or server/models (ADR 0099)";
     const MISSING_ACCESS_CODE: u16 = 1322;

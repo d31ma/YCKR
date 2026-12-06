@@ -564,10 +564,7 @@ fn a_description_is_one_plain_line_beside_another_marker() {
     ) else {
         panic!("a model with only a description was accepted");
     };
-    assert!(
-        alone.to_string().contains("another Tachyon marker"),
-        "{alone}"
-    );
+    assert!(alone.to_string().contains("another yckr marker"), "{alone}");
 }
 
 #[test]

@@ -35,7 +35,7 @@ impl<'a> CppConverter<'a> {
     ];
     const ENTRY_KEYS: [&'static str; 3] = ["target", "source", "constant"];
     const SOURCE: &'static str = "tachyonSource";
-    const NO_IMPLEMENTATION: &'static str = "A Converter has no implementation: Tachyon generates each mapping. A C++ [[Converter]] class declares only methods without a body, for example `Summary toSummary(const Product& product);`";
+    const NO_IMPLEMENTATION: &'static str = "A Converter has no implementation: yckr generates each mapping. A C++ [[Converter]] class declares only methods without a body, for example `Summary toSummary(const Product& product);`";
     const ONE_PARAMETER: &'static str = "A C++ [[Convert]] method takes exactly one named parameter, the value it converts, and returns the new value, not a Task";
     const PLACE: &'static str =
         "[[Convert]] goes on a method of a C++ [[Converter]] class in client/converters";

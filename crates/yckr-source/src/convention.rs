@@ -248,7 +248,7 @@ class MoneyController {
             };
             let rendered = failure.to_string();
             assert!(
-                rendered.contains("which Tachyon removed"),
+                rendered.contains("which yckr removed"),
                 "{path}: {rendered}"
             );
             assert!(rendered.contains(native), "{path}: {rendered}");

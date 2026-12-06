@@ -66,7 +66,7 @@ impl CoverageText {
             return String::new();
         }
         format!(
-            " [name check: no .{} test unit could run here, so ty checks names]",
+            " [name check: no .{} test unit could run here, so yckr checks names]",
             class.language
         )
     }

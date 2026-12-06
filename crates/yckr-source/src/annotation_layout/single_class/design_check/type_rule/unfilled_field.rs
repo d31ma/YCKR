@@ -101,11 +101,11 @@ impl UnfilledField {
             DesignRule::Types,
             at,
             format!(
-                "The field `{name}` in {} has no starting value, and Tachyon does not fill it.",
+                "The field `{name}` in {} has no starting value, and yckr does not fill it.",
                 class.name
             ),
             format!(
-                "Give it a starting value (`{name} = value`) or set it in the constructor or an `@OnStart` method; put `@Needs` above it when Tachyon should fill it. {}",
+                "Give it a starting value (`{name} = value`) or set it in the constructor or an `@OnStart` method; put `@Needs` above it when yckr should fill it. {}",
                 Self::REASON
             ),
         )

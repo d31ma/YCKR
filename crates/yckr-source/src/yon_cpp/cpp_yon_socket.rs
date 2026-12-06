@@ -125,7 +125,7 @@ impl<'a> CppYonSocket<'a> {
         let type_text = CppTypeText::plain(&parameter.type_text);
         let named = [!parameter.name.is_empty(), !type_text.is_empty()] == [true, true];
         let message = format!(
-            "The message parameter of {} needs a name and a model type, so Tachyon can check each message. Write `ChatMessage message`, with the model in server/models/",
+            "The message parameter of {} needs a name and a model type, so yckr can check each message. Write `ChatMessage message`, with the model in server/models/",
             member.name
         );
         named

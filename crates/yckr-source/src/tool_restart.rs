@@ -37,7 +37,7 @@ impl ToolRestart {
     const SETTLE: Duration = Duration::from_millis(500);
     const PROBE_LIMIT: Duration = Duration::from_mins(3);
     const NOTICE_CODE: u16 = 1320;
-    pub const RESTART_MESSAGE: &str = "Tachyon was updated on disk. Restarting the preview…";
+    pub const RESTART_MESSAGE: &str = "yckr was updated on disk. Restarting the preview…";
 
     #[must_use]
     pub fn watch(executable: PathBuf, check_arguments: Vec<OsString>, version: &str) -> Self {
@@ -186,10 +186,8 @@ impl ToolUpdate {
                 "Open pages reload when the new version is ready.",
             )),
             Self::Refused(reason) => Some((
-                format!(
-                    "Tachyon was updated on disk, but the new version does not start: {reason}."
-                ),
-                "The preview keeps running the previous version. Fix the project or rebuild ty, and the preview tries again.",
+                format!("yckr was updated on disk, but the new version does not start: {reason}."),
+                "The preview keeps running the previous version. Fix the project or rebuild yckr, and the preview tries again.",
             )),
         }
     }
@@ -206,7 +204,7 @@ mod tests {
     #[tokio::test]
     async fn an_unchanged_executable_needs_no_restart() {
         let directory = tempfile::tempdir().expect("directory");
-        let executable = directory.path().join("ty");
+        let executable = directory.path().join("yckr");
         fs::write(&executable, "first").expect("executable");
         let restart = ToolRestart::watch(executable, vec![OsString::from("--version")], "test");
         assert_eq!(restart.check(false).await, ToolUpdate::Unchanged);
@@ -216,7 +214,7 @@ mod tests {
     #[tokio::test]
     async fn a_new_executable_that_does_not_start_is_refused_once() {
         let directory = tempfile::tempdir().expect("directory");
-        let executable = directory.path().join("ty");
+        let executable = directory.path().join("yckr");
         fs::write(&executable, "first").expect("executable");
         let restart = ToolRestart::watch(
             executable.clone(),
@@ -240,7 +238,7 @@ mod tests {
     async fn a_new_executable_that_starts_is_restarted_once() {
         use std::os::unix::fs::PermissionsExt as _;
         let directory = tempfile::tempdir().expect("directory");
-        let executable = directory.path().join("ty");
+        let executable = directory.path().join("yckr");
         fs::write(&executable, "#!/bin/sh\nexit 0\n").expect("executable");
         fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).expect("mode");
         let restart = ToolRestart::watch(
@@ -265,7 +263,7 @@ mod tests {
     async fn a_refused_executable_restarts_after_the_project_is_fixed() {
         use std::os::unix::fs::PermissionsExt as _;
         let directory = tempfile::tempdir().expect("directory");
-        let executable = directory.path().join("ty");
+        let executable = directory.path().join("yckr");
         let broken = directory.path().join("broken");
         fs::write(&executable, "#!/bin/sh\nexit 0\n").expect("executable");
         fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).expect("mode");

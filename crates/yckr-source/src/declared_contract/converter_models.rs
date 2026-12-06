@@ -356,7 +356,7 @@ impl<'a> ConverterModels<'a> {
     fn authored_keys(options: &Map<String, Value>) -> Result<(), String> {
         if options.contains_key(Self::MODELS) || options.contains_key("realm") {
             return Err(format!(
-                "{} has no \"{}\" key: Tachyon reads the models from the models folder",
+                "{} has no \"{}\" key: yckr reads the models from the models folder",
                 Self::MARKER,
                 Self::MODELS
             ));

@@ -14,8 +14,8 @@ impl CppBehaviors {
     const CACHE: &'static str = "CacheSettings";
     const PARTITION: &'static str = "default";
     const SHAPES: [&'static str; 3] = [
-        "A Yon C++ method with [[Cached]], [[UpdateCache]], [[ClearCache]], [[Retry]], [[MaxAtOnce]], [[AllOrNothing]] or a [[PageDefaults]] parameter is a synchronous instance method with a body that returns a value or void, not a reference: Tachyon wraps the body",
-        "A C++ method with [[Cached]], [[UpdateCache]], [[ClearCache]], [[Retry]], [[MaxAtOnce]], [[AllOrNothing]] or a [[PageDefaults]] parameter is an instance method with a body that returns a value, void or a Task, not a reference: Tachyon wraps the body. [[AllOrNothing]] goes on a method that returns no Task, because its transaction cannot stay open while the method waits",
+        "A Yon C++ method with [[Cached]], [[UpdateCache]], [[ClearCache]], [[Retry]], [[MaxAtOnce]], [[AllOrNothing]] or a [[PageDefaults]] parameter is a synchronous instance method with a body that returns a value or void, not a reference: yckr wraps the body",
+        "A C++ method with [[Cached]], [[UpdateCache]], [[ClearCache]], [[Retry]], [[MaxAtOnce]], [[AllOrNothing]] or a [[PageDefaults]] parameter is an instance method with a body that returns a value, void or a Task, not a reference: yckr wraps the body. [[AllOrNothing]] goes on a method that returns no Task, because its transaction cannot stay open while the method waits",
         "A C++ [[HTTPClient]] method takes only [[Cached]], [[UpdateCache]] or [[ClearCache]] and [[CacheKey]] parameters next to its request marker; [[Retry]], [[MaxAtOnce]], [[AllOrNothing]] and [[PageDefaults]] belong on a service method",
     ];
     const OPENINGS: [&'static str; 2] = [
@@ -35,7 +35,7 @@ impl CppBehaviors {
     ];
     const NEEDS_CACHED: &'static str =
         "[[CacheKey]] marks a key parameter of a [[Cached]] method; add [[Cached]] to the method";
-    const RETURNS: &'static str = "A C++ [[Cached]] or [[UpdateCache]] method returns the value that Tachyon keeps, so it cannot return void";
+    const RETURNS: &'static str = "A C++ [[Cached]] or [[UpdateCache]] method returns the value that yckr keeps, so it cannot return void";
     const TWICE: &'static str = "Each behavior marker appears once on a C++ method";
     const KEY_FORM: &'static str =
         "[[CacheKey]] takes no arguments: it marks one key parameter of a [[Cached]] method";

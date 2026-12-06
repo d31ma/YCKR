@@ -49,7 +49,7 @@ impl RemoteOrigin {
             return Ok(());
         }
         Err(String::from(
-            "A client path cannot start with /.tachyon/origin/, /.tachyon/reconnect/, /.tachyon/event/ or /.tachyon/query/: Tachyon writes those itself. Name a server with \"origin\" instead, such as @HTTPClient({\"path\": \"/chat\", \"origin\": \"realtime\"})",
+            "A client path cannot start with /.tachyon/origin/, /.tachyon/reconnect/, /.tachyon/event/ or /.tachyon/query/: yckr writes those itself. Name a server with \"origin\" instead, such as @HTTPClient({\"path\": \"/chat\", \"origin\": \"realtime\"})",
         ))
     }
 }

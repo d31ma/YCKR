@@ -292,7 +292,7 @@ impl Discovered {
     fn nothing_found() -> Failure {
         Failure::one(diagnostic(
             Failure::yckr_code(1002),
-            "No Tachyon view or handler source was found.",
+            "No yckr view or handler source was found.",
             Some(String::from(
                 "Add a client/pages/tac.html view, a controller in server/controllers/, or a component to tac.elements in client/manifest.json.",
             )),

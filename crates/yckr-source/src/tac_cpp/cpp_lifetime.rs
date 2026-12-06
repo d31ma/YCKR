@@ -15,7 +15,7 @@ impl CppLifetime {
     const LIFETIME_FORM: &'static str = "[[Lifetime]] takes one JSON object whose value is \"singleton\" or \"prototype\", for example [[Lifetime({\"value\":\"prototype\"})]]";
     const APPLICATION: &'static str = "Lifetime \"application\" keeps one object for a native application, and C++ services run as WebAssembly in the page, with no native host (ADR 0099). Use \"singleton\" or \"prototype\"";
     const NAMED_FORM: &'static str = "[[Named]] takes the class name of the C++ service or [[HTTPClient]] that fills the field, for example [[Named(\"FastGreeterService\")]]";
-    const NO_CONSTRUCTOR: &'static str = "A C++ [[NeedsAll]] class declares no constructor: Tachyon fills its fields. Give a field that is not a collaborator or a component property an initial value";
+    const NO_CONSTRUCTOR: &'static str = "A C++ [[NeedsAll]] class declares no constructor: yckr fills its fields. Give a field that is not a collaborator or a component property an initial value";
     const NEVER_EMPTY: &'static str = "A C++ [[NeedsAll]] field without an initial value is a component property or a collaborator, so it is never empty: write the plain type (`std::string path;`) instead of std::optional or a pointer, or give the field an initial value";
 
     pub fn check(path: &Path, class: &CppClass) -> Result<(), Failure> {

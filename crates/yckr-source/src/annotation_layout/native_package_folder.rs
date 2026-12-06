@@ -21,7 +21,7 @@ impl NativePackageFolder {
     const BLOCK_START: &'static str = "(";
     const BLOCK_END: &'static str = ")";
     const WORD_ENDS: [char; 3] = [' ', '\t', '('];
-    const HELP: &'static str = "server/packages/ holds one native Go module: server/packages/go.mod names the module, and its plain Go packages are imported by controllers and services with that module path (ADR 0095). Tachyon roles stay in their role folders.";
+    const HELP: &'static str = "server/packages/ holds one native Go module: server/packages/go.mod names the module, and its plain Go packages are imported by controllers and services with that module path (ADR 0095). yckr roles stay in their role folders.";
 
     pub fn contains(path: &Path) -> bool {
         path.starts_with(Self::ROOT)
@@ -98,7 +98,7 @@ impl NativePackageFolder {
     fn refuse_reserved_folder(path: &Path) -> Result<(), Failure> {
         Err(Self::failure(
             path,
-            "server/packages/yonhandler/ is reserved: Tachyon builds each Go handler program in that folder of the module; give the package another name",
+            "server/packages/yonhandler/ is reserved: yckr builds each Go handler program in that folder of the module; give the package another name",
         ))
     }
 
@@ -136,7 +136,7 @@ impl NativePackageFolder {
         let annotated =
             super::has_framework_annotation(path, yckr_core::without_bom::without_bom(&text))?;
         annotated
-            .then(|| Self::failure(path, "Native Go code in server/packages/ cannot carry a Tachyon annotation; an annotated type belongs in its role folder"))
+            .then(|| Self::failure(path, "Native Go code in server/packages/ cannot carry a yckr annotation; an annotated type belongs in its role folder"))
             .map_or(Ok(()), Err)
     }
 

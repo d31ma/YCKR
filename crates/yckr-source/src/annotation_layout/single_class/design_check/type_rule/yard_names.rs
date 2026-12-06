@@ -154,7 +154,7 @@ impl YardNames {
                 class.name
             ),
             help: String::from(
-                "Name a Ruby class, a class or model of this project, a Tachyon class, or `Boolean`, `nil` or `void`. A type comment is only worth what it names (ADR 0079).",
+                "Name a Ruby class, a class or model of this project, a yckr class, or `Boolean`, `nil` or `void`. A type comment is only worth what it names (ADR 0079).",
             ),
         }
     }

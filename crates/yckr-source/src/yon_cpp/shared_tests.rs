@@ -225,7 +225,7 @@ fn a_cpp_shared_class_with_a_tachyon_marker_is_refused_with_ty1310() {
     )]);
     let failure = Shared::refusal(root.path());
     assert!(failure.contains("YC1310"), "{failure}");
-    assert!(failure.contains("without a Tachyon marker"), "{failure}");
+    assert!(failure.contains("without a yckr marker"), "{failure}");
     assert!(
         failure.contains("server/shared/money/PriceText.hpp"),
         "{failure}"

@@ -2747,7 +2747,7 @@ mod tests {
             assert_contains(&failure, "YC1308");
             assert_contains(
                 &failure,
-                "client/remotes/UsersClient.ts:1: Tachyon annotations and types are global; delete this import",
+                "client/remotes/UsersClient.ts:1: yckr annotations and types are global; delete this import",
             );
         }
         let root = project();
@@ -2764,7 +2764,7 @@ mod tests {
             .to_string();
         assert_contains(
             &failure,
-            "client/remotes/UsersClient.ts:2: Tachyon annotations",
+            "client/remotes/UsersClient.ts:2: yckr annotations",
         );
         let imported = format!("import {{ Service }} from 'tachyon:behaviors';\n{service}");
         let failure = assemble(root.path(), Path::new(entry), &imported, "tac")
@@ -2772,7 +2772,7 @@ mod tests {
             .to_string();
         assert_contains(
             &failure,
-            "client/services/UsersService.ts:1: Tachyon annotations",
+            "client/services/UsersService.ts:1: yckr annotations",
         );
     }
 

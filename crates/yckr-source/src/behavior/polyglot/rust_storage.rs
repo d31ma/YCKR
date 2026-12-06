@@ -13,14 +13,14 @@ impl BehaviorHost {
     fn ask(request: BehaviorValue) -> BehaviorResult<BehaviorValue> {
         let text = request.to_json(1_048_576)?;
         let answer = behavior_storage_host(&text)
-            .ok_or_else(|| behavior_error("storage", "Tachyon storage is not on this page."))?;
+            .ok_or_else(|| behavior_error("storage", "yckr storage is not on this page."))?;
         let mut reader = BehaviorJsonReader {
             text: &answer,
             at: 0,
         };
         let parsed = reader.value(0);
         let Some(BehaviorValue::Object(mut object)) = parsed else {
-            return Err(behavior_error("storage", "Tachyon storage did not answer."));
+            return Err(behavior_error("storage", "yckr storage did not answer."));
         };
         if let Some(BehaviorValue::String(message)) = object.remove("error") {
             return Err(BehaviorHost::refused(object.remove("code"), message));
@@ -35,7 +35,7 @@ impl BehaviorHost {
         };
         BehaviorError {
             path: Some(message),
-            ..BehaviorError::new(code, "Tachyon storage refused the request.")
+            ..BehaviorError::new(code, "yckr storage refused the request.")
         }
     }
 

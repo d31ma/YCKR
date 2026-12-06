@@ -47,7 +47,7 @@ fn javascript_members_need_jsdoc_types() {
             "The return value of `total` in CartService has no type.",
             "The field `taxDelegate` in CartService has no type.",
             "The field `items` in CartService has no type.",
-            "The field `items` in CartService has no starting value, and Tachyon does not fill it.",
+            "The field `items` in CartService has no starting value, and yckr does not fill it.",
         ]
     );
     let typed = "@Service\nexport default class CartService {\n  /** @type {TaxDelegate} */\n  @Needs\n  taxDelegate;\n  count = 0;\n  /** @type {string[]} */\n  items = [];\n\n  /**\n   * @param {number} [extra]\n   * @returns {number}\n   */\n  total(extra) {\n    return this.count + extra;\n  }\n\n  clear() {\n    this.count = 0;\n  }\n}\n";
@@ -74,11 +74,11 @@ fn a_javascript_field_starts_with_a_value_or_is_filled_by_tachyon() {
     ];
     assert_eq!(
         TypedProject::messages(&files),
-        ["The field `chosen` in ShelfService has no starting value, and Tachyon does not fill it."]
+        ["The field `chosen` in ShelfService has no starting value, and yckr does not fill it."]
     );
     let helps = TypedProject::helps(&files);
     assert!(
-        helps[0].starts_with("Give it a starting value (`chosen = value`) or set it in the constructor or an `@OnStart` method; put `@Needs` above it when Tachyon should fill it."),
+        helps[0].starts_with("Give it a starting value (`chosen = value`) or set it in the constructor or an `@OnStart` method; put `@Needs` above it when yckr should fill it."),
         "{helps:?}"
     );
 }

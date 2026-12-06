@@ -23,7 +23,7 @@ impl AccessCheck {
     const MISSING_CODE: u16 = 1322;
     const IDENTITY_CODE: u16 = 1323;
     const ROLE_FOLDER: &'static str = "server/roles";
-    const MISSING_HELP: &'static str = "Tachyon refuses every route by default (ADR 0068). Write @Public when anyone may call the route, @SignedIn when any signed-in user may call it, or @Allow(Role) when only some roles may call it. Put it on the controller class or on the route method; the method wins.";
+    const MISSING_HELP: &'static str = "yckr refuses every route by default (ADR 0068). Write @Public when anyone may call the route, @SignedIn when any signed-in user may call it, or @Allow(Role) when only some roles may call it. Put it on the controller class or on the route method; the method wins.";
     const IDENTITY_HELP: &'static str = "Add exactly one class marked @IdentityProvider in server/controllers/<Name>IdentityProvider.<ext>. Its method identify(request) returns the signed-in user and their role names, or no value when nobody is signed in.";
     const TOPIC_HELP: &'static str = "Each language declares its own topic model, and every declaration of one topic writes the same @Public, @SignedIn or @Allow(Role) rule (ADR 0061).";
     const PUBLIC_IDENTITY_HELP: &'static str = "A @Public route does not ask the identity provider who is calling, so it has no identity to give. Write @SignedIn or @Allow(Role) on this route method, or remove the @FromIdentity parameter.";

@@ -192,7 +192,7 @@ impl RoutingRename {
             }
             let written = Self::spelled_like(last, new);
             return Some(format!(
-                "'@{last}' is written @{written} in Tachyon: {meaning}. Run `yckr --kw migrate fix --write` to convert every old route and client"
+                "'@{last}' is written @{written} in yckr: {meaning}. Run `yckr --kw migrate fix --write` to convert every old route and client"
             ));
         }
         None

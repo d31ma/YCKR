@@ -29,8 +29,8 @@ impl<'a> CppRemote<'a> {
     const SEGMENT: &'static str = "tachyon::http::TacBrowserRequest::segment";
     const GATEWAY: &'static str = "Gateway";
     const ONE_REQUEST: [&'static str; 2] = [
-        "Each method of a C++ [[HTTPClient]] class has one request marker ([[GetRequest(\"/path\")]], [[PostRequest]], [[PutRequest]], [[PatchRequest]] or [[DeleteRequest]]), returns Task<Answer> and has no body: Tachyon writes it. A [[StreamRequest]] or [[SocketRequest]] method returns void instead",
-        "Each method of a Yon C++ [[HTTPClient]] class has one request marker ([[GetRequest(\"/path\")]], [[PostRequest]], [[PutRequest]], [[PatchRequest]] or [[DeleteRequest]]) or a [[Gateway({...})]] marker, returns its answer and has no body: Tachyon writes it. Yon C++ runs synchronously, so the answer is not a Task, for example `Order find([[PathVariable]] int id) const;`",
+        "Each method of a C++ [[HTTPClient]] class has one request marker ([[GetRequest(\"/path\")]], [[PostRequest]], [[PutRequest]], [[PatchRequest]] or [[DeleteRequest]]), returns Task<Answer> and has no body: yckr writes it. A [[StreamRequest]] or [[SocketRequest]] method returns void instead",
+        "Each method of a Yon C++ [[HTTPClient]] class has one request marker ([[GetRequest(\"/path\")]], [[PostRequest]], [[PutRequest]], [[PatchRequest]] or [[DeleteRequest]]) or a [[Gateway({...})]] marker, returns its answer and has no body: yckr writes it. Yon C++ runs synchronously, so the answer is not a Task, for example `Order find([[PathVariable]] int id) const;`",
     ];
     const CALLS: [&'static str; 2] = [
         "    co_return co_await tachyon::http::TacRemoteCall::answer<{answer}>(tachyonBehaviors.get(), {adapter}, std::move(request), ::tachyon::TacCall());\n",

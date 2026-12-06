@@ -1376,7 +1376,9 @@ fn resolve_marker(
     if let Some(instead) = super::untestable(name) {
         return Err(input.failure(
             at,
-            format!("'{name}' is a Spring or JUnit test annotation, which Tachyon does not run; {instead}"),
+            format!(
+                "'{name}' is a Spring or JUnit test annotation, which yckr does not run; {instead}"
+            ),
         ));
     }
     Ok(None)

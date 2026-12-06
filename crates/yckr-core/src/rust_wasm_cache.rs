@@ -187,7 +187,7 @@ mod tests {
                 "09867a43dea942cb670d816e2a465d2e9182f44ead3b4bab864e4841143e4831"
             ),
             "the entry layout changed: bump RustWasmCache::ENTRY_FORMAT_VERSION so older and \
-             newer ty builds never read each other's entries, then update this pin"
+             newer yckr builds never read each other's entries, then update this pin"
         );
     }
 

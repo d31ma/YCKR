@@ -895,7 +895,9 @@ fn reject_foreign_annotation(input: &Input<'_>, at: usize, name: &str) -> Result
     if let Some(instead) = untestable(name) {
         return Err(input.failure(
             at,
-            format!("'{name}' is a Spring or JUnit test annotation, which Tachyon does not run; {instead}"),
+            format!(
+                "'{name}' is a Spring or JUnit test annotation, which yckr does not run; {instead}"
+            ),
         ));
     }
     Ok(())
@@ -2205,7 +2207,7 @@ fn exchange_policy(
     {
         return Err(input.failure(
             marker.span.start,
-            "A request method with @PathVariable, @RequestParam, @RequestHeader or @RequestBody parameters has an empty body: Tachyon writes the request",
+            "A request method with @PathVariable, @RequestParam, @RequestHeader or @RequestBody parameters has an empty body: yckr writes the request",
         ));
     }
     Ok(policy)
@@ -2833,7 +2835,7 @@ mod tests {
                 assert!(failure.contains("YC1308"), "{failure}");
                 assert!(
                     failure.contains(&format!(
-                        "{path}:1: Tachyon annotations and types are global; delete this import"
+                        "{path}:1: yckr annotations and types are global; delete this import"
                     )),
                     "{failure}"
                 );

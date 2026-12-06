@@ -8,10 +8,10 @@ pub struct FsharpStyle;
 impl FsharpStyle {
     const CODE: u16 = 1335;
     const FILE_LEVEL_WORDS: [&'static str; 4] = ["module ", "namespace ", "let ", "do "];
-    const FILE_LEVEL: &'static str = "An F# file holds its type and nothing else at file level: Tachyon places every file in one namespace, and a file-level `let` or `do` is a file-level variable. Remove the `module` or `namespace` line and move the value into the type";
+    const FILE_LEVEL: &'static str = "An F# file holds its type and nothing else at file level: yckr places every file in one namespace, and a file-level `let` or `do` is a file-level variable. Remove the `module` or `namespace` line and move the value into the type";
     const INLINE_ATTRIBUTE: &'static str =
         "Place each F# attribute on its own line, above the type or member it marks";
-    const HELP: &'static str = "See ADR 0073 for the F# forms Tachyon reads.";
+    const HELP: &'static str = "See ADR 0073 for the F# forms yckr reads.";
 
     pub fn check(path: &Path, source: &str) -> Result<(), Failure> {
         let wanted = yckr_core::fsharp_syntax::is_fsharp(path);

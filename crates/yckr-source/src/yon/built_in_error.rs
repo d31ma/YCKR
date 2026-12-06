@@ -26,7 +26,7 @@ impl BuiltInError {
         Self::UNEXPECTED_ERROR,
     ];
 
-    pub const APP_NAME_REFUSED: &'static str = "This is the name of a Tachyon built-in error type (NotSignedIn, RoleMissing, IdentityCheckFailed, RequestRejected, BodyTooLarge, CheckRejected, UnexpectedError or BrokenRule). Give the application error type another name: a @HandlesError method names the built-in type without a file in server/errors";
+    pub const APP_NAME_REFUSED: &'static str = "This is the name of a yckr built-in error type (NotSignedIn, RoleMissing, IdentityCheckFailed, RequestRejected, BodyTooLarge, CheckRejected, UnexpectedError or BrokenRule). Give the application error type another name: a @HandlesError method names the built-in type without a file in server/errors";
 
     const TYPE_PREFIXES: [&'static str; 2] = ["const ", "?"];
     const TYPE_MARKS: [char; 4] = ['&', '*', '?', ' '];

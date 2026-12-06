@@ -43,7 +43,7 @@ impl SelfRestart {
     fn failure(error: &std::io::Error, program: &str) -> Failure {
         crate::CliFailure::create(
             Self::FAILURE_CODE,
-            format!("Tachyon was updated on disk, but the new version cannot start: {error}."),
+            format!("yckr was updated on disk, but the new version cannot start: {error}."),
             format!("Rebuild {program} and start the preview again."),
         )
     }

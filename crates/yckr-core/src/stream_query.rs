@@ -8,7 +8,7 @@ pub struct StreamQuery {
 impl StreamQuery {
     pub const PREFIX: &'static str = "/.tachyon/query/";
     const MOST_LENGTH: usize = 64;
-    const FORM: &'static str = "query names the model whose events set the stream's parameters, such as \"StatsWindow\". A model name starts with a letter and has at most 64 letters, digits and underscores. Each time a service publishes that model's event, Tachyon fills the {name} parts of the path from its fields, sends the other fields after ?, and opens the stream again";
+    const FORM: &'static str = "query names the model whose events set the stream's parameters, such as \"StatsWindow\". A model name starts with a letter and has at most 64 letters, digits and underscores. Each time a service publishes that model's event, yckr fills the {name} parts of the path from its fields, sends the other fields after ?, and opens the stream again";
     const NEEDS_QUERY: &'static str = "A stream path with a {name} part needs a query model to fill it, for example {\"path\": \"/stats/{window}\", \"query\": \"StatsWindow\"}";
     const PATH_PART: &'static str = "A {name} part of a stream path starts with a letter or an underscore and has only letters, digits and underscores, such as {window}";
 

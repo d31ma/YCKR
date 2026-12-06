@@ -15,7 +15,7 @@ pub struct CppYonShared {
 impl CppYonShared {
     const FOLDER: &'static str = "server/shared";
     const CODE: u16 = 1310;
-    const MARKED: &'static str = "C++ code in server/shared is one plain class and its #include lines, without a Tachyon marker. Put a class with a marker in its server role folder";
+    const MARKED: &'static str = "C++ code in server/shared is one plain class and its #include lines, without a yckr marker. Put a class with a marker in its server role folder";
     const LINKED: &'static str = "C++ code in server/shared is read from the project itself, so a symlink there is refused. Copy the file into server/shared";
     const UNSAFE_PATH: &'static str = "A C++ file in server/shared has a name without quotes or control characters. Rename the file";
     const CIRCLE: &'static str = "C++ classes in server/shared use each other in a circle, so none of them can be written first. Move the code that both use into a third class";

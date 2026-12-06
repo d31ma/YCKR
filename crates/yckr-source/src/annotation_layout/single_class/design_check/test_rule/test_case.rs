@@ -16,7 +16,7 @@ impl<'f, 'a> TestCase<'f, 'a> {
     const MACRO_MARK: &'static str = "!";
     const TERNARY_MARK: &'static str = "?";
     const TERNARY_NAME: &'static str = "? :";
-    const LOGIC_HELP: &'static str = "A test case prepares, calls and checks, with no branch and no loop. Write one case for each path, or list the inputs in ValueSource so that Tachyon runs one case for each input (ADR 0080).";
+    const LOGIC_HELP: &'static str = "A test case prepares, calls and checks, with no branch and no loop. Write one case for each path, or list the inputs in ValueSource so that yckr runs one case for each input (ADR 0080).";
 
     pub(super) fn cases(file: &'f TestFile<'a>) -> Vec<Self> {
         file.methods

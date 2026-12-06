@@ -39,7 +39,7 @@ impl NativeLinks {
         "wss",
         "x-scheme-handler",
     ];
-    const PROBLEM: &'static str = "Manifest tac.application.links takes schemes, such as [\"myapp\"]: lowercase URL schemes of at most 64 characters that start with a letter and use letters, digits, '+', '-' or '.', other than http, https, mailto, file and the schemes Tachyon uses itself; and hosts, such as [\"example.com\"]: lowercase host names with a dot, without scheme, port, path or wildcard. Each list holds at most 16 different entries.";
+    const PROBLEM: &'static str = "Manifest tac.application.links takes schemes, such as [\"myapp\"]: lowercase URL schemes of at most 64 characters that start with a letter and use letters, digits, '+', '-' or '.', other than http, https, mailto, file and the schemes yckr uses itself; and hosts, such as [\"example.com\"]: lowercase host names with a dot, without scheme, port, path or wildcard. Each list holds at most 16 different entries.";
 
     pub fn problem(&self) -> Option<&'static str> {
         let valid = [

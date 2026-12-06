@@ -97,7 +97,7 @@ impl EnvironmentAllowlist {
 
     fn everything_message() -> String {
         String::from(
-            "yon.server.environment cannot contain \"*\": it would pass every variable of ty's environment to handlers. List names or prefixes, such as \"HOME\" or \"HD_*\".",
+            "yon.server.environment cannot contain \"*\": it would pass every variable of the environment of yckr --k to handlers. List names or prefixes, such as \"HOME\" or \"HD_*\".",
         )
     }
 
@@ -109,7 +109,7 @@ impl EnvironmentAllowlist {
 
     fn reserved_message(entry: &str) -> String {
         format!(
-            "yon.server.environment entry \"{entry}\" would pass ty's own variables to handlers: TAC_*, TACHYON_*, YON_* and the proxy settings of the outgoing request guard. List only the application's own variables."
+            "yon.server.environment entry \"{entry}\" would pass the own variables of yckr --k to handlers: TAC_*, TACHYON_*, YON_* and the proxy settings of the outgoing request guard. List only the application's own variables."
         )
     }
 }

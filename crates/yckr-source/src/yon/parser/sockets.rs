@@ -131,7 +131,7 @@ impl SocketMarker {
             input.failure(
                 start,
                 format!(
-                    "The message parameter '{code_name}' needs a model type, so Tachyon can check each message. Write `{code_name}: ChatMessage` in TypeScript or `@param {{ChatMessage}} {code_name}` in JavaScript, with the model in server/models/"
+                    "The message parameter '{code_name}' needs a model type, so yckr can check each message. Write `{code_name}: ChatMessage` in TypeScript or `@param {{ChatMessage}} {code_name}` in JavaScript, with the model in server/models/"
                 ),
             )
         })?;

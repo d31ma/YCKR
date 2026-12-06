@@ -7,7 +7,7 @@ pub struct BehaviorsImport;
 
 impl BehaviorsImport {
     pub const SPECIFIER: &str = "tachyon:behaviors";
-    const HELP: &str = "Tachyon annotations, lifecycle names, Behaviors and the framework types are global in every language (ADR 0046); see docs/BEHAVIOR_ANNOTATIONS.md.";
+    const HELP: &str = "yckr annotations, lifecycle names, Behaviors and the framework types are global in every language (ADR 0046); see docs/BEHAVIOR_ANNOTATIONS.md.";
 
     pub fn refuse(path: &Path, source: &str) -> Result<(), Failure> {
         match Self::specifier_positions(path, source).first() {
@@ -78,7 +78,7 @@ impl BehaviorsImport {
         Failure::one(diagnostic(
             Failure::yckr_code(1308),
             format!(
-                "{file}:{line}: Tachyon annotations and types are global; delete this import from '{}'.",
+                "{file}:{line}: yckr annotations and types are global; delete this import from '{}'.",
                 Self::SPECIFIER
             ),
             Some(Self::HELP.to_owned()),
@@ -120,7 +120,7 @@ mod tests {
             let message = refused("client/services/CartService.ts", &format!("\n{source}"));
             assert!(message.contains("YC1308"), "{message}");
             assert!(
-                message.contains("client/services/CartService.ts:2: Tachyon annotations and types are global; delete this import"),
+                message.contains("client/services/CartService.ts:2: yckr annotations and types are global; delete this import"),
                 "{message}"
             );
         }
@@ -133,7 +133,7 @@ mod tests {
             "import { Service }\nfrom 'tachyon:behaviors'\n",
         );
         assert!(
-            message.contains("server/controllers/CartController.js:2: Tachyon annotations"),
+            message.contains("server/controllers/CartController.js:2: yckr annotations"),
             "{message}"
         );
     }

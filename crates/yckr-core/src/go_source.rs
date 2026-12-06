@@ -13,7 +13,7 @@ pub fn validate_markers(path: &Path, source: &str, code: &str) -> Result<(), Fai
             path,
             source,
             at,
-            "Go annotations use `// @Name`, not `#[Name]`; run `ty migrate fix --write`",
+            "Go annotations use `// @Name`, not `#[Name]`; run `yckr --k migrate fix --write`",
         ));
     }
     if let Some((at, message)) = crate::lexical::code_mask("go", source).marker_problem {

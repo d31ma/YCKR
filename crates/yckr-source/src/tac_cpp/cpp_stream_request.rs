@@ -13,10 +13,10 @@ pub struct CppStreamRequest {
 impl CppStreamRequest {
     const MARKERS: [&'static str; 2] = ["StreamRequest", "SocketRequest"];
     const SOCKET: &'static str = "SocketRequest";
-    const FORM: &'static str = "A C++ [[StreamRequest]] or [[SocketRequest]] method returns void, takes the message model as its one parameter and has no body, for example `[[StreamRequest]] void receive(const Tick& tick);`. Tachyon holds the stream or socket in the page and publishes each message as that model's event for [[OnEvent]]";
+    const FORM: &'static str = "A C++ [[StreamRequest]] or [[SocketRequest]] method returns void, takes the message model as its one parameter and has no body, for example `[[StreamRequest]] void receive(const Tick& tick);`. yckr holds the stream or socket in the page and publishes each message as that model's event for [[OnEvent]]";
     const PATH_FORM: &'static str = "[[StreamRequest]] and [[SocketRequest]] take an optional path in quotes that starts with /, for example [[StreamRequest(\"/ticks\")]], or an object with \"path\", \"reconnect\" and (for a stream) \"event\", for example [[SocketRequest({\"path\": \"/chat\", \"reconnect\": {\"maxTries\": 0}})]]. The path is added to the [[HTTPClient]] path";
     const ONE_SOCKET: &'static str = "A C++ [[HTTPClient]] class has at most one [[SocketRequest]] method, because its send(message) method writes to that one socket";
-    const SEND_NAME: &'static str = "A C++ [[HTTPClient]] class with a [[SocketRequest]] method gets a send(message) method from Tachyon, so none of its own methods may be named send";
+    const SEND_NAME: &'static str = "A C++ [[HTTPClient]] class with a [[SocketRequest]] method gets a send(message) method from yckr, so none of its own methods may be named send";
     const SEND: &'static str = " public: template <typename Message> tachyon::Task<void> send(Message message) const { return tachyon::http::TacSocket::send(\"{client}\", std::move(message)); }";
 
     pub fn is_stream(member: &CppMember) -> bool {

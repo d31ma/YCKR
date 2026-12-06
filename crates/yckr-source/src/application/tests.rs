@@ -710,11 +710,11 @@ fn handler_environment_is_empty_by_default() {
 fn handler_environment_refuses_everything_and_ty_internal_variables() {
     for (entries, expected) in [
         (r#"["*"]"#, "every variable"),
-        (r#"["TAC_*"]"#, "ty's own variables"),
-        (r#"["TACHYON_HOME"]"#, "ty's own variables"),
-        (r#"["YON_RESOURCE_TOKEN"]"#, "ty's own variables"),
-        (r#"["NO_PROXY"]"#, "ty's own variables"),
-        (r#"["https_proxy"]"#, "ty's own variables"),
+        (r#"["TAC_*"]"#, "own variables of yckr --k"),
+        (r#"["TACHYON_HOME"]"#, "own variables of yckr --k"),
+        (r#"["YON_RESOURCE_TOKEN"]"#, "own variables of yckr --k"),
+        (r#"["NO_PROXY"]"#, "own variables of yckr --k"),
+        (r#"["https_proxy"]"#, "own variables of yckr --k"),
         (r#"["BAD-NAME"]"#, "not a variable name"),
         (r#""HOME""#, "must be a list"),
         (r"[7]", "must be a list"),

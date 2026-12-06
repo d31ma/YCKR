@@ -33,7 +33,7 @@ impl CppStore {
     ];
     const NEEDS_TABLE: &'static str = "A C++ [[Entity]] names its table, for example `struct [[Entity({\"adapter\":\"indexeddb\"}), Table(\"notes\")]] NoteEntity`";
     const ONE_ID: &'static str = "A C++ [[Entity]] has exactly one public field marked [[Id]], for example `[[Id]] std::string id;`";
-    const QUERY_ONLY: &'static str = "A C++ Store holds only queries: instance methods with no body that Tachyon writes, for example `std::vector<NoteEntity> findByText(const std::string& text);`. Put other work in a service";
+    const QUERY_ONLY: &'static str = "A C++ Store holds only queries: instance methods with no body that yckr writes, for example `std::vector<NoteEntity> findByText(const std::string& text);`. Put other work in a service";
     const QUERY_MARKERS: &'static str = "A C++ Store method carries only [[Query]], and its page parameter only a bare [[PageDefaults]]";
     const OVERLOADED: &'static str = "A C++ Store method has one name; rename one of the methods";
     const NO_ENTITY: &'static str = "A C++ [[Store]] names an [[Entity]] model in client/entities or client/models, or in server/entities or server/models for Yon";

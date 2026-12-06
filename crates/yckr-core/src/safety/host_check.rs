@@ -11,7 +11,7 @@ impl<'h> HostCheck<'h> {
     const CODE: u16 = 1326;
     const CLIENT: &'static str = "client";
     const BUILT_HOST: &'static str = "a host that the code builds while it runs";
-    const HELP: &'static str = "List every host that the code sends requests to, as a host name without scheme or port (\"api.example.com\", or \"*.example.com\" for its subdomains): tac.outgoing.hosts in client/manifest.json for page code, outgoing.hosts in server/application.json for Yon code. Tachyon refuses requests to other hosts when it builds and when it runs, so a caller cannot make your app call an address that they choose (server-side request forgery, SSRF). A host that the code builds while it runs cannot be checked: start the URL with a declared host (ADR 0068).";
+    const HELP: &'static str = "List every host that the code sends requests to, as a host name without scheme or port (\"api.example.com\", or \"*.example.com\" for its subdomains): tac.outgoing.hosts in client/manifest.json for page code, outgoing.hosts in server/application.json for Yon code. yckr refuses requests to other hosts when it builds and when it runs, so a caller cannot make your app call an address that they choose (server-side request forgery, SSRF). A host that the code builds while it runs cannot be checked: start the URL with a declared host (ADR 0068).";
 
     pub const fn new(tac: &'h DeclaredHosts, yon: &'h DeclaredHosts) -> Self {
         Self { tac, yon }

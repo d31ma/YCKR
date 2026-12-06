@@ -47,7 +47,7 @@ impl EvalCheck {
     fn diagnostic(path: &Path, code: &str, at: usize, call: &EvalCall) -> Diagnostic {
         let portable = SafetyUtils::portable(path);
         let message = format!(
-            "'{portable}' line {} runs text as code with {}. Tachyon refuses eval and similar calls in every language.",
+            "'{portable}' line {} runs text as code with {}. yckr refuses eval and similar calls in every language.",
             SafetyUtils::line_at(code, at),
             call.word.trim_start_matches('.')
         );

@@ -10,7 +10,7 @@ impl TypedMembers {
     const UNTYPED: &'static str = "def";
     const CLASS_BODY_DEPTH: usize = 1;
     const DECLARATION_ENDS: [char; 3] = ['(', '=', '{'];
-    const HELP: &'static str = "Write the type in place of def, for example `String name` or `List<Order> findOrders()`. Tachyon reads member types to check routes, models and injection (ADR 0072).";
+    const HELP: &'static str = "Write the type in place of def, for example `String name` or `List<Order> findOrders()`. yckr reads member types to check routes, models and injection (ADR 0072).";
 
     pub fn check(path: &Path, source: &str) -> Result<(), Failure> {
         let code = Self::groovy_code(path, source)?;

@@ -87,7 +87,10 @@ fn ty_internal_names_and_patterns_that_cover_them_are_refused() {
     ] {
         let message = refusal(entry);
 
-        assert!(message.contains("ty's own variables"), "{entry}: {message}");
+        assert!(
+            message.contains("own variables of yckr --k"),
+            "{entry}: {message}"
+        );
     }
 }
 

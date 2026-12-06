@@ -6,7 +6,7 @@ struct ConverterSamples;
 impl ConverterSamples {
     const PLAN: &'static str = r#"{"fields":[{"source":"name","target":"title"}]}"#;
     const NO_IMPLEMENTATION: &'static str =
-        "A Converter has no implementation: Tachyon generates each mapping.";
+        "A Converter has no implementation: yckr generates each mapping.";
 
     fn path(extension: &str) -> String {
         format!("server/converters/ProductConverter.{extension}")

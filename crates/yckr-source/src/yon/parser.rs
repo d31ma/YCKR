@@ -540,7 +540,7 @@ fn validate_annotation_name(
         .any(|verb| verb.eq_ignore_ascii_case(name))
         || name == "trace"
     {
-        return Err(input.failure(start, format!("{qualified} is not a Tachyon annotation. Use @GetRoute, @PostRoute, @PutRoute, @PatchRoute or @DeleteRoute: @GetRoute means the method answers GET requests")));
+        return Err(input.failure(start, format!("{qualified} is not a yckr annotation. Use @GetRoute, @PostRoute, @PutRoute, @PatchRoute or @DeleteRoute: @GetRoute means the method answers GET requests")));
     }
     if matches!(
         name,
@@ -649,7 +649,7 @@ fn reject_inline_marker(input: &Input<'_>, start: usize, name: &str) -> Result<(
         .any(|verb| verb.eq_ignore_ascii_case(marker))
         || marker.eq_ignore_ascii_case("trace")
     {
-        return Err(input.failure(start, format!("{marker} is not a Tachyon annotation. Use @GetRoute, @PostRoute, @PutRoute, @PatchRoute or @DeleteRoute: @GetRoute means the method answers GET requests")));
+        return Err(input.failure(start, format!("{marker} is not a yckr annotation. Use @GetRoute, @PostRoute, @PutRoute, @PatchRoute or @DeleteRoute: @GetRoute means the method answers GET requests")));
     }
     Err(input.failure(
         start,
@@ -2059,13 +2059,13 @@ mod tests {
         rejects(
             "js",
             &controller(" @GET() get() {}"),
-            "is not a Tachyon annotation. Use @GetRoute",
+            "is not a yckr annotation. Use @GetRoute",
         );
         for annotation in ["@GET", "@GET()", "@get", "@POST", "@TRACE"] {
             rejects(
                 "js",
                 &controller(&format!(" {annotation}\n get() {{}}")),
-                "is not a Tachyon annotation. Use @GetRoute",
+                "is not a yckr annotation. Use @GetRoute",
             );
         }
         for (extension, source) in [
@@ -2086,11 +2086,7 @@ mod tests {
                 "#[RequestRoute(\"/c\")]\nstruct C;\nimpl C { fn new() -> Self { Self }\n #[yon::get]\n fn get(&self) {}\n}",
             ),
         ] {
-            rejects(
-                extension,
-                source,
-                "is not a Tachyon annotation. Use @GetRoute",
-            );
+            rejects(extension, source, "is not a yckr annotation. Use @GetRoute");
         }
     }
 

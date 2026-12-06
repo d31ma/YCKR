@@ -11,7 +11,7 @@ pub struct NativeModuleVendor;
 
 impl NativeModuleVendor {
     pub const CODE: u16 = 1368;
-    pub const HELP: &'static str = "Tachyon builds Go offline and never downloads modules. Third-party modules that server/packages/go.mod requires must be vendored: run `go mod vendor` in server/packages and commit go.sum and the vendor/ folder with vendor/modules.txt. Run it again after every change to a require line (ADR 0095).";
+    pub const HELP: &'static str = "yckr builds Go offline and never downloads modules. Third-party modules that server/packages/go.mod requires must be vendored: run `go mod vendor` in server/packages and commit go.sum and the vendor/ folder with vendor/modules.txt. Run it again after every change to a require line (ADR 0095).";
     const FOLDER: &'static str = "vendor";
     const REQUIRE: &'static str = "require";
     const NEEDED_FILES: [&'static str; 2] = ["go.sum", "vendor/modules.txt"];

@@ -16,7 +16,7 @@ impl WorkerRoot {
     const FSHARP_CONSTRUCTOR: &'static str = "type Handler(";
     const MEMBER_ACCESS: [u8; 3] = *b".$>";
     const TAKEN: &'static str = "A worker that declares Needs cannot use the name YonWork";
-    const TAKEN_HELP: &'static str = "Tachyon gives the name YonWork to the Handler class of a worker that declares Needs, so it can build the worker like a controller. Rename your YonWork.";
+    const TAKEN_HELP: &'static str = "yckr gives the name YonWork to the Handler class of a worker that declares Needs, so it can build the worker like a controller. Rename your YonWork.";
 
     pub fn is_root(path: &Path, name: &str) -> bool {
         [Self::is_worker(path), name == Self::NAME] == [true, true]

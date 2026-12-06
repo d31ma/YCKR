@@ -567,7 +567,7 @@ impl RouteTypes {
             return Ok(());
         }
         Err(format!(
-            "The message parameter of {} needs a model from server/models/, such as ChatMessage, so Tachyon can check each message",
+            "The message parameter of {} needs a model from server/models/, such as ChatMessage, so yckr can check each message",
             route.method
         ))
     }

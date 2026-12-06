@@ -13,11 +13,11 @@ impl LuaShadow {
     pub const SECOND_TYPE: &'static str =
         "A Lua class file holds one class table. Move the second `Name = {}` table to its own file";
     pub const FOREIGN_METHOD: &'static str = "A method belongs to the class table of its file: write `function Name:method(...)` with the file's class name";
-    pub const STATEMENT: &'static str = "A Lua class file holds only its class table, its constants and its methods. Tachyon cannot read this line: write `Name = {}`, `Name.CONSTANT = value` or `function Name:method(...)`, and keep other code inside methods";
+    pub const STATEMENT: &'static str = "A Lua class file holds only its class table, its constants and its methods. yckr cannot read this line: write `Name = {}`, `Name.CONSTANT = value` or `function Name:method(...)`, and keep other code inside methods";
     pub const ONE_LINE: &'static str = "Put the body of a Lua method on its own lines, and close the method with `end` at the start of a line";
-    pub const LOCAL_TABLE: &'static str = "Tachyon joins the Lua class files of one realm, so a class table is global: write `Name = {}`, not `local Name = {}`";
-    pub const RETURNED_TABLE: &'static str = "A Lua class file does not return its class table: Tachyon joins the class files of one realm, so remove `return Name`";
-    pub const REQUIRED_FILE: &'static str = "A Lua class file does not call `require` for another class: Tachyon joins the class files of one realm, so use the class table by its name";
+    pub const LOCAL_TABLE: &'static str = "yckr joins the Lua class files of one realm, so a class table is global: write `Name = {}`, not `local Name = {}`";
+    pub const RETURNED_TABLE: &'static str = "A Lua class file does not return its class table: yckr joins the class files of one realm, so remove `return Name`";
+    pub const REQUIRED_FILE: &'static str = "A Lua class file does not call `require` for another class: yckr joins the class files of one realm, so use the class table by its name";
     pub const TABLE_FIELD: &'static str =
         "Each field of a class table sits on its own line as `name = value,`";
 

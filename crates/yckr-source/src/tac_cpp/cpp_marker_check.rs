@@ -183,7 +183,7 @@ impl<'a> CppMarkerCheck<'a> {
             CppSpelling::OwnNamespace => Err(self.refused(
                 marker,
                 &format!(
-                    "Tachyon markers have no namespace in C++: write [[{}]], not [[{}]]",
+                    "yckr markers have no namespace in C++: write [[{}]], not [[{}]]",
                     marker.name.rsplit("::").next().unwrap_or_default(),
                     marker.name
                 ),
@@ -212,7 +212,7 @@ impl<'a> CppMarkerCheck<'a> {
             .map(|(_, name)| format!("; did you mean [[{name}]]?"))
             .unwrap_or_default();
         let message = format!(
-            "[[{}]] is not a Tachyon annotation or a standard C++ attribute{suggestion}",
+            "[[{}]] is not a yckr annotation or a standard C++ attribute{suggestion}",
             marker.name
         );
         self.refused(marker, &message)

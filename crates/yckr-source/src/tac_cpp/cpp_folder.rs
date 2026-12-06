@@ -9,7 +9,7 @@ impl CppFolder {
     const MAX_BYTES: u64 = 1_048_576;
     const TOO_MANY: &'static str = "A C++ folder holds at most 512 files";
     const TOO_LARGE: &'static str = "A C++ file is at most 1 MiB";
-    const LINKED_FOLDER: &'static str = "Tachyon does not follow a symlinked folder in a C++ role folder. Move its files into the project";
+    const LINKED_FOLDER: &'static str = "yckr does not follow a symlinked folder in a C++ role folder. Move its files into the project";
 
     pub fn files(root: &Path, folder: &str) -> Result<Vec<PathBuf>, Failure> {
         let found = Self::walk(root.join(folder));

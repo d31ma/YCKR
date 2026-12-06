@@ -469,7 +469,7 @@ fn has_context_field(declaration: &Type) -> bool {
 fn validate_method(method: &Method) -> Result<(), String> {
     if method.asynchronous || method.is_static {
         return Err(format!(
-            "Rust behavior method {} must be synchronous and take &self or &mut self; adapters receive cooperative deadlines, and Tachyon does not install an async executor",
+            "Rust behavior method {} must be synchronous and take &self or &mut self; adapters receive cooperative deadlines, and yckr does not install an async executor",
             method.name
         ));
     }

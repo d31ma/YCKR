@@ -16,7 +16,7 @@ impl UtilityLayout {
     const FOLDER_CODE: u16 = 1310;
     const SUFFIX: &'static str = "Utils";
     const NAME_HELP: &'static str = "Name the file and its class <Topic>Utils, such as TextUtils, in its language filename style; Rust accepts text_utils.rs or legacy TextUtils.rs (ADR 0064).";
-    const MARKER_HELP: &'static str = "Delete the annotation. Tachyon gives every utility class to the code of its realm without an annotation or an import (ADR 0064).";
+    const MARKER_HELP: &'static str = "Delete the annotation. yckr gives every utility class to the code of its realm without an annotation or an import (ADR 0064).";
 
     pub fn is_utility(path: &Path) -> bool {
         Self::utility_folder(path)
@@ -76,7 +76,7 @@ impl UtilityLayout {
         Self::require(
             !tokens.has_framework_marker(),
             &input,
-            "A utility class has no Tachyon annotation",
+            "A utility class has no yckr annotation",
             Self::MARKER_HELP,
         )?;
         Self::check_one_class(&input, &tokens, stem)?;

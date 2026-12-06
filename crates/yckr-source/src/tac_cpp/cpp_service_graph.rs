@@ -133,7 +133,7 @@ impl<'a> CppServiceGraph<'a> {
             relative,
             at,
             &format!(
-                "A C++ [[Needs]] field names another C++ service in client/services, a C++ [[HTTPClient]] in client/remotes, a C++ [[Converter]] in client/converters, a C++ [[Delegate]] in client/delegates, a C++ [[Store]] in client/stores or one of Tachyon's browser APIs (Clock, SecureRandom, Connectivity, PageVisibility, Preferences, Clipboard, Share, Notifications, Geolocation, WindowControls, Focus, Files, StorageSpace, Passkeys, Media, CodeScanner, Crypto, Blobs, Peers, Locks, Recorder); there is no {needed}.hpp in any of them. Other C++ roles come later (ADR 0099)"
+                "A C++ [[Needs]] field names another C++ service in client/services, a C++ [[HTTPClient]] in client/remotes, a C++ [[Converter]] in client/converters, a C++ [[Delegate]] in client/delegates, a C++ [[Store]] in client/stores or one of yckr's browser APIs (Clock, SecureRandom, Connectivity, PageVisibility, Preferences, Clipboard, Share, Notifications, Geolocation, WindowControls, Focus, Files, StorageSpace, Passkeys, Media, CodeScanner, Crypto, Blobs, Peers, Locks, Recorder); there is no {needed}.hpp in any of them. Other C++ roles come later (ADR 0099)"
             ),
         )
     }

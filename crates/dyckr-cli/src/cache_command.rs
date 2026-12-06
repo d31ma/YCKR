@@ -14,7 +14,7 @@ impl CacheCommand {
         if matches!(command, Some(Self::Clean)) {
             let removed = yckr_core::cache::clean()?;
             println!(
-                "Cleared Tachyon runtime and build caches under {}",
+                "Cleared yckr runtime and build caches under {}",
                 removed.root.display()
             );
             return Ok(());
@@ -22,7 +22,7 @@ impl CacheCommand {
 
         let status = yckr_core::cache::status();
         println!(
-            "Tachyon cache\n  Root: {}\n  Runtime entries: {}",
+            "yckr cache\n  Root: {}\n  Runtime entries: {}",
             status.root.display(),
             status.runtime_entries
         );

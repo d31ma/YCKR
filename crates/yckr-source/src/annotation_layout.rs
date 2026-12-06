@@ -111,7 +111,7 @@ pub fn reject_renamed_annotations(path: &Path, source: &str) -> Result<(), Failu
                 Failure::yckr_code(1308),
                 message,
                 Some(String::from(
-                    "Tachyon annotations have plain English names (ADR 0047). `yckr --kw migrate fix --write` renames them in every language.",
+                    "yckr annotations have plain English names (ADR 0047). `yckr --kw migrate fix --write` renames them in every language.",
                 )),
                 source_span(&portable, start, (start + 1).min(source.len())),
             )));
@@ -177,7 +177,7 @@ impl RenamedFolder {
 pub struct RetiredRoutes;
 
 impl RetiredRoutes {
-    const ROUTES_HELP: &'static str = "Routes now come from annotations (ADR 0048): put each controller in server/controllers/ and mark it with @RequestRoute(\"/path\"), which gives the path its routes start with. `ty migrate fix --write` moves route files there.";
+    const ROUTES_HELP: &'static str = "Routes now come from annotations (ADR 0048): put each controller in server/controllers/ and mark it with @RequestRoute(\"/path\"), which gives the path its routes start with. `yckr --k migrate fix --write` moves route files there.";
     const SCHEMA_HELP: &'static str = "Declare request and answer types in the controller method signature, with models from server/models/ (ADR 0048). The server answers OPTIONS with a schema built from them. Then delete this file.";
 
     fn reject(path: &Path) -> Result<(), Failure> {
@@ -234,7 +234,7 @@ pub fn reject_reserved_folder(path: &Path) -> Result<(), Failure> {
     Err(Failure::one(diagnostic(
         Failure::yckr_code(1310),
         format!(
-            "'{portable}' is inside server/gateways, which Tachyon reserves for generated gateway units"
+            "'{portable}' is inside server/gateways, which yckr reserves for generated gateway units"
         ),
         Some(String::from(
             "Move the file to a role folder such as server/services; a Gateway names its target file instead.",
