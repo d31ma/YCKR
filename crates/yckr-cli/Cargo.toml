@@ -1,5 +1,5 @@
 [package]
-name = "dyckr-cli"
+name = "yckr-cli"
 description = "Command-line helpers shared by the Tac and Yon command sets: shutdown signals, restarts, test output and failures"
 version = "0.0.0-phase4"
 edition = "2024"

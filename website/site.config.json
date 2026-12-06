@@ -19,10 +19,10 @@
       "summary": "The backend. Server logic for YCKR apps."
     },
     {
-      "id": "dyckr",
-      "name": "DYCKR",
+      "id": "yckr",
+      "name": "YCKR",
       "role": "Shared crates",
-      "url": "https://github.com/d31ma/YCKR/tree/main/crates/dyckr",
+      "url": "https://github.com/d31ma/YCKR",
       "summary": "Shared code that the other products use."
     },
     {

@@ -38,8 +38,8 @@ pub mod yon;
 pub mod yon_cpp;
 
 #[cfg(test)]
-mod dyckr_tests;
-#[cfg(test)]
 mod required_toolchain;
+#[cfg(test)]
+mod yckr_tests;
 
 pub use yckr_core::failure::Failure;

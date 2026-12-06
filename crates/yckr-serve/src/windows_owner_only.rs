@@ -226,7 +226,7 @@ mod tests {
     const GROUP_TAG: &str = "G:";
     const LIST_TAG: &str = "D:";
     const SAMPLE_USER: &str = "S-1-5-21-1-2-3-1000";
-    const EXPECT_ELEVATED: &str = "DYCKR_TEST_EXPECT_ELEVATED";
+    const EXPECT_ELEVATED: &str = "YCKR_TEST_EXPECT_ELEVATED";
     const EXPECTED: &str = "1";
 
     fn descriptor_text(handle: &File) -> String {
@@ -505,10 +505,10 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs DYCKR_TEST_LOCKED_FOLDER: a folder made by the elevated token, owned by Administrators, where this user has read only; run on the limited token"]
+    #[ignore = "needs YCKR_TEST_LOCKED_FOLDER: a folder made by the elevated token, owned by Administrators, where this user has read only; run on the limited token"]
     fn a_folder_this_user_cannot_change_is_refused_and_left_as_it_was() {
         let path = std::path::PathBuf::from(
-            std::env::var_os("DYCKR_TEST_LOCKED_FOLDER").expect("DYCKR_TEST_LOCKED_FOLDER"),
+            std::env::var_os("YCKR_TEST_LOCKED_FOLDER").expect("YCKR_TEST_LOCKED_FOLDER"),
         );
         let before = folder_text(&path);
         assert!(before.starts_with(ADMINISTRATORS_OWNER), "{before}");

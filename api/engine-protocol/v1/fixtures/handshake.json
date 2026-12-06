@@ -21,7 +21,7 @@
         "protocol_version": 1,
         "kind": "ready",
         "engine": {
-          "name": "dyckr-engine",
+          "name": "yckr-engine",
           "version": "0.1.0-wip.4f8d1f4"
         },
         "operations": [
