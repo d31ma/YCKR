@@ -438,6 +438,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "dyckr-cli"
+version = "0.0.0-phase4"
+dependencies = [
+ "clap",
+ "serde",
+ "serde_json",
+ "tokio",
+ "yckr-contracts",
+ "yckr-core",
+ "yckr-diagnostics",
+ "yckr-source",
+]
+
+[[package]]
 name = "email_address"
 version = "0.2.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
