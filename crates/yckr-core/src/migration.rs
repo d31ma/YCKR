@@ -43,7 +43,7 @@ impl MigrationFinding {
             MigrationStatus::Unsupported,
             &detail,
             Some(
-                "Save the file as UTF-8 text, or move it out of the project folders, then run ty migrate check again.",
+                "Save the file as UTF-8 text, or move it out of the project folders, then run yckr --kw migrate check again.",
             ),
         )
     }

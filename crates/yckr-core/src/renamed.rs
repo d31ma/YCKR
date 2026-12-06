@@ -74,7 +74,7 @@ impl RenamedAnnotation {
         let old = Self::last_segment(authored);
         let written = Self::spelled_like(authored, new);
         Some(format!(
-            "'{old}' was renamed to {written}; write {written}. Run `ty migrate fix --write` to rename every old annotation"
+            "'{old}' was renamed to {written}; write {written}. Run `yckr --kw migrate fix --write` to rename every old annotation"
         ))
     }
 
@@ -192,7 +192,7 @@ impl RoutingRename {
             }
             let written = Self::spelled_like(last, new);
             return Some(format!(
-                "'@{last}' is written @{written} in Tachyon: {meaning}. Run `ty migrate fix --write` to convert every old route and client"
+                "'@{last}' is written @{written} in Tachyon: {meaning}. Run `yckr --kw migrate fix --write` to convert every old route and client"
             ));
         }
         None

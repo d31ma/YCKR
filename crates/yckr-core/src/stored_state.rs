@@ -93,7 +93,7 @@ impl StoredState {
                 "The field `{written}` uses a `$` prefix to keep its value, and Tac no longer reads that prefix. Write `@{marker}` on the line above and name the field `{bare}` ({portable}:{line})"
             ),
             Some(String::from(
-                "@SessionState keeps a field in sessionStorage (the old `$name`). @LocalState keeps it in localStorage (the old `$$name`). `ty migrate fix --write` converts the fields and the views that read them (ADR 0059).",
+                "@SessionState keeps a field in sessionStorage (the old `$name`). @LocalState keeps it in localStorage (the old `$$name`). `yckr --kw migrate fix --write` converts the fields and the views that read them (ADR 0059).",
             )),
             source_span(&portable, at, (at + written.len()).min(source.len())),
         ))
