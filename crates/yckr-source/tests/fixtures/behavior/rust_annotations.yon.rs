@@ -1,4 +1,4 @@
-#[Settings({"prefix":"YON_DATABASE_","defaults":{"port":5432,"enabled":false,"ratio":0.5}})]
+#[Settings({"path":"database","defaults":{"port":5432,"enabled":false,"ratio":0.5}})]
 struct Settings {
     host: String,
     #[Min(1)]
@@ -20,7 +20,7 @@ struct ApplicationValues {
 
 #[Setup]
 #[WhenProfile("development", "test")]
-#[WhenSetting({"name":"YON_CACHE_ENABLED","havingValue":"true","matchIfMissing":false})]
+#[WhenSetting({"name":"cache.enabled","havingValue":"true","matchIfMissing":false})]
 struct SelectedConfig {}
 impl SelectedConfig {
     fn configure(execution: &BehaviorExecution) -> BehaviorResult<BehaviorConfiguration> {
@@ -290,8 +290,8 @@ fn check_validation() -> BehaviorResult<()> {
 
 fn check_settings() -> BehaviorResult<()> {
     let environment = std::collections::BTreeMap::from([
-        ("YON_DATABASE_HOST".into(), "localhost".into()),
-        ("YON_DATABASE_PORT".into(), "9000".into()),
+        ("database.host".into(), "localhost".into()),
+        ("database.port".into(), "9000".into()),
     ]);
     let settings = Behaviors::properties::<Settings>(&environment)?;
     let database = BehaviorValue::object([("host", BehaviorValue::from("localhost")), ("port", BehaviorValue::Number(9000.0))]);

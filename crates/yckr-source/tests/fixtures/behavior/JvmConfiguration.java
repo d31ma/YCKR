@@ -14,13 +14,13 @@ class ConfigurationChecks {
     }
     static void run() {
         checkSettingsDefaults();
-        java.util.Map<String, String> values = new java.util.HashMap<>(java.util.Map.of("YON_APP_TITLE", "Products", "YON_APP_COUNT", "12", "YON_APP_ENABLED", "true", "YON_APP_RATIO", "2.5e0"));
+        java.util.Map<String, String> values = new java.util.HashMap<>(java.util.Map.of("app.title", "Products", "app.count", "12", "app.enabled", "true", "app.ratio", "2.5e0"));
         java.util.Map<String, Object> bound = Behaviors.properties("Settings", values);
         check(Behaviors.properties("Settings", java.util.Map.of("yon", java.util.Map.of("app", java.util.Map.of("title", "Products", "count", 12)))).get("count").equals(12L));
         checkApplicationValues();
         checkApplicationValueLimits();
         checkManifestMembersAreIgnored();
-        values.put("YON_APP_TITLE", "changed");
+        values.put("app.title", "changed");
         check(bound.get("title").equals("Products") && bound.get("count").equals(12L) && bound.get("enabled").equals(true) && bound.get("ratio").equals(2.5));
         checkInvalidSettings();
         checkInvalidOptions();
@@ -29,7 +29,7 @@ class ConfigurationChecks {
         System.out.println("Java configuration binding and selection checks passed");
     }
     static void checkSettingsDefaults() {
-        java.util.Map<String, Object> defaults = Behaviors.properties("Settings", java.util.Map.of("YON_APP_TITLE", "Products"));
+        java.util.Map<String, Object> defaults = Behaviors.properties("Settings", java.util.Map.of("app.title", "Products"));
         check(defaults.get("title").equals("Products") && defaults.get("count").equals(2L) && defaults.get("enabled").equals(false) && defaults.get("ratio").equals(1.5));
     }
     static java.util.Map<String, Object> redisValues(String url) {
@@ -55,48 +55,49 @@ class ConfigurationChecks {
         check(Behaviors.values("ApplicationValues", manifest).get("count").equals(7L));
     }
     static void failsWithSetting(String name, String value) {
-        fails("configuration-properties", () -> Behaviors.properties("Settings", java.util.Map.of("YON_APP_TITLE", "ok", name, value)));
+        fails("configuration-properties", () -> Behaviors.properties("Settings", java.util.Map.of("app.title", "ok", name, value)));
     }
     static void checkInvalidSettings() {
         fails("configuration-properties", () -> Behaviors.properties("Unknown", java.util.Map.of()));
         fails("configuration-properties", () -> Behaviors.properties("Settings", java.util.Map.of()));
-        failsWithSetting("YON_APP_TYPO", "secret");
+        failsWithSetting("app.typo", "secret");
         for (String invalid : new String[]{" 1", "1 ", "+1", "01", "1.0", "1e0", "9007199254740992", "0", "101"}) {
-            failsWithSetting("YON_APP_COUNT", invalid);
+            failsWithSetting("app.count", invalid);
         }
         for (String invalid : new String[]{"True", "1", " true"}) {
-            failsWithSetting("YON_APP_ENABLED", invalid);
+            failsWithSetting("app.enabled", invalid);
         }
         for (String invalid : new String[]{"NaN", "Infinity", "+1", "01", "1e999", " 2", "11"}) {
-            failsWithSetting("YON_APP_RATIO", invalid);
+            failsWithSetting("app.ratio", invalid);
         }
-        fails("configuration-properties", () -> Behaviors.properties("Settings", java.util.Map.of("YON_APP_TITLE", "x".repeat(4097))));
+        fails("configuration-properties", () -> Behaviors.properties("Settings", java.util.Map.of("app.title", "x".repeat(4097))));
     }
     static void checkInvalidOptions() {
-        fails("configuration", () -> new Behaviors.Options("tenant", new Behaviors.Signal(), 10000, java.util.List.of(), java.util.Map.of("TAC_APP_TITLE", "wrong framework")));
+        fails("configuration", () -> new Behaviors.Options("tenant", new Behaviors.Signal(), 10000, java.util.List.of(), java.util.Map.of("APP_TITLE", "environment name")));
         fails("configuration", () -> new Behaviors.Options("tenant", new Behaviors.Signal(), 10000, java.util.List.of("test", "test"), java.util.Map.of()));
         fails("configuration", () -> new Behaviors.Options("tenant", new Behaviors.Signal(), 10000, java.util.List.of("bad-profile"), java.util.Map.of()));
         java.util.Map<String, String> large = new java.util.HashMap<>();
         for (int index = 0; index < 20; index++) {
-            large.put("YON_KEY_" + index, "x".repeat(4096));
+            large.put("key" + index, "x".repeat(4096));
         }
         fails("configuration", () -> new Behaviors.Options("tenant", new Behaviors.Signal(), 10000, java.util.List.of(), large));
     }
     static void checkProfileSelection() {
         int configuredBefore = RuntimeAdapters.configured;
         fails("inactive-configuration", () -> Behaviors.create("SelectedAdapters", new Behaviors.Options("tenant", new Behaviors.Signal())));
-        fails("inactive-configuration", () -> Behaviors.create("SelectedAdapters", new Behaviors.Options("tenant", new Behaviors.Signal(), 10000, java.util.List.of("test"), java.util.Map.of("YON_ENABLED", "false"))));
+        fails("inactive-configuration", () -> Behaviors.create("SelectedAdapters", new Behaviors.Options("tenant", new Behaviors.Signal(), 10000, java.util.List.of("test"), java.util.Map.of("feature.enabled", "false"))));
+        fails("inactive-configuration", () -> Behaviors.create("SelectedAdapters", new Behaviors.Options("tenant", new Behaviors.Signal(), 10000, java.util.List.of("test"), java.util.Map.of("feature.enabled", "true", "feature.enabled.extra", "true"))));
         check(RuntimeAdapters.configured == configuredBefore);
         java.util.List<String> profiles = new java.util.ArrayList<>(java.util.List.of("development"));
-        java.util.Map<String, String> supplied = new java.util.HashMap<>(java.util.Map.of("YON_ENABLED", "true"));
+        java.util.Map<String, String> supplied = new java.util.HashMap<>(java.util.Map.of("feature.enabled", "true"));
         Behaviors.Options options = new Behaviors.Options("tenant", new Behaviors.Signal(), 10000, profiles, supplied);
         profiles.clear();
-        supplied.put("YON_ENABLED", "false");
+        supplied.put("feature.enabled", "false");
         Behaviors.create("SelectedAdapters", options).close();
         check(RuntimeAdapters.configured == configuredBefore + 1);
     }
     static Behaviors.Context createShared(String partition) {
-        return Behaviors.create("SelectedAdapters", new Behaviors.Options(partition, new Behaviors.Signal(), 10000, java.util.List.of("development"), java.util.Map.of("YON_ENABLED", "true")));
+        return Behaviors.create("SelectedAdapters", new Behaviors.Options(partition, new Behaviors.Signal(), 10000, java.util.List.of("development"), java.util.Map.of("feature.enabled", "true")));
     }
     static void checkSharedSetup() {
         int configuredBefore = RuntimeAdapters.configured;

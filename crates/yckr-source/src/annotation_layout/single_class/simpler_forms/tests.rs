@@ -4,6 +4,8 @@ use super::form_scan::FormScan;
 
 use std::path::Path;
 
+use yckr_core::test_profile::TestProfile;
+
 fn apply(path: &str, source: &str) -> (Vec<u16>, String) {
     let mut forms = FormScan::forms(Path::new(path), source);
     let codes = forms.iter().map(|form| form.pattern.code()).collect();
@@ -576,6 +578,7 @@ fn boolean_compare_is_suggested_and_applied() {
 }
 
 #[test]
+#[allow(clippy::expect_used)]
 fn large_and_odd_sources_are_scanned_quickly() {
     let started = std::time::Instant::now();
     let mut nested = String::from("export class Shop {\n  run(a) {\n");
@@ -602,12 +605,11 @@ fn large_and_odd_sources_are_scanned_quickly() {
     ] {
         let _ = FormScan::forms(Path::new(path), source);
     }
-    let budget_scale = std::env::var("TAC_TEST_TIME_SCALE")
-        .ok()
-        .and_then(|value| value.parse::<u32>().ok())
-        .unwrap_or(1)
-        .max(1);
-    let budget = std::time::Duration::from_secs(5) * budget_scale;
+    let budget_scale = TestProfile::load(Path::new(env!("CARGO_MANIFEST_DIR")))
+        .expect("test profile")
+        .time_scale()
+        .max(1.0);
+    let budget = std::time::Duration::from_secs(5).mul_f64(budget_scale);
     assert!(
         started.elapsed() < budget,
         "{:?} is over the {budget:?} budget",

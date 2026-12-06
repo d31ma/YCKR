@@ -6,6 +6,8 @@ use super::RuleSwitch;
 
 use std::path::Path;
 
+use yckr_core::test_profile::TestProfile;
+
 struct Language {
     file: &'static str,
     template: &'static str,
@@ -566,14 +568,22 @@ fn migration_lists_every_place_to_change() {
     );
 }
 
+fn listed_cohesion_files() -> TestProfile {
+    let profile = TestProfile::load(Path::new(env!("CARGO_MANIFEST_DIR"))).expect("test profile");
+    assert!(
+        !profile.cohesion_files().is_empty(),
+        "test.cohesion.files in application.test.local.json names the files"
+    );
+    profile
+}
+
 #[test]
-#[ignore = "reports every problem in the files that COHESION_FILES lists, one path per line"]
+#[ignore = "reports every problem in the files that test.cohesion.files lists"]
 fn report_listed_files() {
-    let list = std::env::var("COHESION_FILES").expect("COHESION_FILES names a file list");
-    let root = std::env::var("COHESION_ROOT").unwrap_or_else(|_| String::from("."));
-    let names = std::fs::read_to_string(list).expect("file list");
-    for name in names.lines().filter(|line| !line.trim().is_empty()) {
-        let source = std::fs::read_to_string(Path::new(&root).join(name)).unwrap_or_default();
+    let profile = listed_cohesion_files();
+    let root = profile.cohesion_root();
+    for name in profile.cohesion_files() {
+        let source = std::fs::read_to_string(Path::new(root).join(name)).unwrap_or_default();
         let found = CohesionCheck::problems(Path::new(name), &source);
         for problem in found.unwrap_or_default() {
             let start = usize::try_from(problem.spans[0].start).expect("start");
@@ -584,12 +594,12 @@ fn report_listed_files() {
 }
 
 #[test]
-#[ignore = "lists the methods that the reader finds in the files that COHESION_FILES lists"]
+#[ignore = "lists the methods that the reader finds in the files that test.cohesion.files lists"]
 fn list_methods_of_listed_files() {
-    let list = std::env::var("COHESION_FILES").expect("COHESION_FILES names a file list");
-    let root = std::env::var("COHESION_ROOT").unwrap_or_else(|_| String::from("."));
-    for name in std::fs::read_to_string(list).expect("file list").lines() {
-        let source = std::fs::read_to_string(Path::new(&root).join(name)).unwrap_or_default();
+    let profile = listed_cohesion_files();
+    let root = profile.cohesion_root();
+    for name in profile.cohesion_files() {
+        let source = std::fs::read_to_string(Path::new(root).join(name)).unwrap_or_default();
         let path = Path::new(name);
         let input = super::Input::new(path, &source);
         let Ok(tokens) = super::Tokens::read(&input) else {

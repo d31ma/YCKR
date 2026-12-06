@@ -103,7 +103,12 @@ public:
     fn compiler_ready() -> bool {
         let found = Roles::compiler_available();
         assert!(
-            found || std::env::var_os("CI").is_none(),
+            found
+                || !yckr_core::test_profile::TestProfile::load(Path::new(env!(
+                    "CARGO_MANIFEST_DIR"
+                )))
+                .unwrap_or_else(|error| panic!("{error}"))
+                .is_ci(),
             "clang++ is installed in CI, so this test must run there instead of skipping"
         );
         found

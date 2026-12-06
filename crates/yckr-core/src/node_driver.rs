@@ -13,7 +13,6 @@ impl NodeDriver {
     pub const DEADLINE: Duration = Duration::from_mins(2);
     const PROBE_DEADLINE: Duration = Duration::from_secs(30);
     const OUTPUT_BYTES: usize = 64 * 1_024 * 1_024;
-    const CONTINUOUS_INTEGRATION: &'static str = "CI";
 
     pub fn command() -> std::process::Command {
         let mut command = std::process::Command::new("node");
@@ -31,10 +30,17 @@ impl NodeDriver {
         let found = Self::output_within(Self::command().arg("--version"), Self::PROBE_DEADLINE)
             .is_ok_and(|output| output.status.success());
         assert!(
-            found || std::env::var_os(Self::CONTINUOUS_INTEGRATION).is_none(),
+            found || !Self::in_continuous_integration(),
             "node is installed in CI, so this test must run there instead of skipping"
         );
         found
+    }
+
+    fn in_continuous_integration() -> bool {
+        let start = std::env::current_dir().unwrap_or_default();
+        crate::test_profile::TestProfile::load(&start)
+            .unwrap_or_else(|error| panic!("{error}"))
+            .is_ci()
     }
 
     pub fn output(command: &mut std::process::Command) -> Result<Output, NodeFailure> {
@@ -152,9 +158,10 @@ mod tests {
 
     impl Drivers {
         const HANGS_ONCE_AFTER_ITS_REPORT: &str = "const fs = require('node:fs')\n\
+             const firstRun = process.argv.at(-1)\n\
              console.log(JSON.stringify({ report: 'printed' }))\n\
-             if (fs.existsSync(process.env.TAC_FIRST_RUN)) process.exit(0)\n\
-             fs.writeFileSync(process.env.TAC_FIRST_RUN, '')\n\
+             if (fs.existsSync(firstRun)) process.exit(0)\n\
+             fs.writeFileSync(firstRun, '')\n\
              setInterval(() => {}, 1000)";
     }
 
@@ -168,7 +175,7 @@ mod tests {
         let output = NodeDriver::output_within(
             NodeDriver::command()
                 .args(["--eval", Drivers::HANGS_ONCE_AFTER_ITS_REPORT])
-                .env("TAC_FIRST_RUN", &first_run),
+                .arg(&first_run),
             Duration::from_secs(2),
         )
         .expect("the second run exits");
@@ -190,7 +197,7 @@ mod tests {
         let mut command = NodeDriver::async_command();
         command
             .args(["--eval", Drivers::HANGS_ONCE_AFTER_ITS_REPORT])
-            .env("TAC_FIRST_RUN", &first_run);
+            .arg(&first_run);
         let output = NodeDriver::run_within(&mut command, Duration::from_secs(2))
             .await
             .expect("the second run exits");

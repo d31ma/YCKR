@@ -51,11 +51,11 @@ function runtimeReplacements(language) {
     ? 'case "RuntimeAdapters": case "SelectedAdapters": return RuntimeAdapters.configure(execution);'
     : '"RuntimeAdapters", "SelectedAdapters" -> RuntimeAdapters.configure(execution)';
   const selections = language === 'java'
-    ? 'case "SelectedAdapters": return active(options, new String[]{"test", "development"}, "YON_ENABLED", "true", false);'
-    : '"SelectedAdapters" -> active(options, arrayOf("test", "development"), "YON_ENABLED", "true", false)';
+    ? 'case "SelectedAdapters": return active(options, new String[]{"test", "development"}, "feature.enabled", "true", false);'
+    : '"SelectedAdapters" -> active(options, arrayOf("test", "development"), "feature.enabled", "true", false)';
   const properties = language === 'java'
-    ? 'case "Settings": return bind("YON_APP_", new Property[]{new Property("title", "TITLE", "string", null, false, null, null), new Property("count", "COUNT", "integer", 2L, true, 1, 100), new Property("enabled", "ENABLED", "boolean", false, true, null, null), new Property("ratio", "RATIO", "number", 1.5, true, 0, 10)}, values);'
-    : '"Settings" -> bind("YON_APP_", arrayOf(Property("title", "TITLE", "string", null, false, null, null), Property("count", "COUNT", "integer", 2L, true, 1, 100), Property("enabled", "ENABLED", "boolean", false, true, null, null), Property("ratio", "RATIO", "number", 1.5, true, 0, 10)), values)';
+    ? 'case "Settings": return bind("app", new Property[]{new Property("title", "title", "string", null, false, null, null), new Property("count", "count", "integer", 2L, true, 1, 100), new Property("enabled", "enabled", "boolean", false, true, null, null), new Property("ratio", "ratio", "number", 1.5, true, 0, 10)}, values);'
+    : '"Settings" -> bind("app", arrayOf(Property("title", "title", "string", null, false, null, null), Property("count", "count", "integer", 2L, true, 1, 100), Property("enabled", "enabled", "boolean", false, true, null, null), Property("ratio", "ratio", "number", 1.5, true, 0, 10)), values)';
   const validations = language === 'java'
     ? 'case "Input": return new Rule[]{new Rule("id", true, false, null, null, null, null), new Rule("name", false, true, 2L, 8L, null, null), new Rule("price", false, false, null, null, 0, 10), new Rule("optional", false, false, 0L, 2L, null, null)};'
     : '"Input" -> arrayOf(Rule("id", true, false, null, null, null, null), Rule("name", false, true, 2L, 8L, null, null), Rule("price", false, false, null, null, 0, 10), Rule("optional", false, false, 0L, 2L, null, null))';
@@ -92,9 +92,8 @@ async function checkKotlinNative(temporary, sources, runtime) {
   const { fixture, queries, configuration, validation } = sources;
   const nested = join(temporary, 'NativeRuntime.kt');
   const nativeFixture = `${fixture}\n${queries}\n${configuration}\n${validation}`
-    .replace(/\b(YON|TAC)_/g, (_, framework) => framework === 'YON' ? 'TAC_' : 'YON_').replaceAll('"yon"', '"tac"');
+    .replaceAll('"yon"', '"tac"');
   const nativeRuntime = runtime.replace('ENVIRONMENT = "yon"', 'ENVIRONMENT = "tac"')
-    .replaceAll('"YON_APP_"', '"TAC_APP_"').replaceAll('"YON_ENABLED"', '"TAC_ENABLED"')
     .replaceAll('yon.', 'tac.');
   await writeFile(nested, `object NativeCompanion {\n${nativeFixture}\n${nativeRuntime}\n}\n`);
   const nativeJar = join(temporary, 'native.jar');

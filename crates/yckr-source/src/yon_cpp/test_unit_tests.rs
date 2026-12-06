@@ -55,7 +55,7 @@ public:
     const FILES: [(&'static str, &'static str); 6] = [
         (
             "server/models/PriceSettings.hpp",
-            "#pragma once\n\nstruct [[Settings({\"prefix\":\"YON_PRICE_\"})]] PriceSettings {\n    int scale = 1;\n};\n",
+            "#pragma once\n\nstruct [[Settings({\"path\":\"price\"})]] PriceSettings {\n    int scale = 1;\n};\n",
         ),
         (
             "server/delegates/RateDelegate.hpp",

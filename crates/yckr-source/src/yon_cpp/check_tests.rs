@@ -253,7 +253,7 @@ fn a_cpp_settings_model_takes_min_and_max_bounds() {
     Roles::write(
         root.path(),
         "server/models/CatalogSettings.hpp",
-        "#pragma once\n\nstruct [[Settings({\"prefix\":\"YON_CATALOG_\"})]] CatalogSettings {\n    [[Min(1)]] [[Max(100)]] int size = 20;\n};\n",
+        "#pragma once\n\nstruct [[Settings({\"path\":\"catalog\"})]] CatalogSettings {\n    [[Min(1)]] [[Max(100)]] int size = 20;\n};\n",
     );
     let program = CppYon::lower(
         Path::new(Checks::CONTROLLER_PATH),

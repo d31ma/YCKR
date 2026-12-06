@@ -1,4 +1,4 @@
-use super::ApplicationConfig;
+use super::{ApplicationConfig, ServerOverrides};
 
 use crate::Failure;
 
@@ -27,15 +27,27 @@ fn write(root: &Path, name: &str, source: &str) {
 }
 
 fn load(root: &Path) -> Result<ApplicationConfig, Failure> {
-    ApplicationConfig::load_with_environment(root, &BTreeMap::new())
+    load_with(root, &[], &[])
 }
 
-fn load_with(root: &Path, variables: &[(&str, &str)]) -> Result<ApplicationConfig, Failure> {
+fn load_with(
+    root: &Path,
+    profiles: &[&str],
+    variables: &[(&str, &str)],
+) -> Result<ApplicationConfig, Failure> {
     let mut environment = BTreeMap::new();
     for (name, value) in variables {
         environment.insert(String::from(*name), String::from(*value));
     }
-    ApplicationConfig::load_with_environment(root, &environment)
+    let overrides = ServerOverrides::with_profiles(profiles);
+    ApplicationConfig::load_with_environment(root, &overrides, &environment)
+}
+
+fn refusal(source: &str, secrets: &str) -> String {
+    configured(source, secrets)
+        .err()
+        .unwrap_or_else(|| unreachable!())
+        .to_string()
 }
 
 fn loaded(result: Result<ApplicationConfig, Failure>) -> ApplicationConfig {
@@ -71,7 +83,7 @@ fn missing_configuration_preserves_defaults() {
 }
 
 #[test]
-fn profiles_merge_typed_configuration_before_secrets() {
+fn profiles_merge_in_the_order_given_and_the_later_one_wins() {
     let root = temporary_directory();
     write(
         root.path(),
@@ -80,32 +92,123 @@ fn profiles_merge_typed_configuration_before_secrets() {
     );
     write(
         root.path(),
-        "server/application-production.json",
+        "server/application.production.json",
         r#"{"server":{"port":9090},"catalog":{"page":{"size":30}}}"#,
     );
     write(
         root.path(),
-        ".env",
-        "YON_DATASOURCE_PASSWORD='private-canary'\nYON_AUTH_SIGNING_KEY=opaque",
+        "server/application.eu.json",
+        r#"{"catalog":{"regions":["de"]}}"#,
     );
-    let config = loaded(load_with(
-        root.path(),
-        &[
-            ("YON_PROFILE", "production"),
-            ("YON_PORT", "7070"),
-            ("YON_CATALOG_PAGE_SIZE", "40"),
-            ("YON_DATASOURCE_PASSWORD", "ignored"),
-        ],
-    ));
+    let config = loaded(load_with(root.path(), &["production", "eu"], &[]));
     assert_eq!(config.port(), Some(9090));
     assert_eq!(config.host(), Some(std::net::Ipv4Addr::LOCALHOST.into()));
-    let snapshot = json(&config);
     assert_eq!(
-        snapshot["yon"]["catalog"],
-        json!({"page":{"size":30},"enabled":true,"optional":null,"regions":["ca","us"]})
+        json(&config)["yon"]["catalog"],
+        json!({"page":{"size":30},"enabled":true,"optional":null,"regions":["de"]})
     );
-    assert_eq!(snapshot["yon"]["datasource"]["password"], "private-canary");
-    assert_eq!(snapshot["yon"]["auth"]["signing"]["key"], "opaque");
+}
+
+#[test]
+fn a_profile_file_with_a_dash_is_refused_and_names_the_dot_form() {
+    let root = temporary_directory();
+    write(root.path(), "server/application-production.json", "{}");
+    let message = load(root.path())
+        .err()
+        .map(|failure| failure.to_string())
+        .unwrap_or_default();
+    assert!(
+        message.contains("server/application.<profile>.json"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_secret_placeholder_reads_the_process_environment_first() {
+    let root = temporary_directory();
+    write(
+        root.path(),
+        "server/application.json",
+        r#"{"datasource":{"password":"${DATABASE_PASSWORD}"}}"#,
+    );
+    write(root.path(), ".env", "DATABASE_PASSWORD=from-file");
+    let config = loaded(load_with(
+        root.path(),
+        &[],
+        &[("DATABASE_PASSWORD", "from-process")],
+    ));
+    assert_eq!(
+        json(&config)["yon"]["datasource"]["password"],
+        "from-process"
+    );
+}
+
+#[test]
+fn a_secret_placeholder_reads_dotenv_when_the_process_has_no_value() {
+    let config = loaded(configured(
+        r#"{"auth":{"signing":{"key":"${AUTH_SIGNING_KEY}"}},"datasource":{"url":"${DATABASE_URL}"}}"#,
+        "AUTH_SIGNING_KEY='opaque'\nDATABASE_URL=postgres://catalog:private-canary@db/catalog",
+    ));
+    assert_eq!(json(&config)["yon"]["auth"]["signing"]["key"], "opaque");
+    assert_eq!(
+        json(&config)["yon"]["datasource"]["url"],
+        "postgres://catalog:private-canary@db/catalog"
+    );
+}
+
+#[test]
+fn a_missing_secret_names_the_key_and_the_property_but_no_value() {
+    let message = refusal(
+        r#"{"datasource":{"password":"${DATABASE_PASSWORD}"}}"#,
+        "OTHER_SECRET=private-canary",
+    );
+    assert!(message.contains("DATABASE_PASSWORD"), "{message}");
+    assert!(message.contains("datasource.password"), "{message}");
+    assert!(!message.contains("private-canary"), "{message}");
+}
+
+#[test]
+fn a_placeholder_inside_longer_text_is_refused() {
+    for source in [
+        r#"{"label":"prefix-${TOKEN}"}"#,
+        r#"{"label":"${TOKEN}-suffix"}"#,
+        r#"{"label":"${lower}"}"#,
+        r#"{"label":"${YON_APPLICATION_JSON}"}"#,
+    ] {
+        assert!(configured(source, "TOKEN=x").is_err(), "{source}");
+    }
+}
+
+#[test]
+fn a_credential_field_must_be_a_placeholder() {
+    assert!(configured(r#"{"datasource":{"password":"plain"}}"#, "").is_err());
+    assert!(
+        configured(
+            r#"{"datasource":{"password":"${DB_PASSWORD}"}}"#,
+            "DB_PASSWORD=x"
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn dotenv_never_overrides_a_property() {
+    let config = loaded(configured(
+        r#"{"catalog":{"page":{"size":20}}}"#,
+        "YON_CATALOG_PAGE_SIZE=40\nCATALOG_PAGE_SIZE=40",
+    ));
+    assert_eq!(json(&config)["yon"]["catalog"], json!({"page":{"size":20}}));
+}
+
+#[test]
+fn the_public_manifest_refuses_a_placeholder() {
+    let root = temporary_directory();
+    write(
+        root.path(),
+        "client/manifest.json",
+        r#"{"name":"Catalog","tac":{"api":{"url":"${API_URL}"}}}"#,
+    );
+    assert!(ApplicationConfig::load_client(root.path()).is_err());
 }
 
 #[test]
@@ -113,6 +216,7 @@ fn parent_environment_never_provides_configuration_or_secrets() {
     let root = temporary_directory();
     let config = loaded(load_with(
         root.path(),
+        &[],
         &[
             ("HOST", "bad"),
             ("PORT", "1"),
@@ -133,11 +237,15 @@ fn explicit_endpoint_overrides_supersede_invalid_file_endpoints() {
         "server/application.json",
         r#"{"server":{"host":"not-an-ip","port":"not-a-port"}}"#,
     );
-    let config = loaded(ApplicationConfig::load_with_endpoint_overrides(
+    let overrides = ServerOverrides {
+        host: yckr_core::safety::ServerHost::parse("127.0.0.1"),
+        port: Some(0),
+        ..ServerOverrides::default()
+    };
+    let config = loaded(ApplicationConfig::load_from_root(
         root.path(),
         &|_| Ok(None),
-        yckr_core::safety::ServerHost::parse("127.0.0.1"),
-        Some(0),
+        &overrides,
     ));
     assert_eq!(config.port(), Some(0));
     assert_eq!(json(&config)["yon"]["server"]["host"], "127.0.0.1");
@@ -149,44 +257,47 @@ fn a_server_host_under_localhost_binds_loopback_and_keeps_its_name() {
     assert_eq!(config.host(), Some(std::net::Ipv4Addr::LOCALHOST.into()));
     assert_eq!(json(&config)["yon"]["server"]["host"], "shop.localhost");
     let root = temporary_directory();
-    let explicit = loaded(ApplicationConfig::load_with_endpoint_overrides(
+    let overrides = ServerOverrides {
+        host: yckr_core::safety::ServerHost::parse("admin.localhost"),
+        ..ServerOverrides::default()
+    };
+    let explicit = loaded(ApplicationConfig::load_from_root(
         root.path(),
         &|_| Ok(None),
-        yckr_core::safety::ServerHost::parse("admin.localhost"),
-        None,
+        &overrides,
     ));
     assert_eq!(json(&explicit)["yon"]["server"]["host"], "admin.localhost");
 }
 
 #[test]
 fn dotenv_values_are_opaque_and_not_interpolated() {
-    let secrets = "# comment\nYON_CUSTOM_VALUE='${YON_NEVER_EXPAND} $(no-command) #literal'\nYON_OTHER_VALUE=\"a=b\"\nYON_EMPTY=\n";
-    let config = loaded(configured("{}", secrets));
+    let secrets = "# comment\nCUSTOM_VALUE='${NEVER_EXPAND} $(no-command) #literal'\nOTHER_VALUE=\"a=b\"\nEMPTY=\n";
+    let config = loaded(configured(
+        r#"{"custom":"${CUSTOM_VALUE}","other":"${OTHER_VALUE}","empty":"${EMPTY}"}"#,
+        secrets,
+    ));
     assert_eq!(
-        json(&config)["yon"]["custom"]["value"],
-        "${YON_NEVER_EXPAND} $(no-command) #literal"
+        json(&config)["yon"]["custom"],
+        "${NEVER_EXPAND} $(no-command) #literal"
     );
-    assert_eq!(json(&config)["yon"]["other"]["value"], "a=b");
+    assert_eq!(json(&config)["yon"]["other"], "a=b");
     assert_eq!(json(&config)["yon"]["empty"], "");
 }
 
 #[test]
 fn malformed_or_reserved_dotenv_names_are_rejected() {
     for source in [
-        "TAC_TOKEN=value",
-        "HOME=value",
-        "YON_=value",
-        "YON_A__B=value",
-        "YON_3VALUE=value",
-        "YON_lower=value",
-        "export YON_TOKEN=value",
-        "YON_TOKEN",
-        "YON_TOKEN='unclosed",
-        "YON_TOKEN=x\nYON_TOKEN=y",
+        "lower=value",
+        "3VALUE=value",
+        "_TOKEN=value",
+        "TO-KEN=value",
+        "export TOKEN=value",
+        "TOKEN",
+        "TOKEN='unclosed",
+        "TOKEN=x\nTOKEN=y",
         "YON_APPLICATION_JSON=x",
         "YON_RESOURCE_ENDPOINT=x",
         "YON_RESOURCE_TOKEN=x",
-        "YON_PROFILE=dev",
         "YON_SERVER_PORT=8000",
         "YON_SERVER=x",
         "YON_HOST=x",
@@ -198,142 +309,10 @@ fn malformed_or_reserved_dotenv_names_are_rejected() {
         "YON_JAVASCRIPT_RUNTIME=x",
         "YON_PYTHON_RUNTIME=x",
         "YON_RUBY_RUNTIME=x",
-        "YON_CONSTRUCTOR=x",
-        "YON_A=x\u{0000}y",
+        "TOKEN=x\u{0000}y",
     ] {
-        assert!(configured("{}", source).is_err());
+        assert!(configured("{}", source).is_err(), "{source}");
     }
-}
-
-#[test]
-fn secret_collisions_are_rejected_in_both_path_orders() {
-    for (source, secrets) in [
-        (r#"{"custom":"public"}"#, "YON_CUSTOM_VALUE=private"),
-        (r#"{"custom":{"value":"public"}}"#, "YON_CUSTOM=private"),
-        ("{}", "YON_CUSTOM=private\nYON_CUSTOM_VALUE=private"),
-        ("{}", "YON_CUSTOM_VALUE=private\nYON_CUSTOM=private"),
-        (r#"{"custom":[]}"#, "YON_CUSTOM_VALUE=private"),
-    ] {
-        assert!(configured(source, secrets).is_err());
-    }
-}
-
-fn refusal(source: &str, secrets: &str) -> String {
-    configured(source, secrets)
-        .err()
-        .unwrap_or_else(|| unreachable!())
-        .to_string()
-}
-
-fn typed_settings() -> &'static str {
-    r#"{"mailout":{"directenabled":false,"maxageminutes":7200,"ratio":0.5,"heloname":"mail.localhost","optional":null}}"#
-}
-
-#[test]
-fn a_dotenv_override_becomes_the_boolean_the_json_configuration_declares() {
-    let config = loaded(configured(
-        typed_settings(),
-        "YON_MAILOUT_DIRECTENABLED=true",
-    ));
-    assert_eq!(
-        json(&config)["yon"]["mailout"]["directenabled"],
-        json!(true)
-    );
-}
-
-#[test]
-fn a_dotenv_override_becomes_the_whole_number_the_json_configuration_declares() {
-    let config = loaded(configured(typed_settings(), "YON_MAILOUT_MAXAGEMINUTES=60"));
-    assert_eq!(json(&config)["yon"]["mailout"]["maxageminutes"], json!(60));
-}
-
-#[test]
-fn a_dotenv_override_becomes_the_number_the_json_configuration_declares() {
-    let config = loaded(configured(typed_settings(), "YON_MAILOUT_RATIO='2.5'"));
-    assert_eq!(json(&config)["yon"]["mailout"]["ratio"], json!(2.5));
-}
-
-#[test]
-fn a_dotenv_override_of_declared_text_or_null_stays_text() {
-    let config = loaded(configured(
-        typed_settings(),
-        "YON_MAILOUT_HELONAME=mail.example.com\nYON_MAILOUT_OPTIONAL=60",
-    ));
-    assert_eq!(
-        json(&config)["yon"]["mailout"]["heloname"],
-        json!("mail.example.com")
-    );
-    assert_eq!(json(&config)["yon"]["mailout"]["optional"], json!("60"));
-}
-
-#[test]
-fn a_dotenv_value_with_no_declared_type_stays_text() {
-    let config = loaded(configured(typed_settings(), "YON_MAILOUT_UNDECLARED=true"));
-    assert_eq!(json(&config)["yon"]["mailout"]["undeclared"], json!("true"));
-}
-
-#[test]
-fn the_selected_profile_declares_the_type_of_a_dotenv_override() {
-    let root = temporary_directory();
-    write(root.path(), "server/application.json", "{}");
-    write(
-        root.path(),
-        "server/application-onprem.json",
-        r#"{"mailout":{"directenabled":false}}"#,
-    );
-    write(root.path(), ".env", "YON_MAILOUT_DIRECTENABLED=true");
-    let config = loaded(load_with(root.path(), &[("YON_PROFILE", "onprem")]));
-    assert_eq!(
-        json(&config)["yon"]["mailout"]["directenabled"],
-        json!(true)
-    );
-}
-
-#[test]
-fn a_dotenv_override_that_is_not_true_or_false_stops_loading_without_the_value() {
-    let message = refusal(typed_settings(), "YON_MAILOUT_DIRECTENABLED=private-canary");
-    assert!(message.contains("YON_MAILOUT_DIRECTENABLED"));
-    assert!(message.contains("must be true or false"));
-    assert!(!message.contains("private-canary"));
-}
-
-#[test]
-fn a_dotenv_override_in_capitals_is_not_a_boolean() {
-    let message = refusal(typed_settings(), "YON_MAILOUT_DIRECTENABLED=TRUE");
-    assert!(message.contains("must be true or false"));
-}
-
-#[test]
-fn a_dotenv_override_that_is_not_a_whole_number_stops_loading_without_the_value() {
-    let message = refusal(typed_settings(), "YON_MAILOUT_MAXAGEMINUTES=12.75");
-    assert!(message.contains("YON_MAILOUT_MAXAGEMINUTES"));
-    assert!(message.contains("must be a whole number"));
-    assert!(!message.contains("12.75"));
-}
-
-#[test]
-fn a_dotenv_override_that_is_not_a_number_stops_loading_without_the_value() {
-    let message = refusal(typed_settings(), "YON_MAILOUT_RATIO=private-canary");
-    assert!(message.contains("YON_MAILOUT_RATIO"));
-    assert!(message.contains("must be a number"));
-    assert!(!message.contains("private-canary"));
-}
-
-#[test]
-fn a_dotenv_value_cannot_replace_a_declared_list() {
-    let message = refusal(r#"{"custom":["public"]}"#, "YON_CUSTOM=private-canary");
-    assert!(message.contains("YON_CUSTOM"));
-    assert!(message.contains("a list or an object"));
-    assert!(!message.contains("private-canary"));
-}
-
-#[test]
-fn a_dotenv_value_cannot_replace_a_declared_object() {
-    let message = refusal(
-        r#"{"custom":{"value":"public"}}"#,
-        "YON_CUSTOM=private-canary",
-    );
-    assert!(message.contains("a list or an object"));
 }
 
 #[test]
@@ -416,7 +395,7 @@ fn profiles_are_optional_until_selected_and_paths_are_bounded() {
     let root = temporary_directory();
     write(
         root.path(),
-        "server/application-development.json",
+        "server/application.development.json",
         "invalid",
     );
     assert!(load(root.path()).is_ok());
@@ -428,20 +407,21 @@ fn profiles_are_optional_until_selected_and_paths_are_bounded() {
         "dev_prod",
         "missing",
     ] {
-        assert!(load_with(root.path(), &[("YON_PROFILE", profile)]).is_err());
+        assert!(load_with(root.path(), &[profile], &[]).is_err());
     }
 }
 
 #[test]
 fn source_and_resolved_output_are_bounded() {
     assert!(configured(&" ".repeat(65_537), "").is_err());
-    assert!(configured("{}", &format!("YON_TOKEN={}", "x".repeat(16_385))).is_err());
+    assert!(configured("{}", &format!("TOKEN={}", "x".repeat(16_385))).is_err());
     let deep = format!("{}0{}", "[".repeat(17), "]".repeat(17));
     assert!(configured(&deep, "").is_err());
     assert!(configured(&object_with_keys(129), "").is_err());
-    assert!(configured(&object_with_keys(126), "YON_AUTH_TOKEN=value").is_err());
-    let source = json!({"label":"x".repeat(8192)}).to_string();
-    assert!(configured(&source, &format!("YON_TOKEN={}", "x".repeat(8192))).is_err());
+    let dotenv_entries: Vec<String> = (0..129).map(|index| format!("NAME{index}=x")).collect();
+    assert!(configured("{}", &dotenv_entries.join("\n")).is_err());
+    let source = json!({"label":"x".repeat(8192),"token":"${TOKEN}"}).to_string();
+    assert!(configured(&source, &format!("TOKEN={}", "x".repeat(8192))).is_err());
 }
 
 #[test]
@@ -450,12 +430,12 @@ fn loaded_configuration_is_an_owned_redacted_snapshot() {
     write(
         root.path(),
         "server/application.json",
-        r#"{"label":"first"}"#,
+        r#"{"label":"first","token":"${TOKEN}"}"#,
     );
-    write(root.path(), ".env", "YON_TOKEN=private-canary");
+    write(root.path(), ".env", "TOKEN=private-canary");
     let config = loaded(load(root.path()));
     write(root.path(), "server/application.json", "{}");
-    write(root.path(), ".env", "YON_TOKEN=changed");
+    write(root.path(), ".env", "TOKEN=changed");
     assert_eq!(json(&config)["yon"]["label"], "first");
     assert_eq!(json(&config)["yon"]["token"], "private-canary");
     assert!(!format!("{config:?}").contains("private-canary"));
@@ -478,7 +458,7 @@ fn client_projection_never_opens_secrets_or_profiles() {
     create_directory(&root.path().join(".env"));
     write(
         root.path(),
-        "server/application-development.json",
+        "server/application.development.json",
         "invalid",
     );
     let config = loaded(ApplicationConfig::load_client(root.path()));
@@ -707,12 +687,12 @@ fn handler_environment_is_empty_by_default() {
 }
 
 #[test]
-fn handler_environment_refuses_everything_and_ty_internal_variables() {
+fn handler_environment_refuses_everything_and_proxy_variables() {
     for (entries, expected) in [
         (r#"["*"]"#, "every variable"),
-        (r#"["TAC_*"]"#, "own variables of yckr --k"),
-        (r#"["TACHYON_HOME"]"#, "own variables of yckr --k"),
-        (r#"["YON_RESOURCE_TOKEN"]"#, "own variables of yckr --k"),
+        (r#"["HTTP*"]"#, "own variables of yckr --k"),
+        (r#"["ALL_PROXY"]"#, "own variables of yckr --k"),
+        (r#"["NODE_USE_ENV_PROXY"]"#, "own variables of yckr --k"),
         (r#"["NO_PROXY"]"#, "own variables of yckr --k"),
         (r#"["https_proxy"]"#, "own variables of yckr --k"),
         (r#"["BAD-NAME"]"#, "not a variable name"),
@@ -818,11 +798,11 @@ fn an_outgoing_private_entry_in_a_profile_is_checked_too() {
     );
     write(
         root.path(),
-        "server/application-docker.json",
+        "server/application.docker.json",
         r#"{"outgoing":{"private":[{"host":"keycloak","networks":["0.0.0.0/0"]}]}}"#,
     );
 
-    let failure = load_with(root.path(), &[("YON_PROFILE", "docker")])
+    let failure = load_with(root.path(), &["docker"], &[])
         .err()
         .map(|failure| failure.to_string())
         .unwrap_or_default();
@@ -870,10 +850,10 @@ fn a_profile_turns_scheduled_workers_off_over_the_base_file() {
     );
     write(
         root.path(),
-        "server/application-lambda.json",
+        "server/application.lambda.json",
         r#"{"server":{"workers":false}}"#,
     );
-    let config = loaded(load_with(root.path(), &[("YON_PROFILE", "lambda")]));
+    let config = loaded(load_with(root.path(), &["lambda"], &[]));
     assert!(!config.runs_scheduled_workers());
 }
 

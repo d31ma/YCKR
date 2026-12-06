@@ -2689,6 +2689,9 @@ mod tests {
         assert!(output.contains("\"transactional\""));
         assert!(output.contains("\"table\":\"products\""));
         assert!(output.contains("\"configuration\":true"));
+        assert!(output.contains("\"path\":\"test\""));
+        assert!(output.contains("\"name\":\"test.enabled\""));
+        assert!(!output.contains("\"prefix\""));
     }
 
     #[test]
@@ -2984,7 +2987,7 @@ mod tests {
 
     #[test]
     fn a_method_whose_parameters_close_after_its_class_is_rejected() {
-        let source = "\n@Entity({\"adapter\":\"data\"})\n@Table(\"products\")\nclass Product {\n  @Id\n  id = 0;\n}\n@Store(Product, {\"fields\":[\"id\",\"status\"],\"defaultSize\":20,\"maxSize\":100})\nclass Products {\n  behaviors;\n  async findByStatusAndIdGreaterThan(statu:\"id\",\"operator\":\"eq\",\"argument\":0}],\"orderBy\"rue:[]})\n  async available(id) {}\n}\n@Checked()\nclass Input {\n  @Required()\n  @NotEmpty()\n  @Length({\"min\":1,\"max\":64})\n  name = \"\";\n  @Min(0)\n  @Max(100)\n  quantity = 0;\n}\nclass Service {\n  /** @param {Input} value */\n  accept(@Check value) { return value; }\n}\n@Settings({\"prefix\":\"YON_CATALOG_\"})\nclass Settings {\n  @Min(1)\n  @Max(100)\n  size = 20;\n}\n@Setup()\n@WhenProfile(\"test\")\n@WhenSetting({\"name\":\"YON_CATALOG_ENABLED\",\"havingValue\":\"true\",\"matchIfMissing\":false})\nclass Adapters { static co{}; } }\n";
+        let source = "\n@Entity({\"adapter\":\"data\"})\n@Table(\"products\")\nclass Product {\n  @Id\n  id = 0;\n}\n@Store(Product, {\"fields\":[\"id\",\"status\"],\"defaultSize\":20,\"maxSize\":100})\nclass Products {\n  behaviors;\n  async findByStatusAndIdGreaterThan(statu:\"id\",\"operator\":\"eq\",\"argument\":0}],\"orderBy\"rue:[]})\n  async available(id) {}\n}\n@Checked()\nclass Input {\n  @Required()\n  @NotEmpty()\n  @Length({\"min\":1,\"max\":64})\n  name = \"\";\n  @Min(0)\n  @Max(100)\n  quantity = 0;\n}\nclass Service {\n  /** @param {Input} value */\n  accept(@Check value) { return value; }\n}\n@Settings({\"path\":\"catalog\"})\nclass Settings {\n  @Min(1)\n  @Max(100)\n  size = 20;\n}\n@Setup()\n@WhenProfile(\"test\")\n@WhenSetting({\"name\":\"catalog.enabled\",\"havingValue\":\"true\",\"matchIfMissing\":false})\nclass Adapters { static co{}; } }\n";
         assert!(rejected(
             "server/controllers/FuzzController.js",
             source,

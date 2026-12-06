@@ -710,7 +710,7 @@ fn settings_and_setting_bind_an_explicit_snapshot() {
         &[
             (
                 "client/models/ShopSettings.hpp",
-                "struct [[Settings({\"prefix\":\"TAC_SHOP_\",\"names\":{\"pageSize\":\"SIZE\"}})]] ShopSettings {\n    [[Min(1)]] [[Max(50)]] int pageSize = 20;\n    std::string title = \"Shop\";\n    bool open = true;\n};\n",
+                "struct [[Settings({\"path\":\"shop\",\"names\":{\"pageSize\":\"size\"}})]] ShopSettings {\n    [[Min(1)]] [[Max(50)]] int pageSize = 20;\n    std::string title = \"Shop\";\n    bool open = true;\n};\n",
             ),
             (
                 "client/models/Endpoint.hpp",
@@ -718,7 +718,7 @@ fn settings_and_setting_bind_an_explicit_snapshot() {
             ),
             (
                 "client/services/ShopService.hpp",
-                "class [[Service]] ShopService {\npublic:\n    int size(tachyon::json::JsonNode application) { return tachyon::Behaviors::properties<ShopSettings>(application).pageSize; }\n    std::string title(std::string size) { return tachyon::Behaviors::properties<ShopSettings>(std::map<std::string, std::string>{{\"TAC_SHOP_SIZE\", size}}).title; }\n    std::string endpoint(tachyon::json::JsonNode application) { Endpoint bound = tachyon::Behaviors::values<Endpoint>(application); return bound.host + \":\" + std::to_string(bound.retries) + \":\" + bound.untouched; }\n};\n",
+                "class [[Service]] ShopService {\npublic:\n    int size(tachyon::json::JsonNode application) { return tachyon::Behaviors::properties<ShopSettings>(application).pageSize; }\n    std::string title(std::string size) { return tachyon::Behaviors::properties<ShopSettings>(std::map<std::string, std::string>{{\"shop.size\", size}}).title; }\n    std::string endpoint(tachyon::json::JsonNode application) { Endpoint bound = tachyon::Behaviors::values<Endpoint>(application); return bound.host + \":\" + std::to_string(bound.retries) + \":\" + bound.untouched; }\n};\n",
             ),
         ],
     );
@@ -774,7 +774,7 @@ fn a_page_service_opens_one_setup_for_its_selection() {
         return;
     }
     let root = tempfile::tempdir().expect("project");
-    let opening = "    std::string open(std::vector<std::string> profiles, std::string enabled) {\n        BehaviorOptions options;\n        options.partition = \"catalog\";\n        options.profiles = profiles;\n        options.properties[\"TAC_CACHE_ENABLED\"] = enabled;\n        options.properties[\"TAC_CATALOG_SIZE\"] = \"7\";\n        try {\n            behaviors = Behaviors::create<CatalogSetup>(options);\n            return \"open\";\n        } catch (const tachyon::TacCodedError& problem) {\n            return problem.code();\n        }\n    }\n";
+    let opening = "    std::string open(std::vector<std::string> profiles, std::string enabled) {\n        BehaviorOptions options;\n        options.partition = \"catalog\";\n        options.profiles = profiles;\n        options.properties[\"cache.enabled\"] = enabled;\n        options.properties[\"catalog.size\"] = \"7\";\n        try {\n            behaviors = Behaviors::create<CatalogSetup>(options);\n            return \"open\";\n        } catch (const tachyon::TacCodedError& problem) {\n            return problem.code();\n        }\n    }\n";
     let catalog = format!(
         "class [[Service]] CatalogService {{\npublic:\n    BehaviorContext behaviors;\n{opening}    int size() {{ return behaviors.properties<CatalogSettings>().size; }}\n    int configured() {{ return CatalogSetup::configured(); }}\n}};\n"
     );
@@ -786,11 +786,11 @@ fn a_page_service_opens_one_setup_for_its_selection() {
         &[
             (
                 "client/models/CatalogSettings.hpp",
-                "struct [[Settings({\"prefix\":\"TAC_CATALOG_\"})]] CatalogSettings {\n    [[Min(1)]] [[Max(10)]] int size = 2;\n};\n",
+                "struct [[Settings({\"path\":\"catalog\"})]] CatalogSettings {\n    [[Min(1)]] [[Max(10)]] int size = 2;\n};\n",
             ),
             (
                 "client/setups/CatalogSetup.hpp",
-                "class [[Setup, WhenProfile(\"test\"), WhenSetting({\"name\":\"TAC_CACHE_ENABLED\",\"havingValue\":\"true\",\"matchIfMissing\":false})]] CatalogSetup {\npublic:\n    static int& configured() {\n        static int count = 0;\n        return count;\n    }\n\n    static BehaviorAdapters configure(const BehaviorExecution&) {\n        configured() += 1;\n        return {};\n    }\n};\n",
+                "class [[Setup, WhenProfile(\"test\"), WhenSetting({\"name\":\"cache.enabled\",\"havingValue\":\"true\",\"matchIfMissing\":false})]] CatalogSetup {\npublic:\n    static int& configured() {\n        static int count = 0;\n        return count;\n    }\n\n    static BehaviorAdapters configure(const BehaviorExecution&) {\n        configured() += 1;\n        return {};\n    }\n};\n",
             ),
             ("client/services/CatalogService.hpp", catalog.as_str()),
             ("client/services/ShelfService.hpp", shelf.as_str()),

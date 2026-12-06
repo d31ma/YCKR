@@ -66,8 +66,8 @@ run_installer() {
     mkdir -p "$shim" "$WORK/home"
     write_uname_shim "$shim"
     /usr/bin/env -i PATH="$shim:/usr/bin:/bin" HOME="$WORK/home" \
-        FAKE_OS="$2" FAKE_ARCH="$3" YCKR_INSTALL_DIR="$4" YCKR_INSTALL_BASE_URL="$5" \
-        /bin/sh "$script" >"$WORK/out.log" 2>&1
+        FAKE_OS="$2" FAKE_ARCH="$3" \
+        /bin/sh "$script" --dir "$4" --base-url "$5" >"$WORK/out.log" 2>&1
 }
 
 fail_with() {
@@ -253,6 +253,40 @@ test_base_url_with_a_trailing_slash_works() {
     [ "$rc" -eq 0 ] || { fail_with "exit code $rc"; return 1; }
 }
 
+run_installer_with_arguments() {
+    script="$1"
+    shift
+    shim="$WORK/shim"
+    mkdir -p "$shim" "$WORK/home"
+    write_uname_shim "$shim"
+    /usr/bin/env -i PATH="$shim:/usr/bin:/bin" HOME="$WORK/home" FAKE_OS=Darwin FAKE_ARCH=arm64 \
+        /bin/sh "$script" "$@" >"$WORK/out.log" 2>&1
+}
+
+test_an_unknown_argument_is_refused() {
+    new_release
+    make_installer
+    rc=0
+    run_installer_with_arguments "$WORK/install.sh" --prefix "$WORK/prefix" || rc=$?
+    [ "$rc" -eq 2 ] || { fail_with "exit code $rc"; return 1; }
+    expect_failure_output "unknown argument: --prefix" || return 1
+    [ ! -e "$WORK/prefix" ] || { echo "  the prefix was created"; return 1; }
+}
+
+test_a_flag_without_a_value_is_refused() {
+    new_release
+    make_installer
+    rc=0
+    run_installer_with_arguments "$WORK/install.sh" --base-url "$RELEASE_BASE" --dir || rc=$?
+    [ "$rc" -eq 2 ] || { fail_with "exit code $rc"; return 1; }
+    expect_failure_output "--dir needs a folder" || return 1
+}
+
+test_installers_read_no_install_variables() {
+    grep -q 'YCKR_INSTALL_' "$INSTALL_SH" "$INSTALL_PS1" && { echo "  an installer still reads a YCKR_INSTALL_ variable"; return 1; }
+    return 0
+}
+
 test_installers_name_no_other_product() {
     grep -qi 'tachyon' "$INSTALL_SH" "$INSTALL_PS1" && { echo "  an installer names TACHYON"; return 1; }
     grep -qE 'kwyckr|kyckr|byckr' "$INSTALL_SH" "$INSTALL_PS1" && { echo "  an installer names an engine"; return 1; }
@@ -266,7 +300,7 @@ test_posix_installer_passes_shellcheck() {
 
 test_windows_installer_checks_by_reading() {
     # shellcheck disable=SC2016
-    for text in '$PinWindowsX64' '$PinWindowsArm64' 'Get-FileHash' 'Get-YckrReleasePin' 'user PATH' 'SHA-256 mismatch' 'yckr-$platform.exe' 'YCKR_INSTALL_BASE_URL'; do
+    for text in '$PinWindowsX64' '$PinWindowsArm64' 'Get-FileHash' 'Get-YckrReleasePin' 'user PATH' 'SHA-256 mismatch' 'yckr-$platform.exe' '[string]$Dir' '[string]$BaseUrl'; do
         grep -qF -- "$text" "$INSTALL_PS1" || { echo "  install.ps1 lacks: $text"; return 1; }
     done
 }
@@ -300,6 +334,9 @@ test_unsupported_cpu_refuses
 test_reinstall_replaces_the_old_binary
 test_path_hint_when_prefix_is_not_on_path
 test_base_url_with_a_trailing_slash_works
+test_an_unknown_argument_is_refused
+test_a_flag_without_a_value_is_refused
+test_installers_read_no_install_variables
 test_installers_name_no_other_product
 test_posix_installer_passes_shellcheck
 test_windows_installer_checks_by_reading

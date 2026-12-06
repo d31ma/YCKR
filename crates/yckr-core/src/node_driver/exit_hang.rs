@@ -133,8 +133,8 @@ mod tests {
         command
             .args(["drive.mjs", "--fast"])
             .current_dir("/drivers")
-            .env("TAC_SET", "1")
-            .env_remove("TAC_UNSET");
+            .env("EXIT_HANG_SET", "1")
+            .env_remove("EXIT_HANG_UNSET");
         let copy = ExitHang::copy(&command);
         assert_eq!(copy.get_program(), "node");
         assert_eq!(copy.get_args().collect::<Vec<_>>(), ["drive.mjs", "--fast"]);
@@ -143,7 +143,7 @@ mod tests {
             Some(std::path::Path::new("/drivers"))
         );
         let envs: Vec<_> = copy.get_envs().collect();
-        assert!(envs.contains(&("TAC_SET".as_ref(), Some("1".as_ref()))));
-        assert!(envs.contains(&("TAC_UNSET".as_ref(), None)));
+        assert!(envs.contains(&("EXIT_HANG_SET".as_ref(), Some("1".as_ref()))));
+        assert!(envs.contains(&("EXIT_HANG_UNSET".as_ref(), None)));
     }
 }

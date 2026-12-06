@@ -6,6 +6,8 @@ use super::RuleSwitch;
 
 use std::path::Path;
 
+use yckr_core::test_profile::TestProfile;
+
 use yckr_diagnostics::Diagnostic;
 
 fn javascript_service(name: &str, subject: &str, value: &str) -> String {
@@ -328,10 +330,10 @@ fn migration_lists_duplicates_even_when_the_check_is_off() {
 }
 
 #[test]
-#[ignore = "manual scan: DUPLICATION_ROOTS=<project folders separated by :>"]
+#[ignore = "manual scan of the project folders that test.duplication.roots lists"]
 fn report_duplicates_of_listed_projects() {
-    let roots = std::env::var("DUPLICATION_ROOTS").unwrap_or_default();
-    for root in roots.split(':').filter(|root| !root.is_empty()) {
+    let profile = TestProfile::load(Path::new(env!("CARGO_MANIFEST_DIR"))).expect("test profile");
+    for root in profile.duplication_roots() {
         for finding in DuplicationCheck::migration_findings(Path::new(root)) {
             println!("{root}/{}: {}", finding.source, finding.detail);
         }

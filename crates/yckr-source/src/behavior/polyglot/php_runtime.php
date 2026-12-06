@@ -514,13 +514,12 @@ final class BehaviorProperties {
             $values=BehaviorBoundary::copy($input,65536);
             if(is_array($values)&&(array_key_exists('tac',$values)||array_key_exists('yon',$values))) {
                 $normalized=[];
-                foreach(self::application($values) as $path=>$value)if(str_starts_with($path,'__BEHAVIOR_ENVIRONMENT__'.'.'))$normalized[strtoupper(str_replace('.','_',$path))]=$value;
+                foreach(self::application($values) as $path=>$value)if(str_starts_with($path,'__BEHAVIOR_ENVIRONMENT__'.'.'))$normalized[substr($path,strlen('__BEHAVIOR_ENVIRONMENT__')+1)]=$value;
                 $values=$normalized;
             }
             if(!is_array($values)||count($values)>256)self::error($code);
-            $prefix='__BEHAVIOR_ENVIRONMENT__'==='tac'?'TAC_':'YON_';
             foreach($values as $key=>$value) {
-                if(!is_string($key)||strlen($key)>256||!str_starts_with($key,$prefix)||!preg_match('/^[A-Z][A-Z0-9_]*$/D',$key)||!is_string($value)||strlen($value)>4096)self::error($code);
+                if(!is_string($key)||strlen($key)>256||!preg_match('/^[a-z][a-z0-9]{0,127}(\.[a-z][a-z0-9]{0,127}){0,15}\.?$/D',$key)||!is_string($value)||strlen($value)>4096)self::error($code);
             }
             return $values;
         } catch(\Throwable $error) {self::error($code);}
@@ -534,7 +533,7 @@ final class BehaviorProperties {
         if(isset($record['profiles'])&&!array_intersect($profiles,$record['profiles']))self::error('inactive-configuration');
         if(isset($record['conditionalOnProperty'])) {
             $condition=$record['conditionalOnProperty'];
-            foreach($values as $key=>$_)if(str_starts_with($key,$condition['name'].'_'))self::error('inactive-configuration');
+            foreach($values as $key=>$_)if(str_starts_with($key,$condition['name'].'.'))self::error('inactive-configuration');
             $matches=array_key_exists($condition['name'],$values)?$values[$condition['name']]===$condition['havingValue']:$condition['matchIfMissing'];
             if(!$matches)self::error('inactive-configuration');
         }
@@ -543,11 +542,11 @@ final class BehaviorProperties {
     public static function bind(?array $policy,mixed $input): array {
         if($policy===null)self::error('configuration-properties');
         $values=self::source($input,'configuration-properties');$names=[];
-        foreach($policy['fields'] as $descriptor)$names[]=$policy['prefix'].$descriptor['name'];
-        foreach($values as $name=>$value)if(str_starts_with($name,$policy['prefix'])&&!in_array($name,$names,true))self::error('configuration-properties');
+        foreach($policy['fields'] as $descriptor)$names[]=$policy['path'].'.'.$descriptor['name'];
+        foreach($values as $name=>$value)if(str_starts_with($name,$policy['path'].'.')&&!in_array($name,$names,true))self::error('configuration-properties');
         $result=[];
         foreach($policy['fields'] as $field=>$descriptor) {
-            $name=$policy['prefix'].$descriptor['name'];
+            $name=$policy['path'].'.'.$descriptor['name'];
             $result[$field]=self::value($descriptor,$values,$name);
         }
         return BehaviorBoundary::copy($result,65536);

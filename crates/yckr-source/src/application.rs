@@ -13,15 +13,17 @@ use yckr_core::safety::{
 };
 use yckr_core::sorted_json::SortedJson;
 
-mod declared_type;
 mod name_refusal;
 mod parser;
 mod secrets;
+mod server_overrides;
 mod shape;
 #[cfg(test)]
 mod tests;
 
 pub use name_refusal::NameRefusal;
+use secrets::Secrets;
+pub use server_overrides::ServerOverrides;
 
 pub type Environment<'a> = dyn Fn(&str) -> Result<Option<String>, Failure> + 'a;
 
@@ -53,6 +55,7 @@ impl ApplicationConfig {
     const MAX_BYTES: usize = 65_536;
     const MANIFEST: &str = "client/manifest.json";
     const APPLICATION: &str = "server/application.json";
+    const SERVER_FOLDER: &str = "server";
     const MAX_RESOLVED_BYTES: usize = 16_384;
     const MAX_KEYS: usize = 128;
     const OUTGOING_HOSTS: &str = "/yon/outgoing/hosts";
@@ -69,45 +72,35 @@ impl ApplicationConfig {
     const TAC_CONFIG_MOVED: &str = "tac.config is no longer read; client/manifest.json is the Tac configuration (ADR 0052). Move application to tac.application (name and entryRoute become name and start_url), scripts, styles and cache to tac.scripts, tac.styles and tac.cache, metadata to tac.metadata.routes, and origin to tac.origin. postBundle is replaced by the built-in sitemap.xml and robots.txt; list dynamic route values in tac.sitemap. `yckr --kw migrate fix --write` moves plain values.";
 
     pub fn load(root: &Path) -> Result<Self, Failure> {
-        Self::load_for_server(root, None, None)
+        Self::load_for_server(root, &ServerOverrides::default())
     }
 
-    pub fn load_for_server(
-        root: &Path,
-        host: Option<ServerHost>,
-        port: Option<u16>,
-    ) -> Result<Self, Failure> {
-        Self::load_with_endpoint_overrides(root, &read_environment, host, port)
+    pub fn load_for_server(root: &Path, overrides: &ServerOverrides) -> Result<Self, Failure> {
+        Self::load_from_root(root, &read_environment, overrides)
     }
 
     pub fn load_directory_for_server(
         directory: &Dir,
-        host: Option<ServerHost>,
-        port: Option<u16>,
+        overrides: &ServerOverrides,
     ) -> Result<Self, Failure> {
-        Self::load_opened(directory, &read_environment, host, port)
+        Self::load_opened(directory, &read_environment, overrides)
     }
 
-    fn load_with_endpoint_overrides(
+    fn load_from_root(
         root: &Path,
         environment: &Environment<'_>,
-        host: Option<ServerHost>,
-        port: Option<u16>,
+        overrides: &ServerOverrides,
     ) -> Result<Self, Failure> {
         let directory = open_directory(root)?;
-        Self::load_opened(&directory, environment, host, port)
+        Self::load_opened(&directory, environment, overrides)
     }
 
     pub fn load_with_environment(
         root: &Path,
+        overrides: &ServerOverrides,
         environment: &BTreeMap<String, String>,
     ) -> Result<Self, Failure> {
-        Self::load_with_endpoint_overrides(
-            root,
-            &|name| Ok(environment.get(name).cloned()),
-            None,
-            None,
-        )
+        Self::load_from_root(root, &|name| Ok(environment.get(name).cloned()), overrides)
     }
 
     #[must_use]
@@ -181,25 +174,24 @@ impl ApplicationConfig {
             }
         }
         let public = Value::Object(public);
-        shape::validate(&public)?;
+        shape::validate_public(&public)?;
         Self::from_document(public, None, None)
     }
 
     pub fn load_opened(
         directory: &Dir,
         environment: &Environment<'_>,
-        host: Option<ServerHost>,
-        port: Option<u16>,
+        overrides: &ServerOverrides,
     ) -> Result<Self, Failure> {
         reject_legacy_locations(directory)?;
         let mut document = read_document(directory, Self::APPLICATION, false)?
             .unwrap_or_else(|| Value::Object(Map::new()));
-        if let Some(profile) = environment("YON_PROFILE")? {
-            let selected = read_profile(directory, &profile)?;
+        for profile in &overrides.profiles {
+            let selected = read_profile(directory, profile)?;
             merge(&mut document, selected);
         }
-        secrets::merge_file(directory, &mut document)?;
-        Self::from_document(document, host, port)
+        Secrets::open(directory)?.resolve(&mut document, environment)?;
+        Self::from_document(document, overrides.host.clone(), overrides.port)
     }
 
     fn from_document(
@@ -372,7 +364,23 @@ fn reject_legacy_locations(directory: &Dir) -> Result<(), Failure> {
         let name = name.to_string_lossy();
         if name.starts_with("application-") && name.ends_with(".json") {
             return Err(invalid(
-                "Profile files moved beside application.json, to server/application-<profile>.json (ADR 0034).",
+                "Profile files moved beside application.json, to server/application.<profile>.json (ADR 0034).",
+            ));
+        }
+    }
+    reject_dash_profiles(directory)
+}
+
+fn reject_dash_profiles(directory: &Dir) -> Result<(), Failure> {
+    let Ok(entries) = directory.read_dir(ApplicationConfig::SERVER_FOLDER) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with("application-") && name.ends_with(".json") {
+            return Err(invalid(
+                "Profile files are named server/application.<profile>.json now; rename server/application-<profile>.json to use a dot.",
             ));
         }
     }
@@ -430,7 +438,7 @@ fn wrap_in_yon_namespace(document: Value) -> Value {
 
 fn read_profile(directory: &Dir, profile: &str) -> Result<Value, Failure> {
     validate_profile(profile)?;
-    let name = format!("server/application-{profile}.json");
+    let name = format!("server/application.{profile}.json");
     read_document(directory, &name, true)?
         .ok_or_else(|| invalid("The selected application profile file is missing."))
 }
@@ -499,7 +507,7 @@ fn validate_profile(profile: &str) -> Result<(), Failure> {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
     {
         return Err(invalid(
-            "YON_PROFILE must contain 1-32 ASCII letters, digits, or hyphens.",
+            "A profile name must contain 1-32 ASCII letters, digits, or hyphens.",
         ));
     }
     Ok(())
@@ -588,7 +596,7 @@ fn child_object<'a>(
 
 fn invalid(message: impl Into<String>) -> Failure {
     let help = String::from(
-        "Use only tac/yon namespaces in application.json and profiles; put server secrets only in project-root .env using YON_ names. Underscores map to nested lowercase keys. Values are omitted from diagnostics.",
+        "Use only tac/yon namespaces in application.json and profiles. A secret is a ${NAME} placeholder that names a value in the process environment or project-root .env. Values are omitted from diagnostics.",
     );
     Failure::one(diagnostic(
         Failure::yckr_code(2010),

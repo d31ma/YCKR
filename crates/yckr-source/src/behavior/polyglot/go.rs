@@ -150,9 +150,9 @@ fn properties(declaration: &Type, output: &mut String) -> Result<(), String> {
     let fields = property_fields(fields, "name")?;
     let _ = writeln!(
         output,
-        "\nfunc ({}) behaviorProperties() BehaviorPropertiesPolicy {{\n\treturn BehaviorPropertiesPolicy{{Prefix: {}, Fields: []BehaviorPropertyField{{{fields}}}}}\n}}",
+        "\nfunc ({}) behaviorProperties() BehaviorPropertiesPolicy {{\n\treturn BehaviorPropertiesPolicy{{Path: {}, Fields: []BehaviorPropertyField{{{fields}}}}}\n}}",
         declaration.name,
-        quoted(string(policy, "prefix")?)
+        quoted(string(policy, "path")?)
     );
     Ok(())
 }

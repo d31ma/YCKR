@@ -126,14 +126,14 @@ object Behaviors {
         else -> true
     }
     private fun active(options: Options, profiles: Array<String>, property: String?, expected: String?, matchIfMissing: Boolean): Boolean =
-        (profiles.isEmpty() || profiles.any { it in options.profiles }) && (property == null || (!options.properties.keys.any { it.startsWith(property + "_") } && if (options.properties.containsKey(property)) options.properties[property] == expected else matchIfMissing))
+        (profiles.isEmpty() || profiles.any { it in options.profiles }) && (property == null || (!options.properties.keys.any { it.startsWith(property + ".") } && if (options.properties.containsKey(property)) options.properties[property] == expected else matchIfMissing))
     class Property(val field: String, val name: String, val type: String, val fallback: Any?, val hasDefault: Boolean, val minimum: Number?, val maximum: Number?)
     private fun propertyInputs(supplied: Map<String, Any?>): Map<String, String> {
-        val values = if ("tac" in supplied || "yon" in supplied) applicationInputs(supplied).filterKeys { it.startsWith(ENVIRONMENT + ".") }.mapKeys { it.key.replace('.', '_').uppercase(java.util.Locale.ROOT) } else supplied
+        val values = if ("tac" in supplied || "yon" in supplied) applicationInputs(supplied).filterKeys { it.startsWith(ENVIRONMENT + ".") }.mapKeys { it.key.substring(ENVIRONMENT.length + 1) } else supplied
         if (values.size > 256) fail("configuration")
         val result = linkedMapOf<String, String>()
         for ((key, value) in values as Map<*, *>) {
-            if (key !is String || value !is String || key.length > 256 || !key.matches(Regex("[A-Z][A-Z0-9_]*")) || !key.startsWith(if (ENVIRONMENT == "yon") "YON_" else "TAC_") || bytes(value) > 4096) fail("configuration")
+            if (key !is String || value !is String || key.length > 256 || !key.matches(Regex("[a-z][a-z0-9]{0,127}(\\.[a-z][a-z0-9]{0,127}){0,15}\\.?")) || bytes(value) > 4096) fail("configuration")
             result[key] = value
         }
         try { copy(result, 65536) } catch (_: RuntimeException) { fail("configuration") }
@@ -190,13 +190,13 @@ object Behaviors {
         }
         return try { map(copy(result, 65536)) } catch (_: RuntimeException) { fail("configuration-properties") }
     }
-    fun bind(prefix: String, fields: Array<Property>, supplied: Map<String, Any?>): Map<String, Any?> {
+    fun bind(path: String, fields: Array<Property>, supplied: Map<String, Any?>): Map<String, Any?> {
         val values = try { propertyInputs(supplied) } catch (_: RuntimeException) { fail("configuration-properties") }
-        val known = fields.map { prefix + it.name }.toSet()
-        if (values.keys.any { it.startsWith(prefix) && it !in known }) fail("configuration-properties")
+        val known = fields.map { path + "." + it.name }.toSet()
+        if (values.keys.any { it.startsWith(path + ".") && it !in known }) fail("configuration-properties")
         val result = linkedMapOf<String, Any?>()
         for (field in fields) {
-            val value = propertyValue(field, values[prefix + field.name])
+            val value = propertyValue(field, values[path + "." + field.name])
             if (value is Number) {
                 val numeric = value.toDouble()
                 if (!numeric.isFinite() || (field.minimum != null && numeric < field.minimum.toDouble()) || (field.maximum != null && numeric > field.maximum.toDouble())) fail("configuration-properties")

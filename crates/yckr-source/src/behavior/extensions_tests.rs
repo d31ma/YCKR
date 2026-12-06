@@ -640,37 +640,68 @@ fn valid_rejects_missing_argument_and_unknown_schema_in_every_language() {
 }
 
 #[test]
-fn configuration_names_must_match_the_selected_framework_in_every_language() {
+fn settings_refuse_the_environment_prefix_in_every_language() {
     for language in TestLanguages::ALL {
         for environment in environments(language) {
-            let wrong = if *environment == "yon" {
-                "TAC_"
-            } else {
-                "YON_"
-            };
-            let source = configuration_source(language, wrong, "");
+            let source = settings_source(language, r#"{"prefix":"YON_APP_"}"#);
+            let failure = checked_lower(language, &source, environment)
+                .expect_err("an environment prefix was accepted");
             assert!(
-                checked_lower(language, &source, environment).is_err(),
-                "{language}/{environment}: wrong prefix accepted"
+                failure.to_string().contains("use \"path\""),
+                "{language}/{environment}: {failure}"
             );
         }
     }
 }
 
 #[test]
+fn settings_paths_must_be_dotted_lowercase_in_every_language() {
+    for language in TestLanguages::ALL {
+        for environment in environments(language) {
+            for path in ["APP", "app_name", "app..name", "1app", ""] {
+                let source = settings_source(language, &format!(r#"{{"path":"{path}"}}"#));
+                let failure = checked_lower(language, &source, environment)
+                    .expect_err("an invalid property path was accepted");
+                assert!(
+                    failure
+                        .to_string()
+                        .contains("dotted lowercase property path"),
+                    "{language}/{environment}/{path}: {failure}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn settings_paths_follow_the_loader_segment_limits() {
+    let segment = "a".repeat(129);
+    let deep = vec!["a"; 17].join(".");
+    for path in [segment.as_str(), deep.as_str()] {
+        let source = settings_source("js", &format!(r#"{{"path":"{path}"}}"#));
+        assert!(
+            checked_lower("js", &source, "yon").is_err(),
+            "{path} accepted"
+        );
+    }
+    let deepest = vec!["a"; 16].join(".");
+    let source = settings_source("js", &format!(r#"{{"path":"{deepest}"}}"#));
+    let failure = checked_lower("js", &source, "yon").expect_err("17 segments with the field");
+    assert!(
+        failure.to_string().contains("at most 16 segments"),
+        "{failure}"
+    );
+}
+
+#[test]
 fn nested_duplicate_json_keys_are_rejected_in_every_language() {
     for language in TestLanguages::ALL {
         for environment in environments(language) {
-            let prefix = if *environment == "yon" {
-                "YON_"
-            } else {
-                "TAC_"
-            };
             for options in [
-                r#","names":{"port":"PORT","port":"OTHER"}"#,
-                r#","prefix":"YON_OTHER_""#,
+                r#","names":{"port":"port","port":"other"}"#,
+                r#","path":"other""#,
             ] {
-                let source = configuration_source(language, prefix, options);
+                let source = configuration_source(language, options);
                 assert!(
                     checked_lower(language, &source, environment).is_err(),
                     "{language}/{environment}: duplicate JSON keys accepted"
@@ -680,15 +711,73 @@ fn nested_duplicate_json_keys_are_rejected_in_every_language() {
     }
 }
 
-fn configuration_source(language: &str, prefix: &str, options: &str) -> String {
-    let annotation = marker(
-        language,
-        "Settings",
-        &format!(r#"{{"prefix":"{prefix}APP_"{options}}}"#),
-    );
+fn configuration_source(language: &str, options: &str) -> String {
+    settings_source(language, &format!(r#"{{"path":"app"{options}}}"#))
+}
+
+fn settings_source(language: &str, arguments: &str) -> String {
+    let annotation = marker(language, "Settings", arguments);
     let body = format!("    {}", settings_port_field(language));
     let settings = declaration(language, "Settings", &body);
     format!("{annotation}\n{settings}")
+}
+
+#[test]
+fn settings_fields_bind_dotted_property_names_under_the_path() {
+    let source = "@Settings({\"path\":\"catalog.page\",\"names\":{\"title\":\"heading.text\"}})\nclass Settings {\n  pageSize = 20;\n  title = \"Products\";\n}\n";
+    let lowered = checked_lower("js", source, "yon")
+        .unwrap_or_else(|error| panic!("{error}"))
+        .expect("lowered settings");
+    for expected in [
+        "\"path\":\"catalog.page\"",
+        "\"name\":\"page.size\"",
+        "\"name\":\"heading.text\"",
+    ] {
+        assert!(lowered.contains(expected), "{expected} missing:\n{lowered}");
+    }
+    assert!(!lowered.contains("\"prefix\""), "{lowered}");
+}
+
+#[test]
+fn settings_refuse_a_field_that_nests_another_field() {
+    let source = "@Settings({\"path\":\"catalog\",\"names\":{\"size\":\"page\",\"limit\":\"page.limit\"}})\nclass Settings {\n  size = 20;\n  limit = 5;\n}\n";
+    let failure = checked_lower("js", source, "yon").expect_err("nested field names");
+    assert!(
+        failure
+            .to_string()
+            .contains("nested properties of another field"),
+        "{failure}"
+    );
+}
+
+#[test]
+fn when_setting_takes_a_dotted_property_path() {
+    let setup = |name: &str| {
+        format!(
+            "@Setup()\n@WhenSetting({{\"name\":\"{name}\",\"havingValue\":\"true\",\"matchIfMissing\":false}})\nclass Adapters {{\n  static configure() {{ return {{}}; }}\n}}\n"
+        )
+    };
+    let lowered = checked_lower("js", &setup("catalog.cache.enabled"), "yon")
+        .unwrap_or_else(|error| panic!("{error}"))
+        .expect("lowered setup");
+    assert!(
+        lowered.contains("\"name\":\"catalog.cache.enabled\""),
+        "{lowered}"
+    );
+    for name in [
+        "YON_FEATURE_X",
+        "TAC_FEATURE_X",
+        "catalog_cache",
+        "Catalog.cache",
+    ] {
+        let failure = checked_lower("js", &setup(name), "yon").expect_err(name);
+        assert!(
+            failure
+                .to_string()
+                .contains("dotted lowercase property path"),
+            "{name}: {failure}"
+        );
+    }
 }
 
 fn settings_port_field(language: &str) -> &'static str {
@@ -709,17 +798,12 @@ fn settings_port_field(language: &str) -> &'static str {
 fn settings_read_types_defaults_and_bounds_from_declared_fields() {
     for language in TestLanguages::ALL {
         for environment in environments(language) {
-            let prefix = if *environment == "yon" {
-                "YON_"
-            } else {
-                "TAC_"
-            };
             let options = if matches!(language, "rs" | "go") {
                 r#","defaults":{"port":80}"#
             } else {
                 ""
             };
-            let source = configuration_source(language, prefix, options).replacen(
+            let source = configuration_source(language, options).replacen(
                 settings_port_field(language),
                 &format!(
                     "{}\n    {}\n    {}",
@@ -732,7 +816,7 @@ fn settings_read_types_defaults_and_bounds_from_declared_fields() {
             let lowered = checked_lower(language, &source, environment)
                 .unwrap_or_else(|error| panic!("{language}/{environment}: {error}"))
                 .expect("lowered settings");
-            for expected in ["PORT", "80", "90"] {
+            for expected in ["app", "port", "80", "90"] {
                 assert!(
                     lowered.contains(expected),
                     "{language}: {expected} missing:\n{lowered}"
@@ -749,7 +833,7 @@ fn settings_read_types_defaults_and_bounds_from_declared_fields() {
 
 #[test]
 fn old_settings_descriptors_are_refused_with_the_field_form() {
-    let source = "@Settings({\"prefix\":\"YON_APP_\",\"fields\":{\"port\":{\"name\":\"PORT\",\"type\":\"integer\"}}})\nclass Settings {}\n";
+    let source = "@Settings({\"path\":\"app\",\"fields\":{\"port\":{\"name\":\"PORT\",\"type\":\"integer\"}}})\nclass Settings {}\n";
     let failure = checked_lower("js", source, "yon").expect_err("old descriptor form");
     assert!(
         failure
@@ -757,14 +841,14 @@ fn old_settings_descriptors_are_refused_with_the_field_form() {
             .contains("declare each setting as a field"),
         "{failure}"
     );
-    let defaults = "@Settings({\"prefix\":\"YON_APP_\",\"defaults\":{\"port\":80}})\nclass Settings {\n  port = 80;\n}\n";
+    let defaults = "@Settings({\"path\":\"app\",\"defaults\":{\"port\":80}})\nclass Settings {\n  port = 80;\n}\n";
     let failure = checked_lower("js", defaults, "yon").expect_err("defaults outside Rust and Go");
     assert!(
         failure.to_string().contains("only for Rust, Go and Ruby"),
         "{failure}"
     );
     let required =
-        "@Settings({\"prefix\":\"YON_APP_\"})\nclass Settings {\n  @Required\n  port = 80;\n}\n";
+        "@Settings({\"path\":\"app\"})\nclass Settings {\n  @Required\n  port = 80;\n}\n";
     let failure = checked_lower("js", required, "yon").expect_err("Required on Settings");
     assert!(
         failure.to_string().contains("only @Min and @Max"),
@@ -1023,13 +1107,12 @@ fn a_settings_text_default_at_the_end_of_a_line_is_read() {
         ("swift", "var title: String = \"Catalog\""),
         ("py", "title: str = 'Catalog'"),
     ] {
-        let annotation = marker(language, "Settings", r#"{"prefix":"TAC_APP_"}"#);
+        let annotation = marker(language, "Settings", r#"{"path":"app"}"#);
         let source = format!(
             "{annotation}\n{}",
             declaration(language, "Settings", &format!("    {field}"))
         );
         let environment = if language == "py" { "yon" } else { "tac" };
-        let source = source.replace("TAC_", if environment == "yon" { "YON_" } else { "TAC_" });
         let lowered = checked_lower(language, &source, environment)
             .unwrap_or_else(|error| panic!("{language}: {error}"))
             .expect("lowered settings");

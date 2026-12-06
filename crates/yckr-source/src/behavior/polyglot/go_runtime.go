@@ -970,7 +970,7 @@ type BehaviorPropertyField struct {
 }
 
 type BehaviorPropertiesPolicy struct {
-	Prefix string
+	Path   string
 	Fields []BehaviorPropertyField
 }
 
@@ -1425,24 +1425,34 @@ func behaviorNotBlank(item BehaviorValue) bool {
 	return false
 }
 
-func behaviorFrameworkPrefix() string {
-	if behaviorEnvironment == "tac" {
-		return "TAC_"
-	}
-	return "YON_"
-}
-
-func behaviorEnvironmentName(name string) bool {
-	if name == "" || len(name) > 256 || name[0] < 'A' || name[0] > 'Z' {
+func behaviorPropertySegment(segment string) bool {
+	if segment == "" || len(segment) > 128 || segment[0] < 'a' || segment[0] > 'z' {
 		return false
 	}
-	for index := 0; index < len(name); index++ {
-		current := name[index]
-		if !(current >= 'A' && current <= 'Z') && !(current >= '0' && current <= '9') && current != '_' {
+	for index := 0; index < len(segment); index++ {
+		current := segment[index]
+		if !(current >= 'a' && current <= 'z') && !(current >= '0' && current <= '9') {
 			return false
 		}
 	}
 	return true
+}
+
+func behaviorPropertyPath(path string) bool {
+	segments := strings.Split(path, ".")
+	if len(path) > 256 || len(segments) > 16 {
+		return false
+	}
+	for _, segment := range segments {
+		if !behaviorPropertySegment(segment) {
+			return false
+		}
+	}
+	return true
+}
+
+func behaviorPropertyKey(key string) bool {
+	return behaviorPropertyPath(strings.TrimSuffix(key, "."))
 }
 
 func behaviorValidateProperties(values map[string]string) error {
@@ -1451,7 +1461,7 @@ func behaviorValidateProperties(values map[string]string) error {
 	}
 	object := map[string]any{}
 	for name, value := range values {
-		if !behaviorEnvironmentName(name) || !strings.HasPrefix(name, behaviorFrameworkPrefix()) || len(value) > 4096 {
+		if !behaviorPropertyKey(name) || len(value) > 4096 {
 			return behaviorInvalid()
 		}
 		object[name] = value
@@ -1513,10 +1523,10 @@ func behaviorActiveConfiguration(conditions BehaviorConfigurationConditions, opt
 }
 
 func behaviorPropertyConditionMatches(condition *BehaviorPropertyCondition, options *BehaviorOptions) (bool, error) {
-	if !behaviorEnvironmentName(condition.Name) || !strings.HasPrefix(condition.Name, behaviorFrameworkPrefix()) || len(condition.HavingValue) > 4096 {
+	if !behaviorPropertyPath(condition.Name) || len(condition.HavingValue) > 4096 {
 		return false, behaviorError("configuration", "Invalid explicit configuration conditions.")
 	}
-	nestedPrefix := condition.Name + "_"
+	nestedPrefix := condition.Name + "."
 	for key := range options.Properties {
 		if strings.HasPrefix(key, nestedPrefix) {
 			return false, nil
@@ -1662,16 +1672,15 @@ func behaviorBindProperties(policy BehaviorPropertiesPolicy, values map[string]s
 	if err := behaviorValidateProperties(values); err != nil {
 		return nil, err
 	}
-	validPrefix := behaviorEnvironmentName(policy.Prefix) && len(policy.Prefix) <= 128 && strings.HasPrefix(policy.Prefix, behaviorFrameworkPrefix()) && strings.HasSuffix(policy.Prefix, "_")
-	if !validPrefix || len(policy.Fields) == 0 || len(policy.Fields) > 64 {
+	if !behaviorPropertyPath(policy.Path) || len(policy.Fields) == 0 || len(policy.Fields) > 64 {
 		return nil, behaviorInvalid()
 	}
 	names := map[string]bool{}
 	output := map[string]any{}
 	for _, field := range policy.Fields {
-		name := policy.Prefix + field.Name
+		name := policy.Path + "." + field.Name
 		_, taken := output[field.Field]
-		if !behaviorIdentifier(field.Field) || !behaviorEnvironmentName(field.Name) || len(name) > 256 || names[name] || taken {
+		if !behaviorIdentifier(field.Field) || !behaviorPropertyPath(name) || names[name] || taken {
 			return nil, behaviorInvalid()
 		}
 		names[name] = true
@@ -1683,7 +1692,7 @@ func behaviorBindProperties(policy BehaviorPropertiesPolicy, values map[string]s
 		output[field.Field] = value
 	}
 	for name := range values {
-		if strings.HasPrefix(name, policy.Prefix) && !names[name] {
+		if strings.HasPrefix(name, policy.Path+".") && !names[name] {
 			return nil, behaviorInvalid()
 		}
 	}
@@ -1819,7 +1828,7 @@ func behaviorApplicationProperties(application BehaviorValue) (map[string]string
 	properties := map[string]string{}
 	for path, value := range flat {
 		if strings.HasPrefix(path, prefix) {
-			properties[strings.ToUpper(strings.ReplaceAll(path, ".", "_"))] = value
+			properties[strings.TrimPrefix(path, prefix)] = value
 		}
 	}
 	return properties, nil

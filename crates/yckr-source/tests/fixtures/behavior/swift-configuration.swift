@@ -1,4 +1,4 @@
-@Settings({"prefix":"TAC_APP_"})
+@Settings({"path":"app"})
 final class AnnotatedSettings {
     var title: String?
     @Min(1)
@@ -18,7 +18,7 @@ final class AnnotatedValues {
 }
 @Setup
 @WhenProfile("development", "test")
-@WhenSetting({"name":"TAC_CACHE_ENABLED","havingValue":"true","matchIfMissing":false})
+@WhenSetting({"name":"cache.enabled","havingValue":"true","matchIfMissing":false})
 final class AnnotatedConditionalConfig {
     static var calls: Int = 0
     static func configure(_ execution: BehaviorExecution) -> BehaviorAdapters {
@@ -28,7 +28,7 @@ final class AnnotatedConditionalConfig {
 }
 enum ConfigurationAnnotationTests {
     static func checkBinding() throws {
-        let bound = try Behaviors.properties(AnnotatedSettings.self, ["TAC_APP_TITLE": "Products"])
+        let bound = try Behaviors.properties(AnnotatedSettings.self, ["app.title": "Products"])
         guard bound.get("title") == .string("Products"), bound.get("size") == .number(20) else { throw BehaviorError("GENERATED_PROPERTIES") }
         let application = try Behaviors.values(AnnotatedValues.self, try BehaviorJSON.parse("{\"tac\":{\"app\":{\"size\":12}}}"))
         guard application.get("title") == .string("Untitled"), application.get("size") == .number(12) else { throw BehaviorError("GENERATED_VALUES") }
@@ -48,12 +48,12 @@ enum ConfigurationAnnotationTests {
             throw BehaviorError("INACTIVE_ACCEPTED")
         } catch let error as BehaviorError where error.code == "inactive-configuration" { }
         guard AnnotatedConditionalConfig.calls == 0 else { throw BehaviorError("INACTIVE_CALLED") }
-        let active = try Behaviors.create(AnnotatedConditionalConfig.self, partition: "tenant-one", signal: signal, profiles: ["test"], properties: ["TAC_CACHE_ENABLED": "true"])
+        let active = try Behaviors.create(AnnotatedConditionalConfig.self, partition: "tenant-one", signal: signal, profiles: ["test"], properties: ["cache.enabled": "true"])
         defer { active.dispose() }
         guard AnnotatedConditionalConfig.calls == 1 else { throw BehaviorError("ACTIVE_NOT_CALLED") }
     }
     static func createShared(_ partition: String) throws -> BehaviorContext {
-        try Behaviors.create(AnnotatedConditionalConfig.self, partition: partition, signal: BehaviorSignal(), profiles: ["test"], properties: ["TAC_CACHE_ENABLED": "true"])
+        try Behaviors.create(AnnotatedConditionalConfig.self, partition: partition, signal: BehaviorSignal(), profiles: ["test"], properties: ["cache.enabled": "true"])
     }
     static func checkSharedSetup() throws {
         let configuredBefore = AnnotatedConditionalConfig.calls

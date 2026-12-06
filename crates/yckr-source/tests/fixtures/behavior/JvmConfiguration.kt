@@ -9,13 +9,13 @@ object ConfigurationChecks {
     }
     fun run() {
         checkSettingsDefaults()
-        val values = mutableMapOf("YON_APP_TITLE" to "Products", "YON_APP_COUNT" to "12", "YON_APP_ENABLED" to "true", "YON_APP_RATIO" to "2.5e0")
+        val values = mutableMapOf("app.title" to "Products", "app.count" to "12", "app.enabled" to "true", "app.ratio" to "2.5e0")
         val bound = Behaviors.properties("Settings", values)
         check(Behaviors.properties("Settings", mapOf("yon" to mapOf("app" to mapOf("title" to "Products", "count" to 12))))["count"] == 12L)
         checkApplicationValues()
         checkApplicationValueLimits()
         checkManifestMembersAreIgnored()
-        values["YON_APP_TITLE"] = "changed"
+        values["app.title"] = "changed"
         check(bound["title"] == "Products" && bound["count"] == 12L && bound["enabled"] == true && bound["ratio"] == 2.5)
         checkInvalidSettings()
         checkInvalidOptions()
@@ -24,7 +24,7 @@ object ConfigurationChecks {
         println("Kotlin configuration binding and selection checks passed")
     }
     private fun checkSettingsDefaults() {
-        val defaults = Behaviors.properties("Settings", mapOf("YON_APP_TITLE" to "Products"))
+        val defaults = Behaviors.properties("Settings", mapOf("app.title" to "Products"))
         check(defaults["title"] == "Products" && defaults["count"] == 2L && defaults["enabled"] == false && defaults["ratio"] == 1.5)
     }
     private fun redisValues(url: String): Map<String, Any?> {
@@ -50,48 +50,49 @@ object ConfigurationChecks {
         check(Behaviors.values("ApplicationValues", manifest)["count"] == 7L)
     }
     private fun failsWithSetting(name: String, value: String) {
-        fails("configuration-properties") { Behaviors.properties("Settings", mapOf("YON_APP_TITLE" to "ok", name to value)) }
+        fails("configuration-properties") { Behaviors.properties("Settings", mapOf("app.title" to "ok", name to value)) }
     }
     private fun checkInvalidSettings() {
         fails("configuration-properties") { Behaviors.properties("Unknown", emptyMap()) }
         fails("configuration-properties") { Behaviors.properties("Settings", emptyMap()) }
-        failsWithSetting("YON_APP_TYPO", "secret")
+        failsWithSetting("app.typo", "secret")
         for (invalid in listOf(" 1", "1 ", "+1", "01", "1.0", "1e0", "9007199254740992", "0", "101")) {
-            failsWithSetting("YON_APP_COUNT", invalid)
+            failsWithSetting("app.count", invalid)
         }
         for (invalid in listOf("True", "1", " true")) {
-            failsWithSetting("YON_APP_ENABLED", invalid)
+            failsWithSetting("app.enabled", invalid)
         }
         for (invalid in listOf("NaN", "Infinity", "+1", "01", "1e999", " 2", "11")) {
-            failsWithSetting("YON_APP_RATIO", invalid)
+            failsWithSetting("app.ratio", invalid)
         }
-        fails("configuration-properties") { Behaviors.properties("Settings", mapOf("YON_APP_TITLE" to "x".repeat(4097))) }
+        fails("configuration-properties") { Behaviors.properties("Settings", mapOf("app.title" to "x".repeat(4097))) }
     }
     private fun checkInvalidOptions() {
-        fails("configuration") { Behaviors.Options("tenant", Behaviors.Signal(), properties = mapOf("TAC_APP_TITLE" to "wrong framework")) }
+        fails("configuration") { Behaviors.Options("tenant", Behaviors.Signal(), properties = mapOf("APP_TITLE" to "environment name")) }
         fails("configuration") { Behaviors.Options("tenant", Behaviors.Signal(), profiles = listOf("test", "test")) }
         fails("configuration") { Behaviors.Options("tenant", Behaviors.Signal(), profiles = listOf("bad-profile")) }
         val large = mutableMapOf<String, String>()
         for (index in 0 until 20) {
-            large["YON_KEY_$index"] = "x".repeat(4096)
+            large["key$index"] = "x".repeat(4096)
         }
         fails("configuration") { Behaviors.Options("tenant", Behaviors.Signal(), properties = large) }
     }
     private fun checkProfileSelection() {
         val configuredBefore = RuntimeAdapters.configured
         fails("inactive-configuration") { Behaviors.create("SelectedAdapters", Behaviors.Options("tenant", Behaviors.Signal())) }
-        fails("inactive-configuration") { Behaviors.create("SelectedAdapters", Behaviors.Options("tenant", Behaviors.Signal(), profiles = listOf("test"), properties = mapOf("YON_ENABLED" to "false"))) }
+        fails("inactive-configuration") { Behaviors.create("SelectedAdapters", Behaviors.Options("tenant", Behaviors.Signal(), profiles = listOf("test"), properties = mapOf("feature.enabled" to "false"))) }
+        fails("inactive-configuration") { Behaviors.create("SelectedAdapters", Behaviors.Options("tenant", Behaviors.Signal(), profiles = listOf("test"), properties = mapOf("feature.enabled" to "true", "feature.enabled.extra" to "true"))) }
         check(RuntimeAdapters.configured == configuredBefore)
         val profiles = mutableListOf("development")
-        val supplied = mutableMapOf("YON_ENABLED" to "true")
+        val supplied = mutableMapOf("feature.enabled" to "true")
         val options = Behaviors.Options("tenant", Behaviors.Signal(), profiles = profiles, properties = supplied)
         profiles.clear()
-        supplied["YON_ENABLED"] = "false"
+        supplied["feature.enabled"] = "false"
         Behaviors.create("SelectedAdapters", options).close()
         check(RuntimeAdapters.configured == configuredBefore + 1)
     }
     private fun createShared(partition: String): Behaviors.Context =
-        Behaviors.create("SelectedAdapters", Behaviors.Options(partition, Behaviors.Signal(), profiles = listOf("development"), properties = mapOf("YON_ENABLED" to "true")))
+        Behaviors.create("SelectedAdapters", Behaviors.Options(partition, Behaviors.Signal(), profiles = listOf("development"), properties = mapOf("feature.enabled" to "true")))
     private fun checkSharedSetup() {
         val configuredBefore = RuntimeAdapters.configured
         val writer = createShared("writer")

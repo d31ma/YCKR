@@ -12,9 +12,9 @@ public:
 
     static json::JsonNode properties(const json::JsonNode& plan, const Values& values) {
         check(values);
-        std::string prefix = plan["prefix"].getValue<std::string>();
+        std::string prefix = plan["path"].getValue<std::string>() + ".";
         const json::JsonNode& fields = plan["fields"];
-        bool shaped = name(prefix) && prefix.size() <= 128 && prefix.rfind(framework(), 0) == 0 && prefix.back() == '_'
+        bool shaped = dotted(plan["path"].getValue<std::string>(), false)
             && fields.getValueKind() == json::JsonValueKind::Object && !fields.propertyNames().empty() && fields.propertyNames().size() <= 64;
         if (!shaped) {
             throw TacBehaviorData::invalid();
@@ -23,7 +23,7 @@ public:
         json::JsonObject output;
         for (const std::string& field : fields.propertyNames()) {
             std::string full = prefix + fields[field]["name"].getValue<std::string>();
-            if (!name(full) || std::find(names.begin(), names.end(), full) != names.end()) {
+            if (!dotted(full, false) || std::find(names.begin(), names.end(), full) != names.end()) {
                 throw TacBehaviorData::invalid();
             }
             names.push_back(full);
@@ -66,11 +66,7 @@ public:
             if (path.rfind(std::string(TacHost::REALM) + ".", 0) != 0) {
                 continue;
             }
-            std::string key = path;
-            for (char& character : key) {
-                character = character == '.' ? '_' : static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
-            }
-            inputs[key] = written;
+            inputs[path.substr(std::string(TacHost::REALM).size() + 1)] = written;
         }
         return inputs;
     }
@@ -81,7 +77,7 @@ public:
         }
         json::JsonObject written;
         for (const auto& [key, text] : values) {
-            if (!name(key) || key.rfind(framework(), 0) != 0 || text.size() > 4096) {
+            if (!dotted(key, true) || text.size() > 4096) {
                 throw TacBehaviorData::invalid();
             }
             written[key] = text;
@@ -90,20 +86,32 @@ public:
     }
 
 private:
-    static std::string framework() {
-        std::string prefix = TacHost::REALM;
-        for (char& character : prefix) {
-            character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
+    static bool dotted(const std::string& text, bool marker) {
+        std::string body = marker && !text.empty() && text.back() == '.' ? text.substr(0, text.size() - 1) : text;
+        if (text.size() > 256) {
+            return false;
         }
-        return prefix + "_";
+        std::size_t segments = 0;
+        std::size_t start = 0;
+        while (true) {
+            std::size_t end = body.find('.', start);
+            segments += 1;
+            if (segments > 16 || !segment(body.substr(start, end == std::string::npos ? std::string::npos : end - start))) {
+                return false;
+            }
+            if (end == std::string::npos) {
+                return true;
+            }
+            start = end + 1;
+        }
     }
 
-    static bool name(const std::string& text) {
-        if (text.empty() || text.size() > 256 || !std::isupper(static_cast<unsigned char>(text[0]))) {
+    static bool segment(const std::string& text) {
+        if (text.empty() || text.size() > 128 || !std::islower(static_cast<unsigned char>(text[0]))) {
             return false;
         }
         return std::all_of(text.begin(), text.end(), [](char character) {
-            return std::isupper(static_cast<unsigned char>(character)) || std::isdigit(static_cast<unsigned char>(character)) || character == '_';
+            return std::islower(static_cast<unsigned char>(character)) || std::isdigit(static_cast<unsigned char>(character));
         });
     }
 

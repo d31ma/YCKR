@@ -123,7 +123,10 @@ impl<'u> LuaTestUnit<'u> {
             .into_iter()
             .flat_map(SortedJson::entries)
             .filter_map(|(path, value)| {
-                let name = path.replace('.', "_").to_ascii_uppercase();
+                let name = path
+                    .split_once('.')
+                    .map_or(path.as_str(), |(_, rest)| rest)
+                    .to_owned();
                 Self::property_text(value).map(|text| (name, text))
             })
             .collect();

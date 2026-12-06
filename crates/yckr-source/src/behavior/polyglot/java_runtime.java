@@ -222,7 +222,7 @@ final class Behaviors {
         switch (name) { __SELECTIONS__ default: return true; }
     }
     static boolean active(Options options, String[] profiles, String property, String expected, boolean matchIfMissing) {
-        if (property != null) for (String key : options.properties.keySet()) if (key.startsWith(property + "_")) return false;
+        if (property != null) for (String key : options.properties.keySet()) if (key.startsWith(property + ".")) return false;
         boolean profile = profiles.length == 0;
         for (String name : profiles) if (options.profiles.contains(name)) profile = true;
         return profile && (property == null || (options.properties.containsKey(property) ? options.properties.get(property).equals(expected) : matchIfMissing));
@@ -240,7 +240,7 @@ final class Behaviors {
         if (values != null && (values.containsKey("tac") || values.containsKey("yon"))) {
             java.util.Map<String, String> normalized = new java.util.LinkedHashMap<>();
             for (java.util.Map.Entry<String, String> item : applicationInputs(values).entrySet())
-                if (item.getKey().startsWith(ENVIRONMENT + ".")) normalized.put(item.getKey().replace('.', '_').toUpperCase(java.util.Locale.ROOT), item.getValue());
+                if (item.getKey().startsWith(ENVIRONMENT + ".")) normalized.put(item.getKey().substring(ENVIRONMENT.length() + 1), item.getValue());
             values = normalized;
         }
         if (values == null || values.size() > 256) throw fail("configuration");
@@ -248,7 +248,7 @@ final class Behaviors {
         for (java.util.Map.Entry<?, ?> entry : values.entrySet()) {
             if (!(entry.getKey() instanceof String) || !(entry.getValue() instanceof String)) throw fail("configuration");
             String key = (String)entry.getKey(), value = (String)entry.getValue();
-            if (key.length() > 256 || !key.matches("[A-Z][A-Z0-9_]*") || !key.startsWith(ENVIRONMENT.equals("yon") ? "YON_" : "TAC_") || bytes(value) > 4096) throw fail("configuration");
+            if (key.length() > 256 || !key.matches("[a-z][a-z0-9]{0,127}(\\.[a-z][a-z0-9]{0,127}){0,15}\\.?") || bytes(value) > 4096) throw fail("configuration");
             result.put(key, value);
         }
         try { copy(result, 65536); } catch (RuntimeException error) { throw fail("configuration"); }
@@ -303,15 +303,15 @@ final class Behaviors {
         }
         try { return map(copy(result, 65536)); } catch (RuntimeException error) { throw fail("configuration-properties"); }
     }
-    static java.util.Map<String, Object> bind(String prefix, Property[] fields, java.util.Map<?, ?> supplied) {
+    static java.util.Map<String, Object> bind(String path, Property[] fields, java.util.Map<?, ?> supplied) {
         java.util.Map<String, String> values;
         try { values = propertyInputs(supplied); } catch (RuntimeException error) { throw fail("configuration-properties"); }
         java.util.Set<String> known = new java.util.HashSet<>();
-        for (Property field : fields) known.add(prefix + field.name);
-        for (String key : values.keySet()) if (key.startsWith(prefix) && !known.contains(key)) throw fail("configuration-properties");
+        for (Property field : fields) known.add(path + "." + field.name);
+        for (String key : values.keySet()) if (key.startsWith(path + ".") && !known.contains(key)) throw fail("configuration-properties");
         java.util.Map<String, Object> result = new java.util.LinkedHashMap<>();
         for (Property field : fields) {
-            Object value = propertyValue(field, values.get(prefix + field.name));
+            Object value = propertyValue(field, values.get(path + "." + field.name));
             if (value instanceof Number) {
                 double numeric = ((Number)value).doubleValue();
                 if (!Double.isFinite(numeric) || (field.minimum != null && numeric < field.minimum.doubleValue()) || (field.maximum != null && numeric > field.maximum.doubleValue())) throw fail("configuration-properties");

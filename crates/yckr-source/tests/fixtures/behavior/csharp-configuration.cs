@@ -1,4 +1,4 @@
-[Settings({"prefix":"TAC_APP_"})]
+[Settings({"path":"app"})]
 public sealed class AnnotatedSettings {
     public string title;
     [Min(1)]
@@ -18,7 +18,7 @@ public sealed class AnnotatedValues {
 }
 [Setup]
 [WhenProfile("development", "test")]
-[WhenSetting({"name":"TAC_CACHE_ENABLED","havingValue":"true","matchIfMissing":false})]
+[WhenSetting({"name":"cache.enabled","havingValue":"true","matchIfMissing":false})]
 public sealed class AnnotatedConditionalConfig {
     public static int calls = 0;
     public static BehaviorAdapters configure(BehaviorExecution execution) {
@@ -28,7 +28,7 @@ public sealed class AnnotatedConditionalConfig {
 }
 public static class ConfigurationAnnotationTests {
     private static void CheckBinding() {
-        var values = new System.Collections.Generic.Dictionary<string,string> { ["TAC_APP_TITLE"] = "Products" };
+        var values = new System.Collections.Generic.Dictionary<string,string> { ["app.title"] = "Products" };
         var bound = Behaviors.properties(typeof(AnnotatedSettings), values);
         if (bound.Get("title").Text != "Products" || bound.Get("size").Integer != 20) throw new System.Exception("generated properties failed");
         var application = Behaviors.values(typeof(AnnotatedValues), BehaviorJSON.Parse("{\"tac\":{\"app\":{\"size\":12}}}"));
@@ -48,11 +48,11 @@ public static class ConfigurationAnnotationTests {
             throw new System.Exception("inactive accepted");
         } catch (BehaviorError error) when (error.Code == "inactive-configuration") { }
         if (AnnotatedConditionalConfig.calls != 0) throw new System.Exception("inactive factory called");
-        using var active = Behaviors.create(typeof(AnnotatedConditionalConfig), "tenant-one", signal, profiles: new[] { "test" }, properties: new System.Collections.Generic.Dictionary<string,string> { ["TAC_CACHE_ENABLED"] = "true" });
+        using var active = Behaviors.create(typeof(AnnotatedConditionalConfig), "tenant-one", signal, profiles: new[] { "test" }, properties: new System.Collections.Generic.Dictionary<string,string> { ["cache.enabled"] = "true" });
         if (AnnotatedConditionalConfig.calls != 1) throw new System.Exception("active factory not called");
     }
     private static BehaviorContext CreateShared(string partition) =>
-        Behaviors.create(typeof(AnnotatedConditionalConfig), partition, new BehaviorSignal(), profiles: new[] { "test" }, properties: new System.Collections.Generic.Dictionary<string,string> { ["TAC_CACHE_ENABLED"] = "true" });
+        Behaviors.create(typeof(AnnotatedConditionalConfig), partition, new BehaviorSignal(), profiles: new[] { "test" }, properties: new System.Collections.Generic.Dictionary<string,string> { ["cache.enabled"] = "true" });
     private static void CheckSharedSetup() {
         int configuredBefore = AnnotatedConditionalConfig.calls;
         var writer = CreateShared("writer");

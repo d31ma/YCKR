@@ -252,9 +252,9 @@ fn properties(declaration: &Type, output: &mut String) -> Result<(), String> {
     let fields = property_fields(fields, "name")?;
     let _ = writeln!(
         output,
-        "impl BehaviorPropertiesSource for {} {{ fn behavior_properties() -> BehaviorPropertiesPolicy {{ BehaviorPropertiesPolicy {{ prefix: {:?}, fields: vec![{fields}] }} }} }}",
+        "impl BehaviorPropertiesSource for {} {{ fn behavior_properties() -> BehaviorPropertiesPolicy {{ BehaviorPropertiesPolicy {{ path: {:?}, fields: vec![{fields}] }} }} }}",
         declaration.name,
-        string(policy, "prefix")?
+        string(policy, "path")?
     );
     Ok(())
 }

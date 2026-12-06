@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
@@ -41,6 +42,21 @@ impl EngineCache {
         .expect("engine record");
         Self::write_behavior(&folder, name, behavior);
         engine
+    }
+
+    pub fn use_machine_home(command: &mut Command, root: &Path, release_base: Option<&str>) {
+        let home = root.join("home");
+        let folder = home.join(".yckr");
+        fs::create_dir_all(&folder).expect("machine settings folder");
+        let settings = serde_json::json!({
+            "format": 1,
+            "launcher": {
+                "engineCacheDir": root.join("cache"),
+                "releaseBase": release_base,
+            },
+        });
+        fs::write(folder.join("config.json"), settings.to_string()).expect("machine settings");
+        command.env("HOME", &home).env("USERPROFILE", &home);
     }
 
     pub fn folder(root: &Path, flag: &str, version: &str) -> PathBuf {

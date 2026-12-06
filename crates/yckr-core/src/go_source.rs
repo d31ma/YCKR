@@ -594,7 +594,11 @@ mod tests {
         let available = GoTooling::run(std::process::Command::new("go").arg("version"))
             .is_ok_and(|output| output.status.success());
         if !available {
-            assert!(std::env::var_os("CI").is_none(), "Go is required in CI");
+            let profile = crate::test_profile::TestProfile::load(std::path::Path::new(env!(
+                "CARGO_MANIFEST_DIR"
+            )))
+            .expect("test profile");
+            assert!(!profile.is_ci(), "Go is required in CI");
             eprintln!("skipping Go formatting and vet: Go is unavailable");
             return;
         }

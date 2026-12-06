@@ -23,15 +23,15 @@ class NativeBehaviorTest {
   static mapping = JSON.stringify({ entity: 'Product', adapter: 'data', idField: 'id', table: 'products' });
   static configurationPolicies = {
     Config: {},
-    ApplicationProperties: { configurationProperties: { prefix: 'TAC_APP_', fields: {
-      label: { name: 'LABEL', type: 'string' },
-      enabled: { name: 'ENABLED', type: 'boolean', default: false },
-      workers: { name: 'WORKERS', type: 'integer', default: 4, min: 1, max: 64 },
-      ratio: { name: 'RATIO', type: 'number', default: 1.5, min: 0, max: 10 },
+    ApplicationProperties: { configurationProperties: { path: 'app', fields: {
+      label: { name: 'label', type: 'string' },
+      enabled: { name: 'enabled', type: 'boolean', default: false },
+      workers: { name: 'workers', type: 'integer', default: 4, min: 1, max: 64 },
+      ratio: { name: 'ratio', type: 'number', default: 1.5, min: 0, max: 10 },
     } } },
-    InvalidProperties: { configurationProperties: { prefix: 'TAC_APP_', fields: { enabled: { name: 'ENABLED', type: 'boolean', default: 'true' } } } },
-    GuardedConfig: { profiles: ['development', 'testing'], conditionalOnProperty: { name: 'TAC_CACHE_ENABLED', havingValue: 'true', matchIfMissing: false } },
-    MissingConfig: { conditionalOnProperty: { name: 'TAC_CACHE_ENABLED', havingValue: 'true', matchIfMissing: true } },
+    InvalidProperties: { configurationProperties: { path: 'app', fields: { enabled: { name: 'enabled', type: 'boolean', default: 'true' } } } },
+    GuardedConfig: { profiles: ['development', 'testing'], conditionalOnProperty: { name: 'cache.enabled', havingValue: 'true', matchIfMissing: false } },
+    MissingConfig: { conditionalOnProperty: { name: 'cache.enabled', havingValue: 'true', matchIfMissing: true } },
   };
 }
 

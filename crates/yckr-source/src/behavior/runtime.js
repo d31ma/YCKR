@@ -33,7 +33,8 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
   const signalLike = (value) => value && typeof value.aborted === 'boolean'
     && typeof value.addEventListener === 'function' && typeof value.removeEventListener === 'function'
   const configurationError = (code) => { throw new BehaviorError(code, 'Invalid or inactive behavior configuration.') }
-  const environmentPrefix = environment === 'tac' ? 'TAC_' : 'YON_'
+  const propertyPath = /^[a-z][a-z0-9]{0,127}(\.[a-z][a-z0-9]{0,127}){0,15}$/
+  const propertyKey = /^[a-z][a-z0-9]{0,127}(\.[a-z][a-z0-9]{0,127}){0,15}\.?$/
 
   class JsonBoundary {
     #nodes = 0
@@ -97,11 +98,11 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
     try {
       let values = json(input, 65536)
       if (plain(values) && (own(values, 'tac') || own(values, 'yon'))) {
-        values = Object.fromEntries(Object.entries(applicationSource(values)).filter(([path]) => path.startsWith(environment + '.')).map(([path, value]) => [path.replaceAll('.', '_').toUpperCase(), value]))
+        values = Object.fromEntries(Object.entries(applicationSource(values)).filter(([path]) => path.startsWith(environment + '.')).map(([path, value]) => [path.slice(environment.length + 1), value]))
       }
       if (!plain(values) || Object.keys(values).length > 256) configurationError(code)
       for (const [key, value] of Object.entries(values)) {
-        if (key.length > 256 || key.trim() !== key || !key.startsWith(environmentPrefix) || !/^[A-Z][A-Z0-9_]*$/.test(key)
+        if (key.length > 256 || !propertyKey.test(key)
           || typeof value !== 'string' || encoder.encode(value).length > 4096) configurationError(code)
       }
       return freeze(values)
@@ -117,7 +118,7 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
     if (record.profiles && !record.profiles.some((profile) => options.profiles.includes(profile))) configurationError('inactive-configuration')
     if (record.conditionalOnProperty) {
       const condition = record.conditionalOnProperty
-      if (Object.keys(options.properties).some((key) => key.startsWith(condition.name + '_'))) configurationError('inactive-configuration')
+      if (Object.keys(options.properties).some((key) => key.startsWith(condition.name + '.'))) configurationError('inactive-configuration')
       const matches = own(options.properties, condition.name) ? options.properties[condition.name] === condition.havingValue : condition.matchIfMissing
       if (!matches) configurationError('inactive-configuration')
     }
@@ -148,10 +149,11 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
     const policy = records.get(Type)?.configurationProperties
     if (!policy) configurationError('configuration-properties')
     const values = propertySource(input, 'configuration-properties')
-    const names = Object.values(policy.fields).map((field) => policy.prefix + field.name)
-    if (Object.keys(values).some((key) => key.startsWith(policy.prefix) && !names.includes(key))) configurationError('configuration-properties')
+    const names = Object.values(policy.fields).map((field) => policy.path + '.' + field.name)
+    if (names.some((name) => name.length > 256 || !propertyPath.test(name))) configurationError('configuration-properties')
+    if (Object.keys(values).some((key) => key.startsWith(policy.path + '.') && !names.includes(key))) configurationError('configuration-properties')
     const result = {}
-    for (const [field, descriptor] of Object.entries(policy.fields)) result[field] = propertyValue(descriptor, values[policy.prefix + descriptor.name])
+    for (const [field, descriptor] of Object.entries(policy.fields)) result[field] = propertyValue(descriptor, values[policy.path + '.' + descriptor.name])
     return freeze(json(result, 65536))
   }
   function applicationSource(input) {

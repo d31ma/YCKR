@@ -5,30 +5,6 @@ use yckr_core::behavior_input::Input;
 use yckr_core::behavior_marker::Marker;
 use yckr_core::sorted_json::SortedJson;
 
-pub(super) fn environment_name(name: &str) -> bool {
-    if name.is_empty() || name.len() > 256 {
-        return false;
-    }
-    if !name.as_bytes()[0].is_ascii_uppercase() {
-        return false;
-    }
-    for byte in name.bytes() {
-        if !byte.is_ascii_uppercase() && !byte.is_ascii_digit() && byte != b'_' {
-            return false;
-        }
-    }
-    for segment in name.trim_end_matches('_').split('_') {
-        let starts_uppercase = segment
-            .as_bytes()
-            .first()
-            .is_some_and(u8::is_ascii_uppercase);
-        if !starts_uppercase {
-            return false;
-        }
-    }
-    !name.contains("__")
-}
-
 pub(super) struct SettingsField {
     pub name: String,
     pub type_source: String,
@@ -39,8 +15,13 @@ pub(super) struct SettingsField {
 struct SettingsLimits;
 
 impl SettingsLimits {
-    const OPTION_KEYS: [&str; 3] = ["prefix", "names", "defaults"];
+    const OPTION_KEYS: [&str; 3] = ["path", "names", "defaults"];
     const WITHOUT_INITIALIZERS: [&str; 3] = ["rs", "go", "rb"];
+    const MAX_PATH_BYTES: usize = 256;
+    const MAX_SEGMENT_BYTES: usize = 128;
+    const MAX_SEGMENTS: usize = 16;
+    const PREFIX_REMOVED: &str = "Settings no longer takes \"prefix\" (an environment prefix): use \"path\" with a dotted lowercase property path, for example @Settings({\"path\":\"catalog\"}) binds the catalog properties of application.json";
+    const PATH_FORM: &str = "Settings.path must be a dotted lowercase property path such as \"catalog\" or \"catalog.cache\": at most 16 segments of lowercase letters and digits that start with a letter";
 }
 
 pub(super) fn properties(input: &Input<'_>, marker: &Marker) -> Result<Value, Failure> {
@@ -48,9 +29,12 @@ pub(super) fn properties(input: &Input<'_>, marker: &Marker) -> Result<Value, Fa
     let Some(Value::Object(object)) = parsed else {
         return Err(input.failure(
             marker.span.start,
-            "Settings takes one JSON object, for example @Settings({\"prefix\":\"YON_CATALOG_\"})",
+            "Settings takes one JSON object, for example @Settings({\"path\":\"catalog\"})",
         ));
     };
+    if object.contains_key("prefix") {
+        return Err(input.failure(marker.span.start, SettingsLimits::PREFIX_REMOVED));
+    }
     if object.contains_key("fields") {
         return Err(input.failure(
             marker.span.start,
@@ -63,7 +47,7 @@ pub(super) fn properties(input: &Input<'_>, marker: &Marker) -> Result<Value, Fa
     {
         return Err(input.failure(
             marker.span.start,
-            "Settings accepts only prefix, names and (Rust, Go and Ruby) defaults",
+            "Settings accepts only path, names and (Rust, Go and Ruby) defaults",
         ));
     }
     let language = input.extension();
@@ -74,15 +58,12 @@ pub(super) fn properties(input: &Input<'_>, marker: &Marker) -> Result<Value, Fa
             "Settings.defaults is only for Rust, Go and Ruby; write the default as the field's initial value",
         ));
     }
-    let prefix = object
-        .get("prefix")
+    let path = object
+        .get("path")
         .and_then(Value::as_str)
-        .ok_or_else(|| input.failure(marker.span.start, "Settings.prefix requires a string"))?;
-    if !valid_property_prefix(prefix) {
-        return Err(input.failure(
-            marker.span.start,
-            "Settings prefix must be a bounded TAC_/YON_ environment prefix ending with underscore",
-        ));
+        .ok_or_else(|| input.failure(marker.span.start, "Settings.path requires a string"))?;
+    if !property_path(path) {
+        return Err(input.failure(marker.span.start, SettingsLimits::PATH_FORM));
     }
     for key in ["names", "defaults"] {
         if object.get(key).is_some_and(|value| !value.is_object()) {
@@ -163,9 +144,9 @@ pub(super) fn derive(
             format!("@Min/@Max on '{unknown}' needs a Settings field"),
         ));
     }
-    let prefix = options["prefix"].as_str().unwrap_or_default();
-    let object = serde_json::json!({"prefix": prefix, "fields": descriptors});
-    validate_fields(input, at, prefix, &object["fields"])?;
+    let path = options["path"].as_str().unwrap_or_default();
+    let object = serde_json::json!({"path": path, "fields": descriptors});
+    validate_fields(input, at, path, &object["fields"])?;
     policies.insert("configurationProperties".to_owned(), object);
     Ok(())
 }
@@ -181,7 +162,7 @@ fn descriptor(
     let name = options["names"]
         .get(&field.name)
         .and_then(Value::as_str)
-        .map_or_else(|| environment_suffix(&field.name), str::to_owned);
+        .map_or_else(|| property_key(&field.name), str::to_owned);
     let initializer = field.initializer.as_deref().map(str::trim);
     let Some(kind) = settings_type(language, &field.type_source, initializer) else {
         return Err(input.failure(
@@ -219,17 +200,25 @@ fn descriptor(
     Ok(descriptor)
 }
 
-fn environment_suffix(field: &str) -> String {
-    let mut name = String::new();
+fn property_key(field: &str) -> String {
+    let mut key = String::new();
     let mut previous_lowercase = false;
     for character in field.chars() {
-        if character.is_ascii_uppercase() && previous_lowercase {
-            name.push('_');
-        }
+        key.push_str(&key_separator(character, previous_lowercase));
         previous_lowercase = character.is_ascii_lowercase() || character.is_ascii_digit();
-        name.push(character.to_ascii_uppercase());
     }
-    name
+    key
+}
+
+fn key_separator(character: char, previous_lowercase: bool) -> String {
+    if character == '_' {
+        return String::from(".");
+    }
+    let lowercase = character.to_ascii_lowercase();
+    if character.is_ascii_uppercase() && previous_lowercase {
+        return format!(".{lowercase}");
+    }
+    lowercase.to_string()
 }
 
 fn settings_type(
@@ -399,7 +388,7 @@ fn quoted<'text>(language: &str, text: &'text str) -> Option<&'text str> {
 fn validate_fields(
     input: &Input<'_>,
     at: usize,
-    prefix: &str,
+    path: &str,
     fields: &Value,
 ) -> Result<(), Failure> {
     let fields = match fields.as_object() {
@@ -411,10 +400,10 @@ fn validate_fields(
     let mut names = BTreeSet::new();
     for (field, descriptor) in SortedJson::entries(fields) {
         let name = descriptor["name"].as_str().unwrap_or_default();
-        if !yckr_core::identifier::identifier(field) || !exact_environment_name(name) {
+        if !yckr_core::identifier::identifier(field) || !property_path(name) {
             return Err(input.failure(
                 at,
-                format!("The Settings field '{field}' needs a plain name; its environment name '{name}' must use capitals, digits and underscores"),
+                format!("The Settings field '{field}' needs a plain name; its property name '{name}' must be dotted lowercase segments of letters and digits that start with a letter"),
             ));
         }
         let Some(descriptor) = descriptor.as_object() else {
@@ -426,20 +415,33 @@ fn validate_fields(
                 format!("The Settings field '{field}': its default must match its type and sit inside its @Min/@Max range"),
             ));
         }
-        if prefix.len() + name.len() > 256 || !names.insert(name) {
-            return Err(input.failure(at, "Settings property names must be unique and bounded"));
+        if !property_path(&format!("{path}.{name}")) || !names.insert(name) {
+            return Err(input.failure(at, "Settings property names must be unique and the full property path must have at most 16 segments and 256 bytes"));
         }
+    }
+    if let Some(name) = names.iter().find(|name| nests_another(&names, name)) {
+        return Err(input.failure(
+            at,
+            format!("The Settings property '{name}' cannot also hold the nested properties of another field"),
+        ));
     }
     Ok(())
 }
 
-fn valid_property_prefix(prefix: &str) -> bool {
-    let known_framework = prefix.starts_with("TAC_") || prefix.starts_with("YON_");
-    environment_name(prefix) && prefix.len() <= 128 && prefix.ends_with('_') && known_framework
+fn nests_another(names: &BTreeSet<&str>, name: &str) -> bool {
+    let nested = format!("{name}.");
+    names.iter().any(|other| other.starts_with(&nested))
 }
 
-fn exact_environment_name(name: &str) -> bool {
-    environment_name(name) && !name.ends_with('_')
+fn property_path(path: &str) -> bool {
+    let segments = path.split('.').collect::<Vec<_>>();
+    let bounded = path.len() <= SettingsLimits::MAX_PATH_BYTES
+        && segments.len() <= SettingsLimits::MAX_SEGMENTS;
+    bounded && segments.into_iter().all(property_segment)
+}
+
+fn property_segment(segment: &str) -> bool {
+    segment.len() <= SettingsLimits::MAX_SEGMENT_BYTES && valid_path_segment(segment)
 }
 
 fn validate_typed(
@@ -539,13 +541,13 @@ pub(super) fn profiles(input: &Input<'_>, marker: &Marker) -> Result<Value, Fail
 
 pub(super) fn conditional(input: &Input<'_>, marker: &Marker) -> Result<Value, Failure> {
     let object = super::object(input, marker, &["name", "havingValue", "matchIfMissing"])?;
-    let valid_name = object["name"].as_str().is_some_and(exact_environment_name);
+    let valid_name = object["name"].as_str().is_some_and(property_path);
     let valid_match = object["havingValue"]
         .as_str()
         .is_some_and(|value| value.len() <= 4096);
     let valid_missing = object["matchIfMissing"].is_boolean();
     if !valid_name || !valid_match || !valid_missing {
-        return Err(input.failure(marker.span.start, "WhenSetting requires a bounded environment name/string match and boolean matchIfMissing"));
+        return Err(input.failure(marker.span.start, "WhenSetting requires a dotted lowercase property path as name (for example \"catalog.cache.enabled\"), a bounded string havingValue and a boolean matchIfMissing"));
     }
     Ok(Value::Object(object))
 }
@@ -565,26 +567,7 @@ pub(super) fn validate(
             "WhenProfile and WhenSetting require Setup on the same type",
         ));
     }
-    check_value_paths(input, at, policies, environment)?;
-    let prefix = if environment == "tac" { "TAC_" } else { "YON_" };
-    for (policy, key) in [
-        ("configurationProperties", "prefix"),
-        ("conditionalOnProperty", "name"),
-    ] {
-        let Some(value) = policies.get(policy) else {
-            continue;
-        };
-        let uses_prefix = value[key]
-            .as_str()
-            .is_some_and(|name| name.starts_with(prefix));
-        if !uses_prefix {
-            return Err(input.failure(
-                at,
-                format!("{policy} environment names must use {prefix} for this framework"),
-            ));
-        }
-    }
-    Ok(())
+    check_value_paths(input, at, policies, environment)
 }
 
 fn check_value_paths(

@@ -1269,11 +1269,11 @@ impl TacFamilies {
         ),
         (
             "settings and profiles",
-            "@Setup\n@WhenProfile(\"public\")\n@WhenSetting({\"name\":\"TAC_CATALOG_CACHE_ENABLED\",\"havingValue\":\"true\"})\npublic class CatalogSetup {\n}\n",
+            "@Setup\n@WhenProfile(\"public\")\n@WhenSetting({\"name\":\"catalog.cache.enabled\",\"havingValue\":\"true\"})\npublic class CatalogSetup {\n}\n",
         ),
         (
             "settings and profiles",
-            "@Settings({\"prefix\":\"TAC_CATALOG_\"})\npublic class CatalogSettings {\n    @Setting(\"${tac.catalog.size:20}\")\n    private int size;\n}\n",
+            "@Settings({\"path\":\"catalog\"})\npublic class CatalogSettings {\n    @Setting(\"${tac.catalog.size:20}\")\n    private int size;\n}\n",
         ),
         (
             "outbound HTTP",
@@ -1331,11 +1331,11 @@ impl TacFamilies {
         ),
         (
             "settings and profiles",
-            "[<Setup>]\n[<WhenProfile(\"public\")>]\n[<WhenSetting({\"name\":\"TAC_CATALOG_CACHE_ENABLED\",\"havingValue\":\"true\"})>]\ntype CatalogSetup() =\n    member this.Name() : string = \"catalog\"\n",
+            "[<Setup>]\n[<WhenProfile(\"public\")>]\n[<WhenSetting({\"name\":\"catalog.cache.enabled\",\"havingValue\":\"true\"})>]\ntype CatalogSetup() =\n    member this.Name() : string = \"catalog\"\n",
         ),
         (
             "settings and profiles",
-            "[<Settings({\"prefix\":\"TAC_CATALOG_\"})>]\ntype CatalogSettings() =\n    [<Setting(\"${tac.catalog.size:20}\")>]\n    member val Size : int = 20 with get, set\n",
+            "[<Settings({\"path\":\"catalog\"})>]\ntype CatalogSettings() =\n    [<Setting(\"${tac.catalog.size:20}\")>]\n    member val Size : int = 20 with get, set\n",
         ),
         (
             "outbound HTTP",

@@ -216,7 +216,7 @@ fn properties_case(type_declaration: &Type) -> Result<String, String> {
     Ok(format!(
         "case {}: return bind({}, new Property[]{{{}}}, values);",
         quote(&type_declaration.name),
-        string(policy, "prefix")?,
+        string(policy, "path")?,
         descriptors.join(", ")
     ))
 }
@@ -1099,21 +1099,11 @@ fn profile_list(unit: &Unit) -> String {
 }
 
 fn property_entries(unit: &Unit) -> String {
-    let Some(entries) = unit.properties.as_object() else {
-        return String::new();
-    };
-    let mut pairs = Vec::new();
-    for (key, value) in SortedJson::entries(entries) {
-        let name = key.replace('.', "_").to_uppercase();
-        let text = value
-            .as_str()
-            .map_or_else(|| SortedJson::text(value), str::to_owned);
-        pairs.push(format!(
-            "java.util.Map.entry({}, {})",
-            quote(&name),
-            quote(&text)
-        ));
-    }
+    let pairs: Vec<String> = unit
+        .flat_settings()
+        .iter()
+        .map(|(key, text)| format!("java.util.Map.entry({}, {})", quote(key), quote(text)))
+        .collect();
     pairs.join(", ")
 }
 

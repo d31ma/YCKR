@@ -1,5 +1,6 @@
 use crate::failure::Failure;
 use crate::failure::{diagnostic, source_span};
+use crate::machine_config::MachineConfig;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -44,13 +45,18 @@ impl CacheStatus {
     }
 }
 
-#[must_use]
-pub fn root() -> PathBuf {
-    if let Some(override_path) = std::env::var_os("TAC_CACHE_DIR")
-        && !override_path.is_empty()
-    {
-        return PathBuf::from(override_path);
-    }
+pub fn root() -> Result<PathBuf, Failure> {
+    let config = MachineConfig::load()?;
+    Ok(root_for(&config))
+}
+
+fn root_for(config: &MachineConfig) -> PathBuf {
+    config
+        .cache_dir()
+        .map_or_else(default_root, Path::to_path_buf)
+}
+
+fn default_root() -> PathBuf {
     let home = home_directory();
     if cfg!(target_os = "macos") {
         return home.join("Library/Caches/Tachyon");
@@ -71,9 +77,8 @@ fn home_directory() -> PathBuf {
         .map_or_else(|| PathBuf::from("."), PathBuf::from)
 }
 
-#[must_use]
-pub fn status() -> CacheStatus {
-    status_at(root())
+pub fn status() -> Result<CacheStatus, Failure> {
+    Ok(status_at(root()?))
 }
 
 fn status_at(root: PathBuf) -> CacheStatus {
@@ -114,7 +119,7 @@ fn count_folder_entries(folder: &Path, folders_only: bool) -> usize {
 }
 
 pub fn ensure_runtime() -> Result<PathBuf, Failure> {
-    let entry = root().join("runtime/native-v1");
+    let entry = root()?.join("runtime/native-v1");
     fs::create_dir_all(&entry).map_err(|error| {
         cache_failure(format!(
             "Cannot initialize the Tachyon runtime cache: {error}"
@@ -124,7 +129,7 @@ pub fn ensure_runtime() -> Result<PathBuf, Failure> {
 }
 
 pub fn clean() -> Result<CacheStatus, Failure> {
-    clean_at(root())
+    clean_at(root()?)
 }
 
 fn clean_at(root: PathBuf) -> Result<CacheStatus, Failure> {
@@ -140,7 +145,7 @@ fn cache_failure(message: String) -> Failure {
         Failure::yckr_code(1503),
         message,
         Some(String::from(
-            "Check the directory's permissions, or set TAC_CACHE_DIR to a writable location.",
+            "Check the directory's permissions, or set cache.dir in ~/.yckr/config.json to a writable location.",
         )),
         source_span("cache", 0, 5),
     ))
@@ -150,17 +155,30 @@ fn cache_failure(message: String) -> Failure {
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::{CacheStatus, clean_at, root, status_at};
+    use super::{CacheStatus, clean_at, root_for, status_at};
+    use crate::machine_config::MachineConfig;
     use std::fs;
 
     #[test]
-    fn the_cache_root_is_absolute_and_named() {
-        let root = root();
+    fn the_default_cache_root_is_named() {
+        let root = root_for(&MachineConfig::default());
         assert!(
             root.to_string_lossy().to_lowercase().contains("tachyon"),
             "{}",
             root.display()
         );
+    }
+
+    #[test]
+    fn the_machine_settings_choose_the_cache_root() {
+        let home = tempfile::tempdir().expect("home");
+        let cache = home.path().join("chosen-cache");
+        let settings = serde_json::json!({"format": 1, "cache": {"dir": cache}});
+        fs::create_dir_all(home.path().join(".yckr")).expect("settings folder");
+        fs::write(MachineConfig::file_path(home.path()), settings.to_string())
+            .expect("settings file");
+        let config = MachineConfig::load_from_home(home.path()).expect("settings");
+        assert_eq!(root_for(&config), cache);
     }
 
     #[test]

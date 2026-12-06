@@ -38,8 +38,14 @@ impl Unit {
                     || crate::sorted_json::SortedJson::text(value),
                     str::to_owned,
                 );
-                (path.replace('.', "_").to_uppercase(), text)
+                (Self::property_path(path), text)
             })
             .collect()
+    }
+
+    pub fn property_path(path: &str) -> String {
+        path.split_once('.')
+            .map_or(path, |(_, property)| property)
+            .to_owned()
     }
 }

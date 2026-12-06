@@ -8,6 +8,8 @@ use super::project_words::ProjectWords;
 
 use std::path::Path;
 
+use yckr_core::test_profile::TestProfile;
+
 use yckr_diagnostics::Diagnostic;
 
 fn found(code: u16, files: &[(&str, &str)]) -> Vec<Diagnostic> {
@@ -669,12 +671,11 @@ fn a_huge_single_token_file_is_checked_in_linear_time() {
         &[("server/services/LongService.js", long_name.as_str())],
     );
     assert_eq!(refused.len(), 1, "{refused:?}");
-    let budget_scale = std::env::var("TAC_TEST_TIME_SCALE")
-        .ok()
-        .and_then(|value| value.parse::<u32>().ok())
-        .unwrap_or(1)
-        .max(1);
-    let budget = std::time::Duration::from_secs(10) * budget_scale;
+    let budget_scale = TestProfile::load(Path::new(env!("CARGO_MANIFEST_DIR")))
+        .expect("test profile")
+        .time_scale()
+        .max(1.0);
+    let budget = std::time::Duration::from_secs(10).mul_f64(budget_scale);
     assert!(
         started.elapsed() < budget,
         "{:?} is over the {budget:?} budget",
@@ -682,12 +683,19 @@ fn a_huge_single_token_file_is_checked_in_linear_time() {
     );
 }
 
+fn listed_design_roots() -> Vec<String> {
+    let profile = TestProfile::load(Path::new(env!("CARGO_MANIFEST_DIR"))).expect("test profile");
+    assert!(
+        !profile.design_roots().is_empty(),
+        "test.design.roots in application.test.local.json names the project folders"
+    );
+    profile.design_roots().to_vec()
+}
+
 #[test]
-#[ignore = "reports every design finding in the project folders that DESIGN_ROOTS lists, one per line"]
+#[ignore = "reports every design finding in the project folders that test.design.roots lists, one per line"]
 fn report_listed_projects() {
-    let list = std::env::var("DESIGN_ROOTS").expect("DESIGN_ROOTS names a file list");
-    let roots = std::fs::read_to_string(list).expect("root list");
-    for root in roots.lines().filter(|line| !line.trim().is_empty()) {
+    for root in &listed_design_roots() {
         for finding in DesignCheck::migration_findings(Path::new(root)) {
             println!(
                 "{root}/{} [{}] {}",
@@ -698,11 +706,9 @@ fn report_listed_projects() {
 }
 
 #[test]
-#[ignore = "lists the names that the design check reads in the project folders that DESIGN_ROOTS lists"]
+#[ignore = "lists the names that the design check reads in the project folders that test.design.roots lists"]
 fn list_declared_names() {
-    let list = std::env::var("DESIGN_ROOTS").expect("DESIGN_ROOTS names a file list");
-    let roots = std::fs::read_to_string(list).expect("root list");
-    for root in roots.lines().filter(|line| !line.trim().is_empty()) {
+    for root in &listed_design_roots() {
         let sources = super::ProjectFiles::read(Path::new(root));
         for source in &sources {
             let Some(class) = super::ClassFile::read(source) else {

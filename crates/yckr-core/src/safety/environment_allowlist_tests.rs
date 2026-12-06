@@ -59,26 +59,17 @@ fn malformed_entries_are_refused_by_name() {
 }
 
 #[test]
-fn ty_internal_names_and_patterns_that_cover_them_are_refused() {
+fn proxy_names_and_patterns_that_cover_them_are_refused() {
     for entry in [
-        "TAC_DEV",
-        "TACHYON_HOME",
-        "YON_PROFILE",
-        "yon_resource_token",
         "HTTP_PROXY",
         "https_proxy",
         "ALL_PROXY",
         "NO_PROXY",
         "no_proxy",
         "NODE_USE_ENV_PROXY",
-        "TAC_*",
-        "TACHYON_*",
-        "YON_*",
-        "YON_RESOURCE_*",
-        "T*",
-        "TA*",
-        "Y*",
+        "node_use_env_proxy",
         "H*",
+        "HTTPS*",
         "HTTP*",
         "N*",
         "NO_*",
@@ -91,6 +82,7 @@ fn ty_internal_names_and_patterns_that_cover_them_are_refused() {
             message.contains("own variables of yckr --k"),
             "{entry}: {message}"
         );
+        assert!(message.contains("proxy settings"), "{entry}: {message}");
     }
 }
 
@@ -103,4 +95,34 @@ fn prefixes_beside_the_reserved_ones_are_allowed() {
     assert!(allowlist.prefixes().contains("TACO_"));
     assert!(allowlist.names().contains("NODE_ENV"));
     assert!(allowlist.names().contains("HTTP_PROXY_EXTRA"));
+}
+
+#[test]
+fn application_names_and_short_prefixes_are_allowed() {
+    let allowlist = EnvironmentAllowlist::parse(&["APP_HOME", "SERVICE_PROFILE", "T*", "Z*"])
+        .unwrap_or_default();
+
+    assert!(allowlist.names().contains("APP_HOME"));
+    assert!(allowlist.names().contains("SERVICE_PROFILE"));
+    assert!(allowlist.prefixes().contains("T"));
+    assert!(allowlist.prefixes().contains("Z"));
+}
+
+#[test]
+fn handler_channel_names_and_patterns_that_cover_them_are_refused() {
+    for entry in [
+        "YON_RESOURCE_TOKEN",
+        "yon_application_json",
+        "YON_*",
+        "YO*",
+        "Y*",
+        "YON_RESOURCE_*",
+    ] {
+        let message = refusal(entry);
+
+        assert!(
+            message.contains("the YON_ values it gives each handler"),
+            "{entry}: {message}"
+        );
+    }
 }

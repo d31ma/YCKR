@@ -130,7 +130,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-pub const PRODUCT_VERSION: &str = env!("TAC_PRODUCT_VERSION");
+pub const PRODUCT_VERSION: &str = env!("PRODUCT_VERSION");
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Contract {

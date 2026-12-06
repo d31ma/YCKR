@@ -57,15 +57,18 @@ impl Sandbox {
     }
 
     fn command_in(&self, folder: &Path, arguments: &[&str]) -> Command {
+        self.command_with_host(folder, arguments, None)
+    }
+
+    fn command_with_host(&self, folder: &Path, arguments: &[&str], host: Option<&str>) -> Command {
         fs::create_dir_all(folder).expect("working folder");
         let mut command = Command::new(env!("CARGO_BIN_EXE_yckr"));
         command
             .args(arguments)
             .current_dir(folder)
-            .env("YCKR_CACHE_DIR", self.root.join("cache"))
             .env("SANDBOX", &self.root)
-            .env_remove("YCKR_KW_VERSION")
-            .env_remove("YCKR_RELEASE_BASE");
+            .env_remove("YCKR_KW_VERSION");
+        EngineCache::use_machine_home(&mut command, &self.root, host);
         command
     }
 
@@ -87,10 +90,13 @@ impl Sandbox {
     }
 
     fn run_with_host(&self, folder: &Path, arguments: &[&str], host: &str) -> Output {
-        self.command_in(folder, arguments)
-            .env("YCKR_RELEASE_BASE", host)
+        self.command_with_host(folder, arguments, Some(host))
             .output()
             .expect("run yckr")
+    }
+
+    fn write_machine_settings(&self, text: &str) {
+        fs::write(self.root.join("home/.yckr/config.json"), text).expect("machine settings");
     }
 
     fn start(&self) -> Child {
@@ -241,6 +247,43 @@ fn the_engine_gets_the_arguments_without_the_product_flag() {
     let output = sandbox.run();
     assert!(output.status.success());
     assert_eq!(sandbox.ran(), "build");
+}
+
+#[test]
+fn machine_settings_with_an_unknown_key_are_refused_by_name() {
+    let sandbox = Sandbox::new("settings-unknown", "touch ran");
+    let mut command = sandbox.command();
+    sandbox.write_machine_settings(r#"{"format": 1, "launcher": {"engineCache": "/x"}}"#);
+    let output = command.output().expect("run yckr");
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(message.contains("unknown field `engineCache`"), "{message}");
+    assert!(!sandbox.file("ran").exists());
+}
+
+#[test]
+fn the_old_release_base_variable_has_no_effect() {
+    let sandbox = Sandbox::new("old-release-variable", "record ran $*");
+    let output = sandbox
+        .command()
+        .env("YCKR_RELEASE_BASE", "http://127.0.0.1:9")
+        .output()
+        .expect("run yckr");
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(sandbox.ran(), "build");
+}
+
+#[test]
+fn the_old_cache_variable_has_no_effect() {
+    let sandbox = Sandbox::new("old-cache-variable", "record ran $*");
+    let output = sandbox
+        .command()
+        .env("YCKR_CACHE_DIR", sandbox.file("not-the-cache"))
+        .output()
+        .expect("run yckr");
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(sandbox.ran(), "build");
+    assert!(!sandbox.file("not-the-cache").exists());
 }
 
 #[test]
@@ -711,7 +754,7 @@ fn an_other_release_host_without_a_pinned_checksum_is_refused() {
     let output = sandbox.run_with_host(&sandbox.root, &["--kw", "build"], &server.base);
     let message = text(&output.stderr);
     assert_eq!(output.status.code(), Some(2));
-    assert!(message.contains("YCKR_RELEASE_BASE is set"), "{message}");
+    assert!(message.contains("launcher.releaseBase is set"), "{message}");
     assert!(
         message.contains("every start needs a pinned SHA-256"),
         "{message}"
@@ -757,7 +800,7 @@ fn an_other_release_host_without_a_pin_is_refused_even_for_a_cached_version() {
     );
     let message = text(&output.stderr);
     assert_eq!(output.status.code(), Some(2));
-    assert!(message.contains("YCKR_RELEASE_BASE is set"), "{message}");
+    assert!(message.contains("launcher.releaseBase is set"), "{message}");
     assert!(!sandbox.file("ran").exists());
 }
 

@@ -243,7 +243,7 @@ fn properties_case(type_declaration: &Type) -> Result<String, String> {
         line,
         "{} -> bind({}, arrayOf({}), values)",
         quote(&type_declaration.name),
-        string(policy, "prefix")?,
+        string(policy, "path")?,
         descriptors.join(", ")
     );
     Ok(line)

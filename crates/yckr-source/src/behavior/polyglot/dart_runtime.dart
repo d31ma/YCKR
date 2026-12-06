@@ -338,7 +338,8 @@ abstract final class Behaviors {
   static const String environment = __TAC_BEHAVIOR_ENVIRONMENT__;
   static final Object? _registry = BehaviorJson.parse(__TAC_BEHAVIOR_REGISTRY__);
   static final RegExp _name = RegExp(r'^[A-Za-z_$][A-Za-z0-9_$]{0,63}$');
-  static final RegExp _upper = RegExp(r'^[A-Z][A-Z0-9_]*$');
+  static final RegExp _propertyPath = RegExp(r'^[a-z][a-z0-9]{0,127}(\.[a-z][a-z0-9]{0,127}){0,15}$');
+  static final RegExp _snapshotKey = RegExp(r'^[a-z][a-z0-9]{0,127}(\.[a-z][a-z0-9]{0,127}){0,15}\.?$');
 
   static const List<String> _gatewayFailures = ['invalid', 'timeout', 'capacity', 'adapter'];
 
@@ -486,7 +487,7 @@ __TAC_BEHAVIOR_CONFIGURATIONS__
     return count >= minimum && count <= maximum;
   }
 
-  static String get _frameworkPrefix => environment == 'tac' ? 'TAC_' : 'YON_';
+  static bool _isPropertyPath(String text) => text.length <= 256 && _propertyPath.hasMatch(text);
 
   static BehaviorContext create(
     Type configuration, {
@@ -550,7 +551,7 @@ __TAC_BEHAVIOR_CONFIGURATIONS__
       }
       return _snapshotProperties({
         for (final entry in flat.entries)
-          if (entry.key.startsWith('$environment.')) entry.key.replaceAll('.', '_').toUpperCase(): entry.value,
+          if (entry.key.startsWith('$environment.')) entry.key.substring(environment.length + 1): entry.value,
       }, code);
     }
     final values = <String, String>{};
@@ -574,9 +575,8 @@ __TAC_BEHAVIOR_CONFIGURATIONS__
   static Map<String, String> _snapshotProperties(Map<String, String> values, String code) {
     if (values.length > 256) throw BehaviorError(code);
     for (final entry in values.entries) {
-      if (behavior_convert.utf8.encode(entry.key).length > 256 ||
-          !entry.key.startsWith(_frameworkPrefix) ||
-          !_upper.hasMatch(entry.key) ||
+      if (entry.key.length > 256 ||
+          !_snapshotKey.hasMatch(entry.key) ||
           behavior_convert.utf8.encode(entry.value).length > 4096) {
         throw BehaviorError(code);
       }
@@ -606,13 +606,11 @@ __TAC_BEHAVIOR_CONFIGURATIONS__
       BehaviorJson.keys(condition, const ['name', 'havingValue', 'matchIfMissing']);
       final name = BehaviorJson.text(BehaviorJson.get(condition, 'name'));
       final expected = BehaviorJson.text(BehaviorJson.get(condition, 'havingValue'));
-      if (behavior_convert.utf8.encode(name).length > 256 ||
-          !name.startsWith(_frameworkPrefix) ||
-          !_upper.hasMatch(name) ||
+      if (!_isPropertyPath(name) ||
           behavior_convert.utf8.encode(expected).length > 4096) {
         throw BehaviorError('configuration');
       }
-      if (values.keys.any((key) => key.startsWith('${name}_'))) throw BehaviorError('inactive-configuration');
+      if (values.keys.any((key) => key.startsWith('$name.'))) throw BehaviorError('inactive-configuration');
       final supplied = values[name];
       final active = supplied != null
           ? supplied == expected
@@ -625,14 +623,9 @@ __TAC_BEHAVIOR_CONFIGURATIONS__
     try {
       final supplied = _propertySource(values, 'configuration-properties');
       final schema = BehaviorJson.get(_typePolicies(type), 'configurationProperties');
-      BehaviorJson.keys(schema, const ['prefix', 'fields']);
-      final prefix = BehaviorJson.text(BehaviorJson.get(schema, 'prefix'));
-      if (behavior_convert.utf8.encode(prefix).length > 128 ||
-          !prefix.startsWith(_frameworkPrefix) ||
-          !prefix.endsWith('_') ||
-          !_upper.hasMatch(prefix)) {
-        throw BehaviorError('configuration-properties');
-      }
+      BehaviorJson.keys(schema, const ['path', 'fields']);
+      final path = BehaviorJson.text(BehaviorJson.get(schema, 'path'));
+      if (!_isPropertyPath(path)) throw BehaviorError('configuration-properties');
       final known = <String>{};
       final result = <String, Object?>{};
       for (final entry in BehaviorJson.members(BehaviorJson.get(schema, 'fields')).entries) {
@@ -641,8 +634,8 @@ __TAC_BEHAVIOR_CONFIGURATIONS__
         BehaviorJson.keys(descriptor, const ['name', 'type', 'default', 'min', 'max']);
         final suffix = BehaviorJson.text(BehaviorJson.get(descriptor, 'name'));
         final kind = BehaviorJson.text(BehaviorJson.get(descriptor, 'type'));
-        final key = '$prefix$suffix';
-        if (!_upper.hasMatch(suffix) || behavior_convert.utf8.encode(key).length > 256 || !known.add(key)) {
+        final key = '$path.$suffix';
+        if (!_isPropertyPath(suffix) || !_isPropertyPath(key) || !known.add(key)) {
           throw BehaviorError('configuration-properties');
         }
         final raw = supplied[key];
@@ -658,7 +651,7 @@ __TAC_BEHAVIOR_CONFIGURATIONS__
         result[entry.key] = value;
       }
       for (final key in supplied.keys) {
-        if (key.startsWith(prefix) && !known.contains(key)) throw BehaviorError('configuration-properties');
+        if (key.startsWith('$path.') && !known.contains(key)) throw BehaviorError('configuration-properties');
       }
       BehaviorJson.encode(result, 65536);
       return result;

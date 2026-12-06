@@ -20,7 +20,7 @@ impl CacheCommand {
             return Ok(());
         }
 
-        let status = yckr_core::cache::status();
+        let status = yckr_core::cache::status()?;
         println!(
             "yckr cache\n  Root: {}\n  Runtime entries: {}",
             status.root.display(),

@@ -158,12 +158,12 @@ public static class NativeBehaviorTests {
         return BehaviorJSON.Parse("{\"entity\":" + entity + ",\"fields\":[\"id\",\"name\"],\"defaultSize\":20,\"maxSize\":100,\"operation\":\"" + operation + "\",\"where\":" + where + ",\"pageArgument\":" + pageArgument + ",\"orderBy\":" + orderBy + "}");
     }
     private static void CheckPropertyBinding() {
-        var supplied = new System.Collections.Generic.Dictionary<string, string> { ["TAC_APP_LABEL"] = "catalog", ["TAC_APP_ENABLED"] = "true", ["TAC_APP_WORKERS"] = "8", ["TAC_APP_RATIO"] = "2.5e0", ["TAC_OTHER_VALUE"] = "ignored" };
+        var supplied = new System.Collections.Generic.Dictionary<string, string> { ["app.label"] = "catalog", ["app.enabled"] = "true", ["app.workers"] = "8", ["app.ratio"] = "2.5e0", ["other.value"] = "ignored" };
         var bound = Behaviors.properties(typeof(ApplicationProperties), supplied);
         Assert(bound.Get("label").Text == "catalog" && bound.Get("enabled").Boolean && bound.Get("workers").Integer == 8 && bound.Get("ratio").ToString() == "2.5", "explicit typed property binding");
-        supplied["TAC_APP_WORKERS"] = "16";
+        supplied["app.workers"] = "16";
         Assert(bound.Get("workers").Integer == 8, "property result snapshot");
-        var defaults = Behaviors.properties(typeof(ApplicationProperties), new System.Collections.Generic.Dictionary<string, string> { ["TAC_APP_LABEL"] = "catalog" });
+        var defaults = Behaviors.properties(typeof(ApplicationProperties), new System.Collections.Generic.Dictionary<string, string> { ["app.label"] = "catalog" });
         var nested = Behaviors.properties(typeof(ApplicationProperties), BehaviorJSON.Parse("{\"tac\":{\"app\":{\"label\":\"catalog\",\"workers\":8,\"enabled\":true}}}"));
         Assert(nested.Get("workers").Integer == 8 && nested.Get("enabled").Boolean, "namespaced typed binding");
         Assert(defaults.Get("workers").Integer == 4 && !defaults.Get("enabled").Boolean, "typed property defaults");
@@ -173,39 +173,39 @@ public static class NativeBehaviorTests {
     }
     private static void CheckRejectedPropertyValues(System.Collections.Generic.Dictionary<string, string> supplied) {
         foreach (var invalid in new[] { "01", "+1", "1.0", "1e0", " 1", "1\n", "9007199254740992", "0", "65" }) {
-            supplied["TAC_APP_WORKERS"] = invalid;
+            supplied["app.workers"] = invalid;
             ExpectRejectedProperties(typeof(ApplicationProperties), supplied);
         }
-        supplied["TAC_APP_WORKERS"] = "8";
-        supplied["TAC_APP_ENABLED"] = "True";
+        supplied["app.workers"] = "8";
+        supplied["app.enabled"] = "True";
         ExpectRejectedProperties(typeof(ApplicationProperties), supplied);
-        supplied["TAC_APP_ENABLED"] = "true";
-        supplied["TAC_APP_TYPO"] = "hidden";
+        supplied["app.enabled"] = "true";
+        supplied["app.typo"] = "hidden";
         ExpectRejectedProperties(typeof(ApplicationProperties), supplied);
-        supplied.Remove("TAC_APP_TYPO");
-        supplied["YON_APP_LABEL"] = "hidden";
+        supplied.Remove("app.typo");
+        supplied["APP_LABEL"] = "hidden";
         ExpectRejectedProperties(typeof(ApplicationProperties), supplied);
-        supplied.Remove("YON_APP_LABEL");
-        supplied["TAC_APP_LABEL"] = new string('x', 4097);
+        supplied.Remove("APP_LABEL");
+        supplied["app.label"] = new string('x', 4097);
         ExpectRejectedProperties(typeof(ApplicationProperties), supplied);
-        supplied["TAC_APP_LABEL"] = "catalog";
+        supplied["app.label"] = "catalog";
     }
     private static void CheckConfigurationSelection(BehaviorSignal signal) {
         ExpectError("inactive-configuration", () => Behaviors.create(typeof(GuardedConfig), "tenant-one", signal));
         ExpectError("inactive-configuration", () => Behaviors.create(typeof(GuardedConfig), "tenant-one", signal, profiles: new[] { "testing" }));
         Assert(GuardedConfig.Calls == 0, "inactive configuration never executes factory");
         var selectedProfiles = new[] { "testing" };
-        var selectedProperties = new System.Collections.Generic.Dictionary<string, string> { ["TAC_CACHE_ENABLED"] = "true" };
+        var selectedProperties = new System.Collections.Generic.Dictionary<string, string> { ["cache.enabled"] = "true" };
         using var selectedContext = Behaviors.create(typeof(GuardedConfig), "tenant-one", signal, profiles: selectedProfiles, properties: selectedProperties);
         Assert(GuardedConfig.Calls == 1, "combined configuration predicates");
         selectedProfiles[0] = "disabled";
-        selectedProperties["TAC_CACHE_ENABLED"] = "false";
+        selectedProperties["cache.enabled"] = "false";
         Assert(selectedContext.Paginate(() => 42) == 42 && GuardedConfig.Calls == 1, "creation options are snapshots");
         using var nestedContext = Behaviors.create(typeof(GuardedConfig), "tenant-one", signal, BehaviorJSON.Parse("{\"tac\":{\"cache\":{\"enabled\":true}}}"), profiles: new[] { "testing" });
         using var missingContext = Behaviors.create(typeof(MissingConfig), "tenant-one", signal);
         Assert(MissingConfig.Calls == 1, "matchIfMissing policy");
         ExpectError("configuration", () => Behaviors.create(typeof(Config), "tenant-one", signal, profiles: new[] { "dev", "dev" }));
-        ExpectError("configuration", () => Behaviors.create(typeof(Config), "tenant-one", signal, properties: new System.Collections.Generic.Dictionary<string, string> { ["YON_WRONG"] = "hidden" }));
+        ExpectError("configuration", () => Behaviors.create(typeof(Config), "tenant-one", signal, properties: new System.Collections.Generic.Dictionary<string, string> { ["wrong..key"] = "hidden" }));
     }
     private static async System.Threading.Tasks.Task CheckCachedCalls(BehaviorContext context, BehaviorJSON argument, BehaviorJSON[] listArguments) {
         await context.Invoke("Catalog", "list", listArguments, Load);

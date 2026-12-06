@@ -252,7 +252,9 @@ enum Behaviors {
         shared.users -= 1
         if shared.users == 0 { setups[setupKey] = nil }
     }
-    private static var frameworkPrefix: String { environment == "tac" ? "TAC_" : "YON_" }
+    private static let propertySegments = "[a-z][a-z0-9]{0,127}(\\.[a-z][a-z0-9]{0,127}){0,15}"
+    private static func propertyPath(_ text: String) -> Bool { text.utf8.count <= 256 && matches(text, propertySegments) }
+    private static func snapshotKey(_ text: String) -> Bool { text.utf8.count <= 256 && matches(text, propertySegments + "\\.?") }
     private static func matches(_ value: String, _ pattern: String) -> Bool { BehaviorPlatform.matches(value, pattern) }
     private static func snapshotProfiles(_ profiles: [String]) throws -> [String] {
         guard profiles.count <= 32 else { throw BehaviorError("configuration") }; var seen = Set<String>()
@@ -261,7 +263,7 @@ enum Behaviors {
     private static func snapshotProperties(_ values: [String: String], code: String) throws -> [String: String] {
         do {
             guard values.count <= 256 else { throw BehaviorError(code) }; var copy: [String: String] = [:]; var json: [String: BehaviorJSON] = [:]
-            for (key, value) in values { guard key.utf8.count <= 256, key.hasPrefix(frameworkPrefix), matches(key, "[A-Z][A-Z0-9_]*"), value.utf8.count <= 4096 else { throw BehaviorError(code) }; copy[key] = value; json[key] = .string(value) }
+            for (key, value) in values { guard snapshotKey(key), value.utf8.count <= 4096 else { throw BehaviorError(code) }; copy[key] = value; json[key] = .string(value) }
             _ = try BehaviorJSON.object(json).encoded(maximum: 65536); return copy
         } catch { throw BehaviorError(code) }
     }
@@ -274,28 +276,28 @@ enum Behaviors {
         if policies.has("conditionalOnProperty") {
             let condition = policies.get("conditionalOnProperty"); try condition.keys(["name", "havingValue", "matchIfMissing"])
             let name = try condition.get("name").text; let expected = try condition.get("havingValue").text
-            guard name.utf8.count <= 256, name.hasPrefix(frameworkPrefix), matches(name, "[A-Z][A-Z0-9_]*"), expected.utf8.count <= 4096 else { throw BehaviorError("configuration") }
-            if values.keys.contains(where: { $0.hasPrefix(name + "_") }) { throw BehaviorError("inactive-configuration") }
+            guard propertyPath(name), expected.utf8.count <= 4096 else { throw BehaviorError("configuration") }
+            if values.keys.contains(where: { $0.hasPrefix(name + ".") }) { throw BehaviorError("inactive-configuration") }
             let active = try values[name].map { $0 == expected } ?? condition.get("matchIfMissing").boolean
             guard active else { throw BehaviorError("inactive-configuration") }
         }
     }
     static func properties(_ type: Any.Type, _ values: [String: String]) throws -> BehaviorJSON {
         do {
-            let supplied = try snapshotProperties(values, code: "configuration-properties"); let schema = try typePolicies(type).get("configurationProperties"); try schema.keys(["prefix", "fields"])
-            let prefix = try schema.get("prefix").text
-            guard prefix.utf8.count <= 128, prefix.hasPrefix(frameworkPrefix), prefix.hasSuffix("_"), matches(prefix, "[A-Z][A-Z0-9_]*") else { throw BehaviorError("configuration-properties") }
+            let supplied = try snapshotProperties(values, code: "configuration-properties"); let schema = try typePolicies(type).get("configurationProperties"); try schema.keys(["path", "fields"])
+            let path = try schema.get("path").text
+            guard propertyPath(path) else { throw BehaviorError("configuration-properties") }
             let fields = try schema.get("fields").members; var known = Set<String>(); var result: [String: BehaviorJSON] = [:]
             for (name, descriptor) in fields {
                 guard matches(name, "[A-Za-z_$][A-Za-z0-9_$]{0,63}") else { throw BehaviorError("configuration-properties") }; try descriptor.keys(["name", "type", "default", "min", "max"])
-                let suffix = try descriptor.get("name").text; let kind = try descriptor.get("type").text
-                guard matches(suffix, "[A-Z][A-Z0-9_]*"), (prefix + suffix).utf8.count <= 256, known.insert(prefix + suffix).inserted else { throw BehaviorError("configuration-properties") }
+                let suffix = try descriptor.get("name").text; let kind = try descriptor.get("type").text; let key = path + "." + suffix
+                guard propertyPath(suffix), propertyPath(key), known.insert(key).inserted else { throw BehaviorError("configuration-properties") }
                 let value: BehaviorJSON
-                if let raw = supplied[prefix + suffix] { value = try parseProperty(raw, type: kind) }
+                if let raw = supplied[key] { value = try parseProperty(raw, type: kind) }
                 else { guard descriptor.has("default") else { throw BehaviorError("configuration-properties") }; value = descriptor.get("default") }
                 try validateProperty(value, descriptor: descriptor); result[name] = value
             }
-            for key in supplied.keys { if key.hasPrefix(prefix) && !known.contains(key) { throw BehaviorError("configuration-properties") } }
+            for key in supplied.keys { if key.hasPrefix(path + ".") && !known.contains(key) { throw BehaviorError("configuration-properties") } }
             let output = BehaviorJSON.object(result); _ = try output.encoded(maximum: 65536); return output
         } catch { throw BehaviorError("configuration-properties") }
     }
@@ -334,7 +336,7 @@ enum Behaviors {
     private static func applicationProperties(_ application: BehaviorJSON) throws -> [String: String] {
         var result: [String: String] = [:]
         for (path, value) in try applicationInputs(application) where path.hasPrefix(environment + ".") {
-            result[BehaviorPlatform.replaced(path, ".", "_").uppercased()] = value
+            result[String(path.dropFirst(environment.count + 1))] = value
         }
         return result
     }

@@ -44,6 +44,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use yckr_contracts::LauncherRefusals;
+use yckr_core::machine_config::MachineConfig;
 
 use combined_form::CombinedForm;
 use combined_supervisor::CombinedSupervisor;
@@ -216,11 +217,14 @@ fn product_flags() -> Vec<&'static str> {
 }
 
 fn prepare(product: &Product, prepared: Prepared) -> Result<SupervisedProduct, (u8, String)> {
+    let machine =
+        MachineConfig::load().map_err(|failure| (2, failure.to_string().trim_end().to_owned()))?;
     let choice = choose_version(product, prepared.flag_version.as_deref()).map_err(|e| (2, e))?;
     let pinned = choice.pinned_checksum.as_deref();
-    EngineDownload::require_pin_for_other_host(product.flag, product.engine, pinned)
+    let release_base = machine.launcher_release_base();
+    EngineDownload::require_pin_for_other_host(product.flag, product.engine, pinned, release_base)
         .map_err(|e| (2, e))?;
-    let binary = checked_engine(product, &choice).map_err(|e| (1, e))?;
+    let binary = checked_engine(product, &choice, &machine).map_err(|e| (1, e))?;
     let checksum = recorded_checksum(&binary);
     Ok(SupervisedProduct {
         name: product.engine,
@@ -295,11 +299,19 @@ fn missing_version(product: &Product, pin: Option<&Path>, looked_in: &[PathBuf])
     )
 }
 
-fn checked_engine(product: &Product, choice: &Choice) -> Result<PathBuf, String> {
-    let dir = cache_dir(product, &choice.version);
+fn checked_engine(
+    product: &Product,
+    choice: &Choice,
+    machine: &MachineConfig,
+) -> Result<PathBuf, String> {
+    let dir = cache_dir(
+        product,
+        &choice.version,
+        machine.launcher_engine_cache_dir(),
+    );
     fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let _lock = EngineLock::take(&dir)?;
-    let bin = engine_binary(product, choice, &dir)?;
+    let bin = engine_binary(product, choice, &dir, machine.launcher_release_base())?;
     EngineChecksum::verify(&bin)?;
     if let Some(pinned) = &choice.pinned_checksum {
         EngineChecksum::verify_pinned(&bin, pinned)?;
@@ -313,7 +325,12 @@ fn recorded_checksum(bin: &Path) -> String {
         .unwrap_or_default()
 }
 
-fn engine_binary(product: &Product, choice: &Choice, dir: &Path) -> Result<PathBuf, String> {
+fn engine_binary(
+    product: &Product,
+    choice: &Choice,
+    dir: &Path,
+    release_base: Option<&str>,
+) -> Result<PathBuf, String> {
     let cached = EngineName::this_cached(product.engine);
     let bin = dir.join(&cached);
     if EngineChecksum::is_recorded(&bin) {
@@ -327,15 +344,14 @@ fn engine_binary(product: &Product, choice: &Choice, dir: &Path) -> Result<PathB
         version: &choice.version,
         asset: &asset,
         pinned_checksum: choice.pinned_checksum.as_deref(),
+        release_base,
     };
     download.install(&bin, &dir.join(format!(".{cached}.partial")))?;
     Ok(bin)
 }
 
-fn cache_dir(product: &Product, version: &str) -> PathBuf {
-    let root = env::var("YCKR_CACHE_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| home_cache());
+fn cache_dir(product: &Product, version: &str, engine_cache: Option<&Path>) -> PathBuf {
+    let root = engine_cache.map_or_else(home_cache, Path::to_path_buf);
     root.join(product.flag)
         .join(version)
         .join(EngineName::platform(env::consts::OS, env::consts::ARCH))

@@ -1,4 +1,4 @@
-@Settings({"prefix":"TAC_TEST_"})
+@Settings({"path":"test"})
 class ApplicationSettings {
     /** @type {string} */
     label;
@@ -22,7 +22,7 @@ class ApplicationValues {
 
 @Setup
 @WhenProfile('test', 'development')
-@WhenSetting({"name":"TAC_TEST_ENABLED","havingValue":"true","matchIfMissing":false})
+@WhenSetting({"name":"test.enabled","havingValue":"true","matchIfMissing":false})
 class ApplicationAdapters {
   static configured = 0;
   static configure() {
@@ -168,7 +168,7 @@ async function validationFailurePathAsync(action) {
 }
 
 function checkUnknownPropertyIsRejected(supplied) {
-  const withTypo = { ...supplied, TAC_TEST_TYPO: 'invalid' };
+  const withTypo = { ...supplied, 'test.typo': 'invalid' };
   const propertyError = thrownErrorCode(() => Behaviors.properties(ApplicationSettings, withTypo));
   if (propertyError !== 'configuration-properties') throw new Error('unknown configuration property accepted');
   return propertyError;
@@ -194,7 +194,7 @@ async function checkInactiveConfiguration(signal, configuredBefore) {
 async function checkUnselectedConfigurations(signal, supplied, configuredBefore) {
   const selections = [
     { profiles: ['production'], properties: supplied },
-    { profiles: ['development'], properties: { ...supplied, TAC_TEST_ENABLED: 'false' } },
+    { profiles: ['development'], properties: { ...supplied, 'test.enabled': 'false' } },
   ];
   const selectionErrors = [];
   for (const options of selections) {
@@ -256,9 +256,9 @@ async function checkQueries(context) {
 }
 
 async function exerciseBehaviors(signal) {
-  const supplied = { TAC_TEST_LABEL: 'Products', TAC_TEST_ENABLED: 'true', TAC_TEST_LIMIT: '12' };
+  const supplied = { 'test.label': 'Products', 'test.enabled': 'true', 'test.limit': '12' };
   const settings = Behaviors.properties(ApplicationSettings, supplied);
-  supplied.TAC_TEST_LABEL = 'Changed after binding';
+  supplied['test.label'] = 'Changed after binding';
   const propertyError = checkUnknownPropertyIsRejected(supplied);
   checkApplicationValues();
   const configuredBefore = ApplicationAdapters.configured;

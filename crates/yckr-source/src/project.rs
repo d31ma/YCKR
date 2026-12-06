@@ -90,13 +90,11 @@ impl Project {
 
     pub fn load_application_for_server(
         &self,
-        host: Option<yckr_core::safety::ServerHost>,
-        port: Option<u16>,
+        overrides: &crate::application::ServerOverrides,
     ) -> Result<crate::application::ApplicationConfig, crate::Failure> {
         crate::application::ApplicationConfig::load_directory_for_server(
             &self.capability(),
-            host,
-            port,
+            overrides,
         )
     }
 

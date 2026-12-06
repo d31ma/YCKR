@@ -1,6 +1,18 @@
+use super::name_refusal::NameRefusal;
+use super::secrets::Secrets;
 use super::{Failure, bounded_value, invalid};
 use serde_json::{Map, Value};
 use yckr_core::sorted_json::SortedJson;
+
+pub(super) fn validate_public(document: &Value) -> Result<(), Failure> {
+    let text = document.to_string();
+    if text.contains(Secrets::OPEN) {
+        return Err(invalid(
+            "client/manifest.json is public and cannot hold a ${NAME} secret placeholder.",
+        ));
+    }
+    validate(document)
+}
 
 pub(super) fn validate(document: &Value) -> Result<(), Failure> {
     let root = document
@@ -84,9 +96,9 @@ fn visit_object<'a>(
             ));
         }
         path.push(key);
-        if is_credential_path(path) {
+        if is_credential_path(path) && !is_placeholder(value) {
             return Err(invalid(
-                "Credential fields cannot appear in application.json or profiles; move their values to project-root .env.",
+                "A credential field in application.json or a profile must hold a ${NAME} placeholder; put the value in project-root .env or the process environment.",
             ));
         }
         visit(value, path)?;
@@ -97,14 +109,14 @@ fn visit_object<'a>(
 
 fn check_string(text: &str) -> Result<(), Failure> {
     bounded_value(text.to_owned())?;
-    if text.contains("${") {
+    if text.contains(Secrets::OPEN) && !is_placeholder_text(text) {
         return Err(invalid(
-            "Environment placeholders are not allowed in application.json; configuration is literal and secrets belong in .env.",
+            "A ${NAME} secret placeholder must be the whole value, and NAME must be an uppercase secret name such as DATABASE_PASSWORD.",
         ));
     }
     if has_credential_in_url(text) {
         return Err(invalid(
-            "Credential-bearing URLs belong in project-root .env, not application.json.",
+            "A URL with credentials is a secret: write it as a ${NAME} placeholder and put the URL in project-root .env.",
         ));
     }
     Ok(())
@@ -156,4 +168,12 @@ fn is_credential_path(path: &[&str]) -> bool {
         path[path.len() - 2],
         "private" | "signing" | "api" | "access"
     )
+}
+
+fn is_placeholder(value: &Value) -> bool {
+    value.as_str().is_some_and(is_placeholder_text)
+}
+
+fn is_placeholder_text(text: &str) -> bool {
+    Secrets::placeholder_name(text).is_some_and(|name| NameRefusal::of(name).is_none())
 }

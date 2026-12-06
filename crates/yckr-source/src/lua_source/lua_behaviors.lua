@@ -1462,7 +1462,6 @@ end
 BehaviorProperties = {
   WHOLE = "^%-?%d+$",
   NUMBER = "^%-?%d+%.?%d*[eE]?[%+%-]?%d*$",
-  KEY = "^[A-Z][A-Z0-9_]*$",
   SEGMENT = "^[a-z][a-z0-9]*$",
   PROFILE = "^[%a_$][%w_$]*$",
 }
@@ -1490,12 +1489,10 @@ function BehaviorProperties.flat_source(input, code)
   if type(values) ~= "table" then
     BehaviorProperties.error(code)
   end
-  local prefix = Behaviors.environment == "tac" and "TAC_" or "YON_"
   local count = 0
   for key, value in pairs(values) do
     count = count + 1
-    local valid = type(key) == "string" and #key <= 256 and key:sub(1, #prefix) == prefix and key:match(BehaviorProperties.KEY) ~= nil
-      and type(value) == "string" and #value <= 4096
+    local valid = BehaviorProperties.valid_key(key) and type(value) == "string" and #value <= 4096
     if not valid or count > 256 then
       BehaviorProperties.error(code)
     end
@@ -1503,12 +1500,26 @@ function BehaviorProperties.flat_source(input, code)
   return values
 end
 
+function BehaviorProperties.valid_key(key)
+  if type(key) ~= "string" or #key > 256 then
+    return false
+  end
+  local count = 0
+  for segment in (key:gsub("%.$", "") .. "."):gmatch("([^.]*)%.") do
+    count = count + 1
+    if count > 16 or #segment > 128 or segment:match(BehaviorProperties.SEGMENT) == nil then
+      return false
+    end
+  end
+  return count > 0
+end
+
 function BehaviorProperties.environment_values(values)
   local prefix = Behaviors.environment .. "."
   local normalized = {}
   for path, value in pairs(BehaviorProperties.application(values)) do
     if path:sub(1, #prefix) == prefix then
-      normalized[path:upper():gsub("%.", "_")] = value
+      normalized[path:sub(#prefix + 1)] = value
     end
   end
   return normalized
@@ -1559,7 +1570,7 @@ end
 
 function BehaviorProperties.check_condition(condition, values)
   for key in pairs(values) do
-    if key:sub(1, #condition.name + 1) == condition.name .. "_" then
+    if key:sub(1, #condition.name + 1) == condition.name .. "." then
       BehaviorProperties.error("inactive-configuration")
     end
   end
@@ -1577,18 +1588,19 @@ function BehaviorProperties.bind(policy, input)
     BehaviorProperties.error("configuration-properties")
   end
   local values = BehaviorProperties.source(input, "configuration-properties")
+  local prefix = policy.path .. "."
   local names = {}
   for _, descriptor in pairs(policy.fields) do
-    names[policy.prefix .. descriptor.name] = true
+    names[prefix .. descriptor.name] = true
   end
   for name in pairs(values) do
-    if name:sub(1, #policy.prefix) == policy.prefix and not names[name] then
+    if name:sub(1, #prefix) == prefix and not names[name] then
       BehaviorProperties.error("configuration-properties")
     end
   end
   local result = setmetatable({}, YonJson.OBJECT)
   for field, descriptor in pairs(policy.fields) do
-    result[field] = BehaviorProperties.value(descriptor, values, policy.prefix .. descriptor.name)
+    result[field] = BehaviorProperties.value(descriptor, values, prefix .. descriptor.name)
   end
   return BehaviorBoundary.copy(result, 65536)
 end

@@ -1,21 +1,34 @@
+use std::path::Path;
+use yckr_core::test_profile::TestProfile;
+
 pub(crate) struct RequiredToolchain;
 
 impl RequiredToolchain {
-    const REQUIREMENT: &'static str = "TAC_TEST_UNITS_REQUIRE_TOOLCHAINS";
-    const CONTINUOUS_INTEGRATION: &'static str = "CI";
+    const AREA: &'static str = "units";
 
     pub(crate) fn checked(program: &str, found: bool) -> bool {
-        let required = [Self::CONTINUOUS_INTEGRATION, Self::REQUIREMENT]
-            .iter()
-            .any(|variable| std::env::var_os(variable).is_some());
+        Self::refuse_missing(program, found, Self::required());
+        Self::report_skip(program, found);
+        found
+    }
+
+    fn refuse_missing(program: &str, found: bool, required: bool) {
         assert!(
             found || !required,
-            "{program} is unavailable, but CI or {} is set, so this test must run instead of skipping",
-            Self::REQUIREMENT
+            "{program} is unavailable, but test.ci or test.require.toolchains.{} is true, so this test must run instead of skipping",
+            Self::AREA
         );
+    }
+
+    fn required() -> bool {
+        let profile = TestProfile::load(Path::new(env!("CARGO_MANIFEST_DIR")))
+            .unwrap_or_else(|error| panic!("{error}"));
+        profile.require_toolchains(Self::AREA) || profile.is_ci()
+    }
+
+    fn report_skip(program: &str, found: bool) {
         if !found {
             eprintln!("skipping: {program} is unavailable");
         }
-        found
     }
 }

@@ -536,7 +536,7 @@ pub struct BehaviorPropertyCondition {
     pub match_if_missing: bool,
 }
 pub struct BehaviorPropertiesPolicy {
-    pub prefix: &'static str,
+    pub path: &'static str,
     pub fields: Vec<BehaviorPropertyField>,
 }
 pub struct BehaviorPropertyField {
@@ -974,29 +974,28 @@ impl BehaviorViolation {
     }
 }
 
-fn behavior_framework_prefix() -> &'static str {
-    if __TACHYON_BEHAVIOR_ENVIRONMENT == "tac" {
-        "TAC_"
-    } else {
-        "YON_"
-    }
-}
-fn behavior_environment_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 256
-        && name.as_bytes()[0].is_ascii_uppercase()
-        && name
+fn behavior_property_segment(segment: &str) -> bool {
+    !segment.is_empty()
+        && segment.len() <= 128
+        && segment.as_bytes()[0].is_ascii_lowercase()
+        && segment
             .bytes()
-            .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+}
+fn behavior_property_path(path: &str) -> bool {
+    path.len() <= 256
+        && path.split('.').count() <= 16
+        && path.split('.').all(behavior_property_segment)
+}
+fn behavior_property_key(key: &str) -> bool {
+    behavior_property_path(key.strip_suffix('.').unwrap_or(key))
 }
 fn behavior_validate_properties(
     values: &std::collections::BTreeMap<String, String>,
 ) -> BehaviorResult<()> {
     if values.len() > 256
         || values.iter().any(|(name, value)| {
-            !behavior_environment_name(name)
-                || !name.starts_with(behavior_framework_prefix())
-                || value.len() > 4096
+            !behavior_property_key(name) || value.len() > 4096
         })
     {
         return Err(behavior_invalid());
@@ -1060,16 +1059,14 @@ fn behavior_property_condition_matches(
     condition: &BehaviorPropertyCondition,
     options: &BehaviorOptions,
 ) -> BehaviorResult<bool> {
-    if !behavior_environment_name(condition.name)
-        || !condition.name.starts_with(behavior_framework_prefix())
-        || condition.having_value.len() > 4096
+    if !behavior_property_path(condition.name) || condition.having_value.len() > 4096
     {
         return Err(behavior_error(
             "configuration",
             "Invalid explicit configuration conditions.",
         ));
     }
-    let nested_prefix = format!("{}_", condition.name);
+    let nested_prefix = format!("{}.", condition.name);
     if options
         .properties
         .keys()
@@ -1181,10 +1178,7 @@ fn behavior_bind_properties(
     values: &std::collections::BTreeMap<String, String>,
 ) -> BehaviorResult<BehaviorValue> {
     behavior_validate_properties(values)?;
-    if !behavior_environment_name(policy.prefix)
-        || policy.prefix.len() > 128
-        || !policy.prefix.starts_with(behavior_framework_prefix())
-        || !policy.prefix.ends_with('_')
+    if !behavior_property_path(policy.path)
         || policy.fields.is_empty()
         || policy.fields.len() > 64
     {
@@ -1193,10 +1187,9 @@ fn behavior_bind_properties(
     let mut names = std::collections::BTreeSet::new();
     let mut output = std::collections::BTreeMap::new();
     for field in &policy.fields {
-        let name = format!("{}{}", policy.prefix, field.name);
+        let name = format!("{}.{}", policy.path, field.name);
         if !behavior_identifier(field.field)
-            || !behavior_environment_name(field.name)
-            || name.len() > 256
+            || !behavior_property_path(&name)
             || !names.insert(name.clone())
             || output.contains_key(field.field)
         {
@@ -1205,9 +1198,10 @@ fn behavior_bind_properties(
         let value = behavior_property_value(field, values.get(&name))?;
         output.insert(field.field.to_owned(), value);
     }
+    let nested = format!("{}.", policy.path);
     if values
         .keys()
-        .any(|name| name.starts_with(policy.prefix) && !names.contains(name))
+        .any(|name| name.starts_with(&nested) && !names.contains(name))
     {
         return Err(behavior_invalid());
     }
@@ -1315,7 +1309,7 @@ impl BehaviorPropertyInput for BehaviorValue {
             behavior_application_inputs(self)?
                 .into_iter()
                 .filter(|(path, _)| path.starts_with(&prefix))
-                .map(|(path, value)| (path.replace('.', "_").to_ascii_uppercase(), value)),
+                .map(|(path, value)| (path[prefix.len()..].to_owned(), value)),
         );
         Ok(inputs)
     }

@@ -9,7 +9,6 @@ pub struct EnvironmentAllowlist {
 impl EnvironmentAllowlist {
     const WILDCARD: char = '*';
     const EVERYTHING: &'static str = "*";
-    const RESERVED_PREFIXES: [&'static str; 3] = ["TAC_", "TACHYON_", "YON_"];
     const RESERVED_NAMES: [&'static str; 5] = [
         "HTTP_PROXY",
         "HTTPS_PROXY",
@@ -17,6 +16,7 @@ impl EnvironmentAllowlist {
         "NO_PROXY",
         "NODE_USE_ENV_PROXY",
     ];
+    const HANDLER_CHANNEL_PREFIX: &'static str = "YON_";
 
     pub fn parse(entries: &[&str]) -> Result<Self, String> {
         let mut allowlist = Self::default();
@@ -40,11 +40,9 @@ impl EnvironmentAllowlist {
 
     pub fn is_reserved(name: &str) -> bool {
         let name = name.to_ascii_uppercase();
-        let is_reserved_name = Self::RESERVED_NAMES.contains(&name.as_str());
-        let has_reserved_prefix = Self::RESERVED_PREFIXES
-            .iter()
-            .any(|prefix| name.starts_with(prefix));
-        [is_reserved_name, has_reserved_prefix].contains(&true)
+        let proxy = Self::RESERVED_NAMES.contains(&name.as_str());
+        let channel = name.starts_with(Self::HANDLER_CHANNEL_PREFIX);
+        [proxy, channel].contains(&true)
     }
 
     fn add(&mut self, entry: &str) -> Result<(), String> {
@@ -80,11 +78,12 @@ impl EnvironmentAllowlist {
 
     fn covers_reserved(prefix: &str) -> bool {
         let prefix = prefix.to_ascii_uppercase();
-        let covers_reserved_entry = Self::RESERVED_NAMES
+        let proxy = Self::RESERVED_NAMES
             .iter()
-            .chain(Self::RESERVED_PREFIXES.iter())
             .any(|reserved| reserved.starts_with(&prefix));
-        [covers_reserved_entry, Self::is_reserved(&prefix)].contains(&true)
+        let channel = Self::HANDLER_CHANNEL_PREFIX.starts_with(&prefix)
+            || prefix.starts_with(Self::HANDLER_CHANNEL_PREFIX);
+        [proxy, channel].contains(&true)
     }
 
     fn starts_name(byte: u8) -> bool {
@@ -109,7 +108,7 @@ impl EnvironmentAllowlist {
 
     fn reserved_message(entry: &str) -> String {
         format!(
-            "yon.server.environment entry \"{entry}\" would pass the own variables of yckr --k to handlers: TAC_*, TACHYON_*, YON_* and the proxy settings of the outgoing request guard. List only the application's own variables."
+            "yon.server.environment entry \"{entry}\" would pass the own variables of yckr --k to handlers: the proxy settings of the outgoing request guard (HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NO_PROXY and NODE_USE_ENV_PROXY) or the YON_ values it gives each handler. List only the application's own variables."
         )
     }
 }

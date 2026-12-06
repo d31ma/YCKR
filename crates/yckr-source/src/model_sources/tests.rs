@@ -76,7 +76,8 @@ fn java_yon_checked_models_preserve_metadata_before_sdk_projection() {
 #[test]
 fn groovy_metadata_removes_schema_declarations_after_an_import() {
     let path = Path::new("server/controllers/ConfigurationController.groovy");
-    let schema = "@Settings({\"prefix\":\"YON_CATALOG_\"})\nclass CatalogSettings {\n    int pageSize = 20\n}\n";
+    let schema =
+        "@Settings({\"path\":\"catalog\"})\nclass CatalogSettings {\n    int pageSize = 20\n}\n";
     let controller = "@RequestRoute(\"/configuration\")\nclass ConfigurationController {\n}\n";
     let metadata = super::ModelMetadata::new(vec![(
         PathBuf::from("server/models/CatalogSettings.groovy"),

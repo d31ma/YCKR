@@ -1,18 +1,12 @@
-use super::shape;
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum NameRefusal {
-    NotSecret,
+    Shape,
     Reserved,
-    Segments,
 }
 
 impl NameRefusal {
-    const MAX_SEGMENTS: usize = 16;
     const MAX_NAME_BYTES: usize = 128;
-    const PREFIX: &'static str = "YON_";
-    const RESERVED: [&'static str; 14] = [
-        "YON_PROFILE",
+    const RESERVED: [&'static str; 13] = [
         "YON_HOST",
         "YON_HOSTNAME",
         "YON_PORT",
@@ -32,9 +26,8 @@ impl NameRefusal {
 
     pub fn of(name: &str) -> Option<Self> {
         let checks = [
-            (!Self::is_secret_name(name), Self::NotSecret),
+            (!Self::is_secret_name(name), Self::Shape),
             (Self::is_reserved_name(name), Self::Reserved),
-            (!Self::has_secret_segments(name), Self::Segments),
         ];
         checks
             .into_iter()
@@ -42,34 +35,25 @@ impl NameRefusal {
             .map(|(_, refusal)| refusal)
     }
 
-    pub(super) fn segments(name: &str) -> Vec<String> {
-        name.split('_').map(str::to_ascii_lowercase).collect()
-    }
-
     pub(super) const fn message(self) -> &'static str {
         Self::messages()[self as usize]
     }
 
-    const fn messages() -> [&'static str; 3] {
+    const fn messages() -> [&'static str; 2] {
         [
-            "Project-root .env accepts only uppercase YON_ secret names; TAC_ secrets and non-prefixed names are forbidden.",
-            "Project-root .env cannot set framework transport, profile, endpoint, runtime, or isolation policy names.",
-            "Secret names require nonempty underscore-separated segments beginning with ASCII letters, with at most 16 segments.",
+            "A secret name must start with an uppercase ASCII letter and contain only uppercase letters, digits and underscores, at most 128 bytes, such as DATABASE_PASSWORD.",
+            "A secret name cannot be one of the names yckr --k gives its handler processes.",
         ]
     }
 
-    fn has_secret_segments(name: &str) -> bool {
-        let segments = Self::segments(name);
-        let shaped = segments
-            .iter()
-            .all(|segment| shape::is_path_segment(segment));
-        [segments.len() <= Self::MAX_SEGMENTS, shaped] == [true, true]
-    }
-
     fn is_secret_name(name: &str) -> bool {
+        let starts_with_letter = name
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte.is_ascii_uppercase());
         let allowed_bytes = name.bytes().all(|byte| Self::NAME_BYTES.contains(&byte));
         let short = name.len() <= Self::MAX_NAME_BYTES;
-        [name.starts_with(Self::PREFIX), short, allowed_bytes] == [true; 3]
+        [starts_with_letter, short, allowed_bytes] == [true; 3]
     }
 
     fn is_reserved_name(name: &str) -> bool {

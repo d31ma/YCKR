@@ -5,7 +5,7 @@ class AnnotatedConfig {
   }
 }
 
-@Settings({"prefix":"YON_APP_"})
+@Settings({"path":"app"})
 class AnnotatedSettings {
     String? title;
     @Min(1)
@@ -22,7 +22,7 @@ class AnnotatedValues {
 
 @Setup
 @WhenProfile("development", "test")
-@WhenSetting({"name":"YON_CACHE_ENABLED","havingValue":"true","matchIfMissing":false})
+@WhenSetting({"name":"cache.enabled","havingValue":"true","matchIfMissing":false})
 class AnnotatedConditionalConfig {
   static int calls = 0;
 
@@ -130,7 +130,7 @@ Future<void> expectValidation(Object? Function() body, String path, String code)
 }
 
 void checkBinding() {
-  final bound = Behaviors.properties(AnnotatedSettings, {'YON_APP_TITLE': 'Products'});
+  final bound = Behaviors.properties(AnnotatedSettings, {'app.title': 'Products'});
   check(same(bound, {'title': 'Products', 'size': 20}), 'GENERATED_PROPERTIES');
   final application = Behaviors.values(AnnotatedValues, {
     'yon': {
@@ -166,13 +166,13 @@ void checkConditionalConfiguration() {
   }
   check(AnnotatedConditionalConfig.calls == 0, 'INACTIVE_CALLED');
   final active = Behaviors.create(AnnotatedConditionalConfig,
-      partition: 'tenant-one', signal: signal, profiles: ['test'], properties: {'YON_CACHE_ENABLED': 'true'});
+      partition: 'tenant-one', signal: signal, profiles: ['test'], properties: {'cache.enabled': 'true'});
   active.dispose();
   check(AnnotatedConditionalConfig.calls == 1, 'ACTIVE_NOT_CALLED');
 }
 
 BehaviorContext createShared(String partition) => Behaviors.create(AnnotatedConditionalConfig,
-    partition: partition, signal: BehaviorSignal(), profiles: ['test'], properties: {'YON_CACHE_ENABLED': 'true'});
+    partition: partition, signal: BehaviorSignal(), profiles: ['test'], properties: {'cache.enabled': 'true'});
 
 void checkSharedSetup() {
   final configuredBefore = AnnotatedConditionalConfig.calls;

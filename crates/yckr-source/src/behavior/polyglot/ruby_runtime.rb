@@ -1074,6 +1074,7 @@ end
 class BehaviorProperties
   WHOLE = /\A-?(0|[1-9][0-9]*)\z/
   NUMBER = /\A-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?\z/
+  PROPERTY_KEY = /\A[a-z][a-z0-9]{0,127}(\.[a-z][a-z0-9]{0,127}){0,15}\.?\z/
 
   def self.error(code)
     raise BehaviorError.new(code, "Invalid or inactive behavior configuration.")
@@ -1085,14 +1086,13 @@ class BehaviorProperties
       prefix = "#{Behaviors.environment}."
       normalized = {}
       application(values).each do |path, value|
-        normalized[path.upcase.tr(".", "_")] = value if path.start_with?(prefix)
+        normalized[path.delete_prefix(prefix)] = value if path.start_with?(prefix)
       end
       values = normalized
     end
     error(code) unless values.is_a?(Hash) && values.size <= 256
-    prefix = Behaviors.environment == "tac" ? "TAC_" : "YON_"
     values.each do |key, value|
-      valid = key.bytesize <= 256 && key.start_with?(prefix) && key.match?(/\A[A-Z][A-Z0-9_]*\z/) &&
+      valid = key.bytesize <= 256 && key.match?(PROPERTY_KEY) &&
         value.is_a?(String) && value.bytesize <= 4096
       error(code) unless valid
     end
@@ -1111,7 +1111,7 @@ class BehaviorProperties
     error("inactive-configuration") if record.key?("profiles") && (profiles & record["profiles"]).empty?
     if record.key?("conditionalOnProperty")
       condition = record["conditionalOnProperty"]
-      error("inactive-configuration") if values.keys.any? { |key| key.start_with?("#{condition['name']}_") }
+      error("inactive-configuration") if values.keys.any? { |key| key.start_with?("#{condition['name']}.") }
       matches = values.key?(condition["name"]) ? values[condition["name"]] == condition["havingValue"] : condition["matchIfMissing"]
       error("inactive-configuration") unless matches
     end
@@ -1121,10 +1121,11 @@ class BehaviorProperties
   def self.bind(policy, input)
     error("configuration-properties") if policy.nil?
     values = source(input, "configuration-properties")
-    names = policy["fields"].values.map { |descriptor| policy["prefix"] + descriptor["name"] }
-    values.each_key { |name| error("configuration-properties") if name.start_with?(policy["prefix"]) && !names.include?(name) }
+    prefix = "#{policy['path']}."
+    names = policy["fields"].values.map { |descriptor| prefix + descriptor["name"] }
+    values.each_key { |name| error("configuration-properties") if name.start_with?(prefix) && !names.include?(name) }
     result = {}
-    policy["fields"].each { |field, descriptor| result[field] = value(descriptor, values, policy["prefix"] + descriptor["name"]) }
+    policy["fields"].each { |field, descriptor| result[field] = value(descriptor, values, prefix + descriptor["name"]) }
     BehaviorBoundary.copy(result, 65_536)
   end
 

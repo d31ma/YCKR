@@ -168,12 +168,12 @@ enum NativeBehaviorTests {
         }
     }
     static func checkPropertyBinding() async throws {
-        var supplied = ["TAC_APP_LABEL": "catalog", "TAC_APP_ENABLED": "true", "TAC_APP_WORKERS": "8", "TAC_APP_RATIO": "2.5e0", "TAC_OTHER_VALUE": "ignored"]
+        var supplied = ["app.label": "catalog", "app.enabled": "true", "app.workers": "8", "app.ratio": "2.5e0", "other.value": "ignored"]
         let bound = try Behaviors.properties(ApplicationProperties.self, supplied)
         try check(bound.get("label") == .string("catalog") && bound.get("enabled") == .bool(true) && bound.get("workers") == .number(8) && bound.get("ratio") == .number(2.5), "CONFIGURATION_PROPERTIES")
-        supplied["TAC_APP_WORKERS"] = "16"
+        supplied["app.workers"] = "16"
         try check(bound.get("workers") == .number(8), "PROPERTY_SNAPSHOT")
-        let defaults = try Behaviors.properties(ApplicationProperties.self, ["TAC_APP_LABEL": "catalog"])
+        let defaults = try Behaviors.properties(ApplicationProperties.self, ["app.label": "catalog"])
         let namespaced = try Behaviors.properties(ApplicationProperties.self, try BehaviorJSON.parse("{\"tac\":{\"app\":{\"label\":\"catalog\",\"workers\":8,\"enabled\":true}}}"))
         try check(namespaced.get("workers") == .number(8) && namespaced.get("enabled") == .bool(true), "NAMESPACED_BINDING")
         try check(defaults.get("workers") == .number(4) && defaults.get("enabled") == .bool(false), "PROPERTY_DEFAULTS")
@@ -184,20 +184,20 @@ enum NativeBehaviorTests {
     static func checkRejectedPropertyValues(_ original: [String: String]) async throws {
         var supplied = original
         for invalid in ["01", "+1", "1.0", "1e0", " 1", "1\n", "9007199254740992", "0", "65"] {
-            supplied["TAC_APP_WORKERS"] = invalid
+            supplied["app.workers"] = invalid
             try await expectRejectedProperties(ApplicationProperties.self, supplied)
         }
-        supplied["TAC_APP_WORKERS"] = "8"
-        supplied["TAC_APP_ENABLED"] = "True"
+        supplied["app.workers"] = "8"
+        supplied["app.enabled"] = "True"
         try await expectRejectedProperties(ApplicationProperties.self, supplied)
-        supplied["TAC_APP_ENABLED"] = "true"
-        supplied["TAC_APP_TYPO"] = "hidden"
+        supplied["app.enabled"] = "true"
+        supplied["app.typo"] = "hidden"
         try await expectRejectedProperties(ApplicationProperties.self, supplied)
-        supplied.removeValue(forKey: "TAC_APP_TYPO")
-        supplied["YON_APP_LABEL"] = "hidden"
+        supplied.removeValue(forKey: "app.typo")
+        supplied["APP_LABEL"] = "hidden"
         try await expectRejectedProperties(ApplicationProperties.self, supplied)
-        supplied.removeValue(forKey: "YON_APP_LABEL")
-        supplied["TAC_APP_LABEL"] = String(repeating: "x", count: 4097)
+        supplied.removeValue(forKey: "APP_LABEL")
+        supplied["app.label"] = String(repeating: "x", count: 4097)
         try await expectRejectedProperties(ApplicationProperties.self, supplied)
     }
     static func checkConfigurationSelection(_ signal: BehaviorSignal) async throws {
@@ -205,12 +205,12 @@ enum NativeBehaviorTests {
         try await expectError("inactive-configuration") { _ = try Behaviors.create(GuardedConfig.self, partition: "tenant-one", signal: signal, profiles: ["testing"]) }
         try check(GuardedConfig.calls == 0, "INACTIVE_FACTORY")
         var selectedProfiles = ["testing"]
-        var selectedProperties = ["TAC_CACHE_ENABLED": "true"]
+        var selectedProperties = ["cache.enabled": "true"]
         let selectedContext = try Behaviors.create(GuardedConfig.self, partition: "tenant-one", signal: signal, profiles: selectedProfiles, properties: selectedProperties)
         defer { selectedContext.dispose() }
         try check(GuardedConfig.calls == 1, "COMBINED_CONDITIONS")
         selectedProfiles[0] = "disabled"
-        selectedProperties["TAC_CACHE_ENABLED"] = "false"
+        selectedProperties["cache.enabled"] = "false"
         try check(selectedContext.paginate { 42 } == 42 && GuardedConfig.calls == 1, "CREATION_SNAPSHOT")
         let nestedContext = try Behaviors.create(GuardedConfig.self, partition: "tenant-one", signal: signal, profiles: ["testing"], properties: try BehaviorJSON.parse("{\"tac\":{\"cache\":{\"enabled\":true}}}"))
         nestedContext.dispose()
@@ -218,7 +218,7 @@ enum NativeBehaviorTests {
         defer { missing.dispose() }
         try check(MissingConfig.calls == 1, "MATCH_IF_MISSING")
         try await expectError("configuration") { _ = try Behaviors.create(Config.self, partition: "tenant-one", signal: signal, profiles: ["dev", "dev"]) }
-        try await expectError("configuration") { _ = try Behaviors.create(Config.self, partition: "tenant-one", signal: signal, properties: ["YON_WRONG": "hidden"]) }
+        try await expectError("configuration") { _ = try Behaviors.create(Config.self, partition: "tenant-one", signal: signal, properties: ["wrong..key": "hidden"]) }
     }
     static func checkCachedCalls(_ context: BehaviorContext, _ argument: BehaviorJSON, _ normalized: BehaviorJSON) async throws {
         _ = try await context.invoke("Catalog", "list", arguments: [normalized], body: load)

@@ -39,31 +39,31 @@ for (const environment of ['tac', 'yon']) {
   })
 
   await test(`${environment}: typed explicit properties and inactive configuration never execute a factory`, async () => {
-    const prefix = environment.toUpperCase() + '_CATALOG_'
+    const prefix = 'catalog.'
     let configured = 0
     class Settings {}
     class Configuration { static configure() { configured++; return {} } }
-    const schema = { prefix, fields: {
-      size: { name: 'SIZE', type: 'integer', default: 20, min: 1, max: 100 },
-      enabled: { name: 'ENABLED', type: 'boolean', default: false },
-      title: { name: 'TITLE', type: 'string', default: 'Products' },
-      factor: { name: 'FACTOR', type: 'number', default: 0.5 },
+    const schema = { path: 'catalog', fields: {
+      size: { name: 'size', type: 'integer', default: 20, min: 1, max: 100 },
+      enabled: { name: 'enabled', type: 'boolean', default: false },
+      title: { name: 'title', type: 'string', default: 'Products' },
+      factor: { name: 'factor', type: 'number', default: 0.5 },
     } }
     const factory = BehaviorExtensionsTest.create([
       { type: Settings, name: 'Settings', configurationProperties: schema, methods: [] },
-      { type: Configuration, name: 'Configuration', configuration: true, profiles: ['test', 'development'], conditionalOnProperty: { name: prefix + 'ENABLED', havingValue: 'true', matchIfMissing: false }, methods: [] },
+      { type: Configuration, name: 'Configuration', configuration: true, profiles: ['test', 'development'], conditionalOnProperty: { name: prefix + 'enabled', havingValue: 'true', matchIfMissing: false }, methods: [] },
     ], environment, BehaviorExtensionsTest.moduleId)
-    const values = { [prefix + 'SIZE']: '25', [prefix + 'ENABLED']: 'true', [prefix + 'FACTOR']: '1e-2' }
+    const values = { [prefix + 'size']: '25', [prefix + 'enabled']: 'true', [prefix + 'factor']: '1e-2' }
     assert.deepEqual(factory.properties(Settings, values), { enabled: true, factor: 0.01, size: 25, title: 'Products' })
     const nested = { [environment]: { catalog: { size: 25, enabled: true, factor: 0.01 } } }
     assert.deepEqual(factory.properties(Settings, nested), { enabled: true, factor: 0.01, size: 25, title: 'Products' })
     assert.deepEqual(factory.properties(Settings, {}), { enabled: false, factor: 0.5, size: 20, title: 'Products' })
     const invalid = [
-      { [prefix + 'SIZE']: '101' }, { [prefix + 'SIZE']: '1.0' }, { [prefix + 'SIZE']: '1e1' },
-      { [prefix + 'SIZE']: '+1' }, { [prefix + 'SIZE']: ' 1' }, { [prefix + 'SIZE']: '01' },
-      { [prefix + 'SIZE']: '1\n' }, { [prefix + 'SIZE\n']: '1' },
-      { [prefix + 'ENABLED']: 'yes' }, { [prefix + 'FACTOR']: '1e100' },
-      { [prefix + 'TYPO']: '20' }, { OTHER_SIZE: '20' }, { [prefix + 'TITLE']: 'x'.repeat(4097) },
+      { [prefix + 'size']: '101' }, { [prefix + 'size']: '1.0' }, { [prefix + 'size']: '1e1' },
+      { [prefix + 'size']: '+1' }, { [prefix + 'size']: ' 1' }, { [prefix + 'size']: '01' },
+      { [prefix + 'size']: '1\n' }, { [prefix + 'size\n']: '1' },
+      { [prefix + 'enabled']: 'yes' }, { [prefix + 'factor']: '1e100' },
+      { [prefix + 'typo']: '20' }, { CATALOG_SIZE: '20' }, { [prefix + 'title']: 'x'.repeat(4097) },
     ]
     for (const input of invalid) assert.throws(() => factory.properties(Settings, input), { code: 'configuration-properties' })
     const options = { partition: 'tenant', signal: new AbortController().signal, profiles: ['production'], properties: values }
@@ -77,7 +77,7 @@ for (const environment of ['tac', 'yon']) {
     const nestedContext = await factory.create(Configuration, { ...options, properties: nested })
     nestedContext.dispose()
     class OptionalConfiguration { static configure() { throw Error('non-scalar value activated configuration') } }
-    const optional = BehaviorExtensionsTest.create([{ type: OptionalConfiguration, name: 'OptionalConfiguration', configuration: true, conditionalOnProperty: { name: prefix + 'ENABLED', havingValue: 'true', matchIfMissing: true }, methods: [] }], environment, BehaviorExtensionsTest.moduleId)
+    const optional = BehaviorExtensionsTest.create([{ type: OptionalConfiguration, name: 'OptionalConfiguration', configuration: true, conditionalOnProperty: { name: prefix + 'enabled', havingValue: 'true', matchIfMissing: true }, methods: [] }], environment, BehaviorExtensionsTest.moduleId)
     for (const enabled of [null, [], {}, { other: true }]) {
       await assert.rejects(optional.create(OptionalConfiguration, { partition: 'test', signal: new AbortController().signal, properties: { [environment]: { catalog: { enabled } } } }), { code: 'inactive-configuration' })
     }

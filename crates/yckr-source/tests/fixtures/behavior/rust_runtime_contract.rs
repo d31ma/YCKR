@@ -484,11 +484,11 @@ struct Settings;
 impl BehaviorPropertiesSource for Settings {
     fn behavior_properties() -> BehaviorPropertiesPolicy {
         BehaviorPropertiesPolicy {
-            prefix: "YON_APP_",
+            path: "app",
             fields: vec![
                 BehaviorPropertyField {
                     field: "title",
-                    name: "TITLE",
+                    name: "title",
                     kind: "string",
                     default: Some("catalog".into()),
                     min: None,
@@ -496,7 +496,7 @@ impl BehaviorPropertiesSource for Settings {
                 },
                 BehaviorPropertyField {
                     field: "enabled",
-                    name: "ENABLED",
+                    name: "enabled",
                     kind: "boolean",
                     default: Some(false.into()),
                     min: None,
@@ -504,7 +504,7 @@ impl BehaviorPropertiesSource for Settings {
                 },
                 BehaviorPropertyField {
                     field: "limit",
-                    name: "LIMIT",
+                    name: "limit",
                     kind: "integer",
                     default: Some(20.into()),
                     min: Some(1.0),
@@ -512,7 +512,7 @@ impl BehaviorPropertiesSource for Settings {
                 },
                 BehaviorPropertyField {
                     field: "ratio",
-                    name: "RATIO",
+                    name: "ratio",
                     kind: "number",
                     default: Some(BehaviorValue::Number(0.5)),
                     min: Some(0.0),
@@ -540,7 +540,7 @@ impl BehaviorConfigurationSource for ConditionalConfig {
         BehaviorConfigurationConditions {
             profiles: vec!["development", "test"],
             property: Some(BehaviorPropertyCondition {
-                name: "YON_FEATURE_ENABLED",
+                name: "feature.enabled",
                 having_value: "true",
                 match_if_missing: false,
             }),
@@ -554,10 +554,10 @@ impl BehaviorConfigurationSource for ConditionalConfig {
 
 fn property_values() -> std::collections::BTreeMap<String, String> {
     std::collections::BTreeMap::from([
-        (String::from("YON_APP_TITLE"), String::from("カタログ")),
-        (String::from("YON_APP_ENABLED"), String::from("true")),
-        (String::from("YON_APP_LIMIT"), String::from("42")),
-        (String::from("YON_APP_RATIO"), String::from("1e-1")),
+        (String::from("app.title"), String::from("カタログ")),
+        (String::from("app.enabled"), String::from("true")),
+        (String::from("app.limit"), String::from("42")),
+        (String::from("app.ratio"), String::from("1e-1")),
     ])
 }
 
@@ -576,25 +576,25 @@ fn check_property_binding(
 
 fn check_rejected_property_values(values: &std::collections::BTreeMap<String, String>) {
     for (key, value) in [
-        ("YON_APP_LIMIT", "1.0"),
-        ("YON_APP_LIMIT", "1e1"),
-        ("YON_APP_LIMIT", "+1"),
-        ("YON_APP_LIMIT", " 1"),
-        ("YON_APP_LIMIT", "01"),
-        ("YON_APP_LIMIT", "-0"),
-        ("YON_APP_LIMIT", "101"),
-        ("YON_APP_LIMIT", "9007199254740992"),
-        ("YON_APP_RATIO", "NaN"),
-        ("YON_APP_RATIO", ".1"),
-        ("YON_APP_RATIO", "1."),
-        ("YON_APP_RATIO", "+0.1"),
-        ("YON_APP_RATIO", "Infinity"),
-        ("YON_APP_RATIO", "1e999"),
-        ("YON_APP_ENABLED", "TRUE"),
-        ("YON_APP_ENABLED", "1"),
-        ("YON_APP_UNKNOWN", "redacted-secret"),
-        ("TAC_APP_TITLE", "redacted-secret"),
-        ("YON_bad", "redacted-secret"),
+        ("app.limit", "1.0"),
+        ("app.limit", "1e1"),
+        ("app.limit", "+1"),
+        ("app.limit", " 1"),
+        ("app.limit", "01"),
+        ("app.limit", "-0"),
+        ("app.limit", "101"),
+        ("app.limit", "9007199254740992"),
+        ("app.ratio", "NaN"),
+        ("app.ratio", ".1"),
+        ("app.ratio", "1."),
+        ("app.ratio", "+0.1"),
+        ("app.ratio", "Infinity"),
+        ("app.ratio", "1e999"),
+        ("app.enabled", "TRUE"),
+        ("app.enabled", "1"),
+        ("app.unknown", "redacted-secret"),
+        ("APP_TITLE", "redacted-secret"),
+        ("app..bad", "redacted-secret"),
     ] {
         let mut data = values.clone();
         data.insert(key.into(), value.into());
@@ -606,12 +606,12 @@ fn check_rejected_property_values(values: &std::collections::BTreeMap<String, St
 
 fn check_property_size_limits() {
     let long_title =
-        std::collections::BTreeMap::from([(String::from("YON_APP_TITLE"), "é".repeat(2049))]);
+        std::collections::BTreeMap::from([(String::from("app.title"), "é".repeat(2049))]);
     let too_many_keys = (0..257)
-        .map(|index| (format!("YON_VALUE_{index}"), String::new()))
+        .map(|index| (format!("value.key{index}"), String::new()))
         .collect();
     let too_many_bytes = (0..20)
-        .map(|index| (format!("YON_VALUE_{index}"), "x".repeat(4096)))
+        .map(|index| (format!("value.key{index}"), "x".repeat(4096)))
         .collect();
     for data in [long_title, too_many_keys, too_many_bytes] {
         assert!(Behaviors::properties::<Settings>(&data).is_err());
@@ -630,7 +630,7 @@ fn check_invalid_property_policies() {
     invalid.fields[2].min = Some(f64::NAN);
     assert!(behavior_bind_properties(invalid, &no_values).is_err());
     let mut invalid = Settings::behavior_properties();
-    invalid.prefix = "TAC_APP_";
+    invalid.path = "APP";
     assert!(behavior_bind_properties(invalid, &no_values).is_err());
 }
 
@@ -643,7 +643,7 @@ fn create_conditional(
     if let Some(enabled) = enabled {
         options
             .properties
-            .insert("YON_FEATURE_ENABLED".into(), enabled.into());
+            .insert("feature.enabled".into(), enabled.into());
     }
     Behaviors::create::<ConditionalConfig>(options)
 }

@@ -7,12 +7,37 @@ PIN_MACOS_X64=""
 PIN_LINUX_X64=""
 PIN_LINUX_ARM64=""
 
-BASE="${YCKR_INSTALL_BASE_URL:-https://github.com/d31ma/YCKR/releases/download}"
-BASE="${BASE%/}"
+BASE="https://github.com/d31ma/YCKR/releases/download"
+DEST_FLAG=""
 
 fail() {
     echo "yckr installer: $1" >&2
     exit 1
+}
+
+usage_failure() {
+    echo "yckr installer: $1" >&2
+    echo "usage: install.sh [--dir <folder>] [--base-url <url>]" >&2
+    exit 2
+}
+
+parse_arguments() {
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --dir)
+                [ "$#" -ge 2 ] && [ -n "$2" ] || usage_failure "--dir needs a folder"
+                DEST_FLAG="$2"
+                shift 2
+                ;;
+            --base-url)
+                [ "$#" -ge 2 ] && [ -n "$2" ] || usage_failure "--base-url needs a URL"
+                BASE="$2"
+                shift 2
+                ;;
+            *) usage_failure "unknown argument: $1" ;;
+        esac
+    done
+    BASE="${BASE%/}"
 }
 
 detect_platform() {
@@ -52,8 +77,8 @@ check_release_pins() {
 }
 
 choose_install_dir() {
-    if [ -n "${YCKR_INSTALL_DIR:-}" ]; then
-        dest="$YCKR_INSTALL_DIR"
+    if [ -n "$DEST_FLAG" ]; then
+        dest="$DEST_FLAG"
     elif [ -w /usr/local/bin ]; then
         dest="/usr/local/bin"
     else
@@ -108,6 +133,7 @@ print_path_hint() {
 }
 
 main() {
+    parse_arguments "$@"
     detect_platform
     check_release_pins
     choose_install_dir
@@ -118,4 +144,4 @@ main() {
     print_path_hint
 }
 
-main
+main "$@"

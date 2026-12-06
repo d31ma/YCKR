@@ -66,7 +66,7 @@ class _BehaviorText:
     ADAPTER_OPTIONS = ('caches', 'http', 'entities', 'authorize', 'authorizeEntity')
     IDENTIFIER = r'[A-Za-z_$][A-Za-z0-9_$]{0,127}'
     PROFILE_NAME = r'[A-Za-z_$][A-Za-z0-9_$]{0,63}'
-    PROPERTY_KEY = r'[A-Z][A-Z0-9_]{0,255}'
+    PROPERTY_KEY = r'[a-z][a-z0-9]{0,127}(\.[a-z][a-z0-9]{0,127}){0,15}\.?'
     APPLICATION_KEY = r'[a-z][a-z0-9]*'
     INTEGER = r'-?(0|[1-9][0-9]*)'
     NUMBER = r'-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?'
@@ -377,11 +377,11 @@ def _behavior_environment_properties(values, environment):
     result = {}
     for path, value in _behavior_application_source(values).items():
         if path.startswith(environment + '.'):
-            result[path.replace('.', '_').upper()] = value
+            result[path[len(environment) + 1:]] = value
     return result
 
-def _behavior_valid_property(key, value, prefix):
-    if not key.startswith(prefix):
+def _behavior_valid_property(key, value):
+    if len(key) > _BehaviorLimits.MAX_PROPERTY_PATH:
         return False
     if not _behavior_re.fullmatch(_BehaviorText.PROPERTY_KEY, key):
         return False
@@ -394,13 +394,10 @@ def _behavior_properties_source(values, environment, code):
         values = _behavior_copy(values, _BehaviorLimits.CONFIGURATION_JSON_BYTES)
         if type(values) is dict and ('tac' in values or 'yon' in values):
             values = _behavior_environment_properties(values, environment)
-        prefix = 'YON_'
-        if environment == 'tac':
-            prefix = 'TAC_'
         if type(values) is not dict or len(values) > _BehaviorLimits.MAX_PROPERTIES:
             raise ValueError()
         for key, value in values.items():
-            if not _behavior_valid_property(key, value, prefix):
+            if not _behavior_valid_property(key, value):
                 raise ValueError()
         return values
     except Exception:
@@ -416,7 +413,7 @@ def _behavior_valid_profiles(profiles):
 
 def _behavior_condition_matches(condition, properties):
     name = condition['name']
-    if any(key.startswith(name + '_') for key in properties):
+    if any(key.startswith(name + '.') for key in properties):
         return False
     if name in properties:
         return properties[name] == condition['havingValue']
@@ -1506,7 +1503,7 @@ class _BehaviorFactory:
         if not policy:
             raise BehaviorError('configuration-properties', 'Unknown configuration properties schema.')
         values = _behavior_properties_source(values, self.environment, 'configuration-properties')
-        prefix = policy['prefix']
+        prefix = policy['path'] + '.'
         names = {prefix + field['name'] for field in policy['fields'].values()}
         if any(key.startswith(prefix) and key not in names for key in values):
             raise BehaviorError('configuration-properties', 'Unknown configuration property.')

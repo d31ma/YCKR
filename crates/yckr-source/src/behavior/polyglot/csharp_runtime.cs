@@ -336,7 +336,9 @@ public static class Behaviors {
         }
     }
     private static bool Matches(string text, string pattern) => text != null && System.Text.RegularExpressions.Regex.IsMatch(text, pattern, System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-    private static string FrameworkPrefix => Environment == "tac" ? "TAC_" : "YON_";
+    private const string PropertySegments = @"\A[a-z][a-z0-9]{0,127}(\.[a-z][a-z0-9]{0,127}){0,15}";
+    private static bool PropertyPath(string text) => text != null && text.Length <= 256 && Matches(text, PropertySegments + @"\z");
+    private static bool SnapshotKey(string text) => text != null && text.Length <= 256 && Matches(text, PropertySegments + @"\.?\z");
     private static string[] SnapshotProfiles(string[] profiles) {
         if (profiles == null) return System.Array.Empty<string>();
         if (profiles.Length > 32) throw new BehaviorError("configuration");
@@ -349,7 +351,7 @@ public static class Behaviors {
             if (properties == null || properties.Count > 256) throw new BehaviorError(code);
             var copy = new System.Collections.Generic.Dictionary<string, string>(System.StringComparer.Ordinal); var json = new System.Collections.Generic.Dictionary<string, BehaviorJSON>();
             foreach (var pair in properties) {
-                if (pair.Key == null || pair.Key.Length > 256 || !pair.Key.StartsWith(FrameworkPrefix, System.StringComparison.Ordinal) || !Matches(pair.Key, @"\A[A-Z][A-Z0-9_]*\z") || pair.Value == null || System.Text.Encoding.UTF8.GetByteCount(pair.Value) > 4096) throw new BehaviorError(code);
+                if (!SnapshotKey(pair.Key) || pair.Value == null || System.Text.Encoding.UTF8.GetByteCount(pair.Value) > 4096) throw new BehaviorError(code);
                 copy.Add(pair.Key, pair.Value); json.Add(pair.Key, BehaviorJSON.From(pair.Value));
             }
             BehaviorJSON.Object(json).Bound(65536); return copy;
@@ -364,27 +366,27 @@ public static class Behaviors {
         }
         if (policies.Has("conditionalOnProperty")) {
             var condition = policies.Get("conditionalOnProperty"); condition.Keys("name", "havingValue", "matchIfMissing"); string name = condition.Get("name").Text;
-            if (name.Length > 256 || !name.StartsWith(FrameworkPrefix, System.StringComparison.Ordinal) || !Matches(name, @"\A[A-Z][A-Z0-9_]*\z") || System.Text.Encoding.UTF8.GetByteCount(condition.Get("havingValue").Text) > 4096) throw new BehaviorError("configuration");
-            foreach (var key in values.Keys) if (key.StartsWith(name + "_", System.StringComparison.Ordinal)) throw new BehaviorError("inactive-configuration");
+            if (!PropertyPath(name) || System.Text.Encoding.UTF8.GetByteCount(condition.Get("havingValue").Text) > 4096) throw new BehaviorError("configuration");
+            foreach (var key in values.Keys) if (key.StartsWith(name + ".", System.StringComparison.Ordinal)) throw new BehaviorError("inactive-configuration");
             bool active = values.TryGetValue(name, out var value) ? value == condition.Get("havingValue").Text : condition.Get("matchIfMissing").Boolean;
             if (!active) throw new BehaviorError("inactive-configuration");
         }
     }
     public static BehaviorJSON properties(System.Type type, System.Collections.Generic.IDictionary<string, string> values) {
         try {
-            var supplied = SnapshotProperties(values, "configuration-properties"); var schema = TypePolicies(type).Get("configurationProperties"); schema.Keys("prefix", "fields");
-            string prefix = schema.Get("prefix").Text;
-            if (prefix.Length > 128 || !prefix.StartsWith(FrameworkPrefix, System.StringComparison.Ordinal) || !prefix.EndsWith("_", System.StringComparison.Ordinal) || !Matches(prefix, @"\A[A-Z][A-Z0-9_]*\z")) throw new BehaviorError("configuration-properties");
+            var supplied = SnapshotProperties(values, "configuration-properties"); var schema = TypePolicies(type).Get("configurationProperties"); schema.Keys("path", "fields");
+            string path = schema.Get("path").Text;
+            if (!PropertyPath(path)) throw new BehaviorError("configuration-properties");
             var fields = schema.Get("fields").Members; var known = new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal); var result = new System.Collections.Generic.Dictionary<string, BehaviorJSON>();
             foreach (var field in fields) {
                 if (!Matches(field.Key, @"\A[A-Za-z_$][A-Za-z0-9_$]{0,63}\z")) throw new BehaviorError("configuration-properties");
-                field.Value.Keys("name", "type", "default", "min", "max"); string suffix = field.Value.Get("name").Text;
-                if (!Matches(suffix, @"\A[A-Z][A-Z0-9_]*\z") || prefix.Length + suffix.Length > 256 || !known.Add(prefix + suffix)) throw new BehaviorError("configuration-properties");
-                bool present = supplied.TryGetValue(prefix + suffix, out var raw);
+                field.Value.Keys("name", "type", "default", "min", "max"); string name = field.Value.Get("name").Text; string key = path + "." + name;
+                if (!PropertyPath(name) || !PropertyPath(key) || !known.Add(key)) throw new BehaviorError("configuration-properties");
+                bool present = supplied.TryGetValue(key, out var raw);
                 BehaviorJSON value = present ? ParseProperty(raw, field.Value.Get("type").Text) : field.Value.Has("default") ? field.Value.Get("default") : throw new BehaviorError("configuration-properties");
                 ValidateProperty(value, field.Value); if (field.Value.Get("type").Text == "integer") value = BehaviorJSON.From((long)value.Value.GetDouble()); result.Add(field.Key, value);
             }
-            foreach (var key in supplied.Keys) if (key.StartsWith(prefix, System.StringComparison.Ordinal) && !known.Contains(key)) throw new BehaviorError("configuration-properties");
+            foreach (var key in supplied.Keys) if (key.StartsWith(path + ".", System.StringComparison.Ordinal) && !known.Contains(key)) throw new BehaviorError("configuration-properties");
             var bound = BehaviorJSON.Object(result); bound.Bound(65536); return bound;
         } catch { throw new BehaviorError("configuration-properties"); }
     }
@@ -424,7 +426,7 @@ public static class Behaviors {
     private static System.Collections.Generic.Dictionary<string, string> ApplicationProperties(BehaviorJSON application) {
         var result = new System.Collections.Generic.Dictionary<string, string>(System.StringComparer.Ordinal);
         foreach (var item in ApplicationInputs(application)) if (item.Key.StartsWith(Environment + ".", System.StringComparison.Ordinal))
-            result.Add(item.Key.Replace('.', '_').ToUpperInvariant(), item.Value);
+            result.Add(item.Key.Substring(Environment.Length + 1), item.Value);
         return result;
     }
     public static BehaviorJSON properties(System.Type type, BehaviorJSON application) => properties(type, ApplicationProperties(application));

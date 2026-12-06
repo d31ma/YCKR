@@ -40,14 +40,13 @@ impl Sandbox {
         command
             .args(arguments)
             .current_dir(&self.root)
-            .env("YCKR_CACHE_DIR", self.root.join("cache"))
             .env("SANDBOX", &self.root)
             .env("YCKR_TEST_NAME", name)
             .env("YCKR_TEST_MODE", mode)
-            .env_remove("YCKR_RELEASE_BASE")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        EngineCache::use_machine_home(&mut command, &self.root, None);
         command
     }
 
@@ -76,14 +75,13 @@ impl Sandbox {
             .args(["--kw-version", Self::VERSION, "--k-version", Self::VERSION])
             .args(arguments)
             .current_dir(&self.root)
-            .env("YCKR_CACHE_DIR", self.root.join("cache"))
             .env("SANDBOX", &self.root)
             .env_remove("YCKR_TEST_NAME")
             .env_remove("YCKR_TEST_MODE")
-            .env_remove("YCKR_RELEASE_BASE")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        EngineCache::use_machine_home(&mut command, &self.root, None);
         for (name, value) in modes {
             command.env(name, value);
         }
@@ -351,15 +349,14 @@ fn the_product_gets_the_control_pipes_and_not_the_launcher_flags() {
 #[test]
 fn a_short_command_still_replaces_the_launcher_after_the_version_line() {
     let sandbox = Sandbox::new("short");
-    let output = Command::new(env!("CARGO_BIN_EXE_yckr"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_yckr"));
+    command
         .args(["--kw", "--kw-version", Sandbox::VERSION, "build"])
         .current_dir(&sandbox.root)
-        .env("YCKR_CACHE_DIR", sandbox.root.join("cache"))
         .env("SANDBOX", &sandbox.root)
-        .env("YCKR_TEST_MODE", "exit-before-ready")
-        .env_remove("YCKR_RELEASE_BASE")
-        .output()
-        .expect("run yckr");
+        .env("YCKR_TEST_MODE", "exit-before-ready");
+    EngineCache::use_machine_home(&mut command, &sandbox.root, None);
+    let output = command.output().expect("run yckr");
     let message = text(&output.stderr);
     assert_eq!(output.status.code(), Some(5));
     assert!(

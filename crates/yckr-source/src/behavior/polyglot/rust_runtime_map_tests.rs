@@ -45,7 +45,7 @@ fn main() {
     const EXPECTED: &str = concat!(
         "{\"a\":1,\"b\":3}\n",
         "{\"m\":true,\"z\":null}\n",
-        "{\"TAC_API_BASE\": \"/v1\", \"TAC_FEATURE_FLAG\": \"on\", \"TAC_FEATURE_LEVEL\": \"2\"}\n",
+        "{\"api.base\": \"/v1\", \"feature.flag\": \"on\", \"feature.level\": \"2\"}\n",
         "{\"kind\":\"find\",\"orderBy\":[],\"page\":{\"offset\":0,\"page\":0,\"size\":1,\"sort\":[]},",
         "\"where\":[{\"field\":\"name\",\"operator\":\"eq\",\"value\":\"lamp\"}]}\n"
     );

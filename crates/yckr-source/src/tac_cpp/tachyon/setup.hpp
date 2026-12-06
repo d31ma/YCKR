@@ -176,7 +176,7 @@ private:
         }
         std::string name = condition["name"].getValue<std::string>();
         for (const auto& [key, value] : properties) {
-            if (key.rfind(name + "_", 0) == 0) {
+            if (key.rfind(name + ".", 0) == 0) {
                 return false;
             }
         }

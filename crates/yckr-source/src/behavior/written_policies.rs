@@ -176,7 +176,7 @@ impl<'a> WrittenPolicies<'a> {
             .flat_map(SortedJson::entries)
             .filter_map(|(path, value)| {
                 Self::property_text(value)
-                    .map(|text| (path.replace('.', "_").to_ascii_uppercase(), text))
+                    .map(|text| (yckr_core::behavior_unit::Unit::property_path(path), text))
             })
             .collect())
     }

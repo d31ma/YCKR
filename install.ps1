@@ -1,3 +1,8 @@
+param(
+    [string]$Dir = '',
+    [string]$BaseUrl = ''
+)
+
 $ErrorActionPreference = 'Stop'
 
 $YckrVersion = ''
@@ -5,8 +10,8 @@ $PinWindowsX64 = ''
 $PinWindowsArm64 = ''
 
 function Get-YckrBaseUrl {
-    if ($env:YCKR_INSTALL_BASE_URL) {
-        return $env:YCKR_INSTALL_BASE_URL.TrimEnd('/')
+    if ($BaseUrl) {
+        return $BaseUrl.TrimEnd('/')
     }
     return 'https://github.com/d31ma/YCKR/releases/download'
 }
@@ -52,8 +57,8 @@ function Get-YckrReleasePin {
 }
 
 function Get-YckrInstallDirectory {
-    if ($env:YCKR_INSTALL_DIR) {
-        return $env:YCKR_INSTALL_DIR
+    if ($Dir) {
+        return $Dir
     }
     return (Join-Path $env:LOCALAPPDATA 'Programs\yckr')
 }

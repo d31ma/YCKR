@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tachyon.del.ma/schema/application-config/v3",
   "title": "Tachyon Yon Application Configuration v3",
-  "description": "server/application.json is Yon's namespace itself: its members are the yon.* paths, with no root key. Tac's public configuration is the tac member of client/manifest.json (ADR 0034). Runtime additionally rejects duplicate keys, credential-bearing URLs, nested private/signing/api/access.key credentials, more than 128 total keys, depth over 16 and byte-limit violations. Secrets are literal project-root .env YON_ entries, never JSON placeholders.",
+  "description": "server/application.json is Yon's namespace itself: its members are the yon.* paths, with no root key. Tac's public configuration is the tac member of client/manifest.json (ADR 0034). Runtime additionally rejects duplicate keys, credential-bearing URLs, nested private/signing/api/access.key credentials, more than 128 total keys, depth over 16 and byte-limit violations. A secret is a string that is exactly a ${NAME} placeholder; the value comes from the process environment, then project-root .env. A credential field must hold a placeholder. A placeholder cannot be part of a longer string.",
   "allOf": [
     {
       "$ref": "#/$defs/object"
@@ -60,21 +60,13 @@
         "not": {
           "enum": [
             "prototype",
-            "constructor",
-            "password",
-            "passwd",
-            "secret",
-            "secrets",
-            "token",
-            "tokens",
-            "credential",
-            "credentials",
-            "privatekey",
-            "signingkey",
-            "apikey",
-            "accesskey",
-            "clientsecret"
+            "constructor"
           ]
+        }
+      },
+      "patternProperties": {
+        "^(password|passwd|secret|secrets|token|tokens|credential|credentials|privatekey|signingkey|apikey|accesskey|clientsecret)$": {
+          "$ref": "#/$defs/placeholder"
         }
       },
       "additionalProperties": {
@@ -101,14 +93,25 @@
           ]
         },
         {
-          "type": "string",
-          "maxLength": 16384,
-          "pattern": "^[^\u0000-\u001f-]*$",
-          "not": {
-            "pattern": "\\$\\{"
-          }
+          "anyOf": [
+            {
+              "$ref": "#/$defs/placeholder"
+            },
+            {
+              "type": "string",
+              "maxLength": 16384,
+              "pattern": "^[^\u0000-\u001f-]*$",
+              "not": {
+                "pattern": "\\$\\{"
+              }
+            }
+          ]
         }
       ]
+    },
+    "placeholder": {
+      "type": "string",
+      "pattern": "^\\$\\{[A-Z][A-Z0-9_]{0,127}\\}$"
     }
   }
 }
