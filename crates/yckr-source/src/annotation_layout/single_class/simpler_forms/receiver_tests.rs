@@ -227,3 +227,121 @@ fn implicit_members_preserves_coverage_hooks_in_each_supported_language() {
         assert!(report.uncovered().is_empty(), "{extension}: {report:?}");
     }
 }
+
+#[test]
+fn implicit_members_opt_in_loads_as_framework_configuration() {
+    let root = tempfile::tempdir().expect("receiver acceptance fixture");
+    std::fs::create_dir_all(root.path().join("client/services"))
+        .expect("receiver acceptance fixture");
+    std::fs::create_dir_all(root.path().join("server")).expect("receiver acceptance fixture");
+    std::fs::write(
+        root.path().join("client/services/CounterService.java"),
+        "@Service\nclass CounterService {\n int count = 0;\n void increment() { this.count++; }\n}\n",
+    )
+    .expect("receiver acceptance fixture");
+    std::fs::write(
+        root.path().join("client/manifest.json"),
+        r#"{"tac":{"implicitmembers":{"suggest":true},"catalog":{"label":"Basket"}}}"#,
+    )
+    .expect("receiver acceptance fixture");
+    std::fs::write(
+        root.path().join("server/application.json"),
+        r#"{"implicitmembers":{"suggest":true}}"#,
+    )
+    .expect("receiver acceptance fixture");
+    let configuration = crate::application::ApplicationConfig::load_client(root.path())
+        .expect("receiver acceptance fixture");
+    let public: serde_json::Value = serde_json::from_str(
+        configuration
+            .handler_json()
+            .expect("receiver acceptance fixture"),
+    )
+    .expect("receiver acceptance fixture");
+    assert_eq!(
+        public
+            .pointer("/tac/catalog/label")
+            .expect("receiver acceptance fixture"),
+        "Basket"
+    );
+    assert!(public.pointer("/tac/implicitmembers").is_none());
+    crate::application::ApplicationConfig::load_with_environment(
+        root.path(),
+        &crate::application::ServerOverrides::default(),
+        &std::collections::BTreeMap::new(),
+    )
+    .expect("receiver acceptance fixture");
+    assert!(SimplerForms::report(root.path()).contains("YC1362"));
+}
+
+#[test]
+fn implicit_members_preserves_injection_and_service_lowering() {
+    use crate::annotation_rules::required_fields::RequiredFields;
+    use crate::behavior::ServiceRolesExt;
+    let injectable = std::collections::BTreeSet::from([String::from("LedgerStore")]);
+    for (extension, source) in [
+        (
+            "java",
+            "@Service\n@NeedsAll\nclass CounterService {\n LedgerStore ledgerStore;\n int count = 0;\n void increment() { count += ledgerStore.amount; }\n}\n",
+        ),
+        (
+            "cs",
+            "[Service]\n[NeedsAll]\nclass CounterService {\n [Needs]\n private readonly LedgerStore _ledgerStore;\n public int count = 0;\n public void increment() { count += _ledgerStore.amount; }\n}\n",
+        ),
+        (
+            "dart",
+            "@Service\n@NeedsAll\nclass CounterService {\n final LedgerStore ledgerStore;\n int count = 0;\n void increment() { count += ledgerStore.amount; }\n}\n",
+        ),
+        (
+            "kt",
+            "@Service\n@NeedsAll\nclass CounterService {\n lateinit var ledgerStore: LedgerStore\n var count: Int = 0\n fun increment() { count += ledgerStore.amount }\n}\n",
+        ),
+        (
+            "swift",
+            "@Service\n@NeedsAll\nclass CounterService {\n var ledgerStore: LedgerStore\n var count: Int = 0\n func increment() { count += ledgerStore.amount }\n}\n",
+        ),
+    ] {
+        let relative = format!("client/services/CounterService.{extension}");
+        let receiver = if extension == "swift" { "self" } else { "this" };
+        let explicit = source.replace("count +=", &format!("{receiver}.count +="));
+        let injected = RequiredFields::injected_fields(
+            Path::new(&relative),
+            source,
+            "CounterService",
+            &injectable,
+        );
+        assert_eq!(injected.len(), 1, "{extension}: {injected:?}");
+        assert_eq!(
+            injected,
+            RequiredFields::injected_fields(
+                Path::new(&relative),
+                &explicit,
+                "CounterService",
+                &injectable
+            )
+        );
+        let prepared = crate::behavior::ServiceRoles::read(Path::new(&relative), source)
+            .expect("receiver acceptance fixture")
+            .source;
+        let lowered = crate::behavior::lower(Path::new(&relative), &prepared, "tac")
+            .expect("receiver acceptance fixture")
+            .unwrap_or(prepared);
+        assert!(lowered.contains("count +="), "{extension}: {lowered}");
+    }
+    let relative = Path::new("server/services/CounterService.groovy");
+    let source = "@Service\n@NeedsAll\nclass CounterService {\n LedgerStore ledgerStore\n int count = 0\n void increment() { count += ledgerStore.amount }\n}\n";
+    let roles =
+        crate::behavior::ServiceRoles::read(relative, source).expect("receiver acceptance fixture");
+    assert!(roles.prototype);
+    let prepared = roles.source;
+    let lowered = crate::behavior::lower(relative, &prepared, "yon")
+        .expect("receiver acceptance fixture")
+        .unwrap_or(prepared);
+    assert!(lowered.contains("count += ledgerStore.amount"), "{lowered}");
+    let explicit = source.replace("count +=", "this.count +=");
+    assert_eq!(
+        crate::behavior::ServiceRoles::read(relative, &explicit)
+            .expect("receiver acceptance fixture")
+            .prototype,
+        roles.prototype
+    );
+}

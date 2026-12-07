@@ -15,7 +15,7 @@ pub struct Workers {
 }
 
 impl Workers {
-    const CONFIG_PATH: &str = ".tachyonrc";
+    pub(crate) const CONFIG_PATH: &str = ".tachyonrc";
     const MAX_CONFIG_BYTES: u64 = 64 * 1_024;
     const MAX_WORKERS: usize = 64;
     const MIN_WORKER_SECONDS: u64 = 1;

@@ -339,3 +339,35 @@ fn report_duplicates_of_listed_projects() {
         }
     }
 }
+
+#[test]
+fn discovery_refuses_duplicated_code_until_the_realm_opts_out() {
+    let root = tempfile::tempdir().expect("project");
+    write(root.path(), "client/pages/tac.html", "<p>Home</p>");
+    write(
+        root.path(),
+        "client/services/OrderService.js",
+        &javascript_service("OrderService", "order", "a"),
+    );
+    write(
+        root.path(),
+        "client/services/ItemService.js",
+        &javascript_service("ItemService", "item", "b"),
+    );
+    let refused = crate::project::ProjectDiscovery::discover(root.path()).expect_err("YC1315");
+    assert!(
+        refused
+            .diagnostics()
+            .iter()
+            .any(|found| found.code.number() == 1315),
+        "{:?}",
+        refused.diagnostics()
+    );
+    write(
+        root.path(),
+        "client/manifest.json",
+        r#"{"tac":{"duplication":{"check":false},"constants":{"check":false},"visibility":{"check":false}}}"#,
+    );
+    let allowed = crate::project::ProjectDiscovery::discover(root.path()).map(|_| ());
+    assert!(allowed.is_ok(), "{allowed:?}");
+}
