@@ -9,6 +9,8 @@ impl CombinedForm {
     const PREVIEW: &'static str = "preview";
     const OPTION_MARK: char = '-';
     const BARE_COMMAND: &'static str = "doctor";
+    const MODE_VARIABLE: &'static str = "NODE_ENV";
+    const PRODUCTION_MODE: &'static str = "production";
 
     pub fn requested(args: &[String]) -> bool {
         Self::has(args, LauncherFlags::FRONTEND) && Self::has(args, LauncherFlags::BACKEND)
@@ -22,7 +24,10 @@ impl CombinedForm {
 
     pub fn refusal(rest: &[String]) -> Option<&'static str> {
         let command = rest.first().map_or("", String::as_str);
-        Self::command_refusal(command).or_else(|| Self::flag_refusal(command, rest))
+        Self::command_refusal(command)
+            .or_else(|| Self::flag_refusal(rest))
+            .or_else(Self::environment_refusal)
+            .or_else(|| Self::static_preview_refusal(command, rest))
     }
 
     pub fn runs_in_sequence(rest: &[String]) -> bool {
@@ -46,11 +51,16 @@ impl CombinedForm {
         Some(LauncherRefusals::COMBINED_COMMAND)
     }
 
-    fn flag_refusal(command: &str, rest: &[String]) -> Option<&'static str> {
-        if Self::has(rest, LauncherFlags::PRODUCTION) {
-            return Some(LauncherRefusals::COMBINED_PRODUCTION);
-        }
-        Self::static_preview_refusal(command, rest)
+    fn flag_refusal(rest: &[String]) -> Option<&'static str> {
+        Self::has(rest, LauncherFlags::PRODUCTION).then_some(LauncherRefusals::COMBINED_PRODUCTION)
+    }
+
+    fn environment_refusal() -> Option<&'static str> {
+        Self::production_environment().then_some(LauncherRefusals::COMBINED_NODE_ENV_PRODUCTION)
+    }
+
+    fn production_environment() -> bool {
+        std::env::var(Self::MODE_VARIABLE).is_ok_and(|mode| mode == Self::PRODUCTION_MODE)
     }
 
     fn static_preview_refusal(command: &str, rest: &[String]) -> Option<&'static str> {

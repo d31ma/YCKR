@@ -138,21 +138,35 @@ All times are in milliseconds and measured by the side that applies them.
   starts it again after a wait: 500, 1,000, 2,000, 4,000, then 8,000 ms for
   every later restart. The wait goes back to 500 ms after the product has run
   for 60,000 ms. After 5 unexpected exits within 60,000 ms, the launcher gives
-  up and exits with the product's last exit code. The wait that the launcher
-  prints is the wait it really uses.
+  up and exits with the product's last exit code (but see the combined form
+  below). The wait that the launcher prints is the wait it really uses.
   - Every restart uses a new token.
   - kyckr is restarted with the same `--port`, so the frontend finds it at the
     same address.
 - **Exit code.** When the product exits by itself and is not restarted, the
   launcher exits with the product's exit code. This is also true after a failed
   start: the launcher waits for the product to exit after it closed its standard
-  input, and uses that exit code. A product that never sent `ready` is not
-  restarted.
+  input, and uses that exit code. A product that never sent `ready` in any run
+  is not restarted. A product that was ready once is restarted even when a
+  later run fails before `ready`.
+- **Stop asked by the user.** When the launcher stops on SIGINT or SIGTERM
+  (Ctrl-C), or when the product itself ends because of such a signal, the
+  launcher exits with 0. This is also true while a product starts or while the
+  launcher waits to restart it. When the product does not exit within the waits
+  in section 6, the launcher kills it, says so once on standard error, and still
+  exits with 0. A second SIGINT or SIGTERM during the stop kills the products at
+  once, and the launcher exits with 130.
 - **Combined form** (`yckr --kw --k <command>`): the launcher starts kyckr
   first, waits for its `ready` event, and then starts kwyckr. It supervises
   both as above. When kwyckr exits, the launcher stops kyckr and exits with
-  kwyckr's exit code. When kyckr cannot start, the launcher exits with kyckr's
-  report and exit code.
+  kwyckr's exit code. When kyckr cannot get ready the first time, the launcher
+  exits with kyckr's report and exit code, and kwyckr never starts. When kyckr
+  exits after it was ready once, the launcher restarts it and keeps kwyckr
+  running, so pages keep working; kwyckr answers backend calls with 503 while
+  kyckr is down. In the combined form the launcher never gives up on kyckr:
+  after 5 exits within 60,000 ms it keeps restarting it every 8,000 ms. The
+  combined form is for local runs only: it refuses `--production` and
+  `NODE_ENV=production`.
 
 ## 8. Error codes
 

@@ -3,6 +3,7 @@ use std::process::ExitCode;
 use tokio::sync::watch;
 
 use crate::supervised_product::SupervisedProduct;
+use crate::supervision_end::SupervisionEnd;
 use crate::supervisor::Supervisor;
 use crate::supervisor_hooks::SupervisorHooks;
 
@@ -32,11 +33,12 @@ impl CombinedSupervisor {
         let backend_hooks = SupervisorHooks {
             ready: Some(ready_sender),
             stop: Some(backend_stopped),
+            keep_trying: true,
         };
         let backend_run = Supervisor::new(backend, backend_hooks).supervise();
         tokio::pin!(backend_run);
         let backend_ready = tokio::select! {
-            code = &mut backend_run => return Self::backend_not_ready(code),
+            end = &mut backend_run => return Self::backend_not_ready(end),
             ready = ready.wait_for(Option::is_some) => ready.is_ok(),
         };
         if !backend_ready {
@@ -45,28 +47,33 @@ impl CombinedSupervisor {
         let frontend_hooks = SupervisorHooks {
             ready: None,
             stop: Some(frontend_stopped),
+            keep_trying: false,
         };
         let frontend_run = Supervisor::new(frontend, frontend_hooks).supervise();
         tokio::pin!(frontend_run);
         tokio::select! {
-            code = &mut frontend_run => {
+            end = &mut frontend_run => {
                 let _ = backend_stop.send(true);
                 let _ = backend_run.await;
-                code
+                end.code
             }
-            code = &mut backend_run => {
+            end = &mut backend_run => {
                 let _ = frontend_stop.send(true);
-                Self::after_backend_end(code, frontend_run.await)
+                Self::after_backend_end(end.code, frontend_run.await.code)
             }
         }
     }
 
-    fn backend_not_ready(code: u8) -> u8 {
+    fn backend_not_ready(end: SupervisionEnd) -> u8 {
+        if end.stopped {
+            return end.code;
+        }
         eprintln!(
-            "yckr: kyckr did not get ready (exit {code}); {}",
+            "yckr: kyckr did not get ready (exit {}); {}",
+            end.code,
             Self::NOT_READY_HINT
         );
-        code.max(1)
+        end.code.max(1)
     }
 
     fn after_backend_end(backend_code: u8, frontend_code: u8) -> u8 {

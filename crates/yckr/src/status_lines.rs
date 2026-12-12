@@ -79,6 +79,14 @@ impl StatusLines {
         ));
     }
 
+    pub fn killed(&self, wait: Duration) {
+        self.failure(format!(
+            "yckr: {} did not stop within {} s; it was killed",
+            self.product,
+            Self::seconds(wait)
+        ));
+    }
+
     pub fn failure(&self, text: String) {
         eprintln!("{text}");
     }

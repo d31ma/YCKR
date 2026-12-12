@@ -60,6 +60,23 @@ impl StopSignal {
         }
     }
 
+    #[cfg(unix)]
+    pub async fn signalled(&mut self) {
+        tokio::select! {
+            _ = self.interrupt.recv() => {}
+            _ = self.terminate.recv() => {}
+        }
+    }
+
+    #[cfg(windows)]
+    pub async fn signalled(&mut self) {
+        tokio::select! {
+            _ = self.interrupt.recv() => {}
+            _ = self.break_key.recv() => {}
+            _ = self.close.recv() => {}
+        }
+    }
+
     async fn external_stop(external: Option<&mut watch::Receiver<bool>>) {
         let Some(external) = external else {
             return std::future::pending().await;

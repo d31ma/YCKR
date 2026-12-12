@@ -10,6 +10,8 @@ impl RestartPolicy {
     pub const DELAYS_MS: [u64; 5] = [500, 1_000, 2_000, 4_000, 8_000];
     pub const WINDOW: Duration = Duration::from_secs(60);
     pub const MAX_CRASHES: usize = 5;
+    pub const LONGEST_DELAY: Duration =
+        Duration::from_millis(Self::DELAYS_MS[Self::DELAYS_MS.len() - 1]);
 
     pub fn new() -> Self {
         Self {

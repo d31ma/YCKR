@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::io;
 use std::path::Path;
 use std::process::{ExitStatus, Stdio};
@@ -9,6 +10,7 @@ use tokio::process::{Child, Command};
 use crate::control_token::ControlToken;
 use crate::product_exit::ProductExit;
 use crate::started::Started;
+use crate::stop_end::StopEnd;
 
 pub type LinkSink = Box<dyn AsyncWrite + Unpin + Send>;
 pub type LinkSource = Box<dyn AsyncRead + Unpin + Send>;
@@ -75,6 +77,42 @@ impl ProductProcess {
         let ended = tokio::time::timeout(wait, self.child.wait()).await;
         let status = Self::status_or_kill(&mut self.child, ended).await;
         status.map_or(ProductExit::failed(), ProductExit::from_status)
+    }
+
+    pub async fn stop_on_request(
+        &mut self,
+        wait: Duration,
+        second_stop: impl Future<Output = ()>,
+    ) -> StopEnd {
+        self.close_stdin();
+        let end = Self::wait_or_cut(&mut self.child, wait, second_stop).await;
+        Self::kill_unless_ended(&mut self.child, end).await;
+        end
+    }
+
+    async fn wait_or_cut(
+        child: &mut Child,
+        wait: Duration,
+        second_stop: impl Future<Output = ()>,
+    ) -> StopEnd {
+        tokio::select! {
+            ended = tokio::time::timeout(wait, child.wait()) => Self::end_of_wait(ended.is_ok()),
+            () = second_stop => StopEnd::CutShort,
+        }
+    }
+
+    fn end_of_wait(ended: bool) -> StopEnd {
+        if ended {
+            return StopEnd::Ended;
+        }
+        StopEnd::KilledAfterWait
+    }
+
+    async fn kill_unless_ended(child: &mut Child, end: StopEnd) {
+        if end == StopEnd::Ended {
+            return;
+        }
+        let _ = Self::kill(child).await;
     }
 
     async fn hand_over(sink: &mut LinkSink, token: &ControlToken) -> io::Result<()> {
