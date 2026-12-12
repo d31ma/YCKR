@@ -1,3 +1,5 @@
+use std::task::{Context, Poll, Waker};
+
 use tokio::sync::watch;
 
 pub struct StopSignal {
@@ -62,6 +64,8 @@ impl StopSignal {
 
     #[cfg(unix)]
     pub async fn signalled(&mut self) {
+        Self::forget_waiting(|context| self.interrupt.poll_recv(context));
+        Self::forget_waiting(|context| self.terminate.poll_recv(context));
         tokio::select! {
             _ = self.interrupt.recv() => {}
             _ = self.terminate.recv() => {}
@@ -70,11 +74,19 @@ impl StopSignal {
 
     #[cfg(windows)]
     pub async fn signalled(&mut self) {
+        Self::forget_waiting(|context| self.interrupt.poll_recv(context));
+        Self::forget_waiting(|context| self.break_key.poll_recv(context));
+        Self::forget_waiting(|context| self.close.poll_recv(context));
         tokio::select! {
             _ = self.interrupt.recv() => {}
             _ = self.break_key.recv() => {}
             _ = self.close.recv() => {}
         }
+    }
+
+    fn forget_waiting(mut poll: impl FnMut(&mut Context<'_>) -> Poll<Option<()>>) {
+        let mut context = Context::from_waker(Waker::noop());
+        while poll(&mut context) == Poll::Ready(Some(())) {}
     }
 
     async fn external_stop(external: Option<&mut watch::Receiver<bool>>) {
