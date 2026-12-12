@@ -78,6 +78,7 @@ impl Sandbox {
             .env("SANDBOX", &self.root)
             .env_remove("YCKR_TEST_NAME")
             .env_remove("YCKR_TEST_MODE")
+            .env_remove("NODE_ENV")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -115,6 +116,31 @@ impl Sandbox {
             .expect("send TERM");
         assert!(status.success());
         child.wait_with_output().expect("wait for yckr")
+    }
+
+    #[cfg(unix)]
+    fn signal(child: &Child, name: &str) {
+        let status = Command::new("/bin/kill")
+            .args([&format!("-{name}"), &child.id().to_string()])
+            .status()
+            .expect("send the signal");
+        assert!(status.success());
+    }
+
+    #[cfg(unix)]
+    fn runs_of(&self, product: &str) -> usize {
+        self.text(&format!("pid-{product}")).lines().count()
+    }
+
+    #[cfg(unix)]
+    fn last_pid(&self, product: &str) -> u32 {
+        self.text(&format!("pid-{product}"))
+            .lines()
+            .last()
+            .unwrap_or_default()
+            .trim()
+            .parse()
+            .expect("the product's pid")
     }
 
     fn release(&self, child: Child) -> Output {
@@ -457,6 +483,8 @@ fn when_the_backend_cannot_start_the_frontend_never_starts() {
         "{message}"
     );
     assert!(!sandbox.text("order").contains("kwyckr"));
+    assert_eq!(message.matches(Sandbox::LOG_LINE).count(), 1, "{message}");
+    assert!(output.stdout.is_empty(), "{}", text(&output.stdout));
 }
 
 #[test]
@@ -730,4 +758,250 @@ fn product_logs_on_standard_error_reach_the_terminal() {
     assert!(message.contains(Sandbox::LOG_LINE), "{message}");
     assert!(!printed.contains(Sandbox::LOG_LINE), "{printed}");
     assert!(!printed.contains("\"kind\""), "{printed}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_product_that_ignores_the_stop_is_killed_at_the_deadline_and_said_once() {
+    let sandbox = Sandbox::new("ignore-stop");
+    let child = sandbox.start("kw", "kwyckr", "ignore-stop", &[]);
+    assert!(sandbox.wait_for(|sandbox| sandbox.file("ready").exists()));
+    let pid = sandbox.last_pid("kwyckr");
+    Sandbox::signal(&child, "TERM");
+    let signalled = Instant::now();
+    let output = Sandbox::finish(child, Duration::from_secs(20));
+    let took = signalled.elapsed();
+    let message = text(&output.stderr);
+    let line = "yckr: kwyckr did not stop within 11 s; it was killed";
+    assert_eq!(output.status.code(), Some(0), "{message}");
+    assert!(took >= Duration::from_millis(10_900), "{took:?}");
+    assert!(took < Duration::from_secs(13), "{took:?}");
+    assert_eq!(message.matches(line).count(), 1, "{message}");
+    assert!(ProductProcesses::is_gone_within(
+        pid,
+        Duration::from_secs(1)
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn sigterm_stops_both_products_of_the_combined_form() {
+    let sandbox = Sandbox::new("combined-sigterm");
+    let child = sandbox
+        .combined("serve", &["."], &[])
+        .spawn()
+        .expect("start yckr");
+    assert!(sandbox.wait_for(|sandbox| sandbox.file("ready-kwyckr").exists()));
+    let backend = sandbox.last_pid("kyckr");
+    let frontend = sandbox.last_pid("kwyckr");
+    let output = Sandbox::stop(child);
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert!(sandbox.file("stopped-kyckr").exists());
+    assert!(sandbox.file("stopped-kwyckr").exists());
+    assert!(ProductProcesses::is_gone_within(
+        backend,
+        Duration::from_secs(1)
+    ));
+    assert!(ProductProcesses::is_gone_within(
+        frontend,
+        Duration::from_secs(1)
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stop_during_the_backend_start_ends_quietly() {
+    let sandbox = Sandbox::new("combined-stop-in-start");
+    let child = sandbox
+        .combined("serve", &["."], &[("YCKR_TEST_MODE_KYCKR", "slow-start")])
+        .spawn()
+        .expect("start yckr");
+    assert!(sandbox.wait_for(|sandbox| sandbox.runs_of("kyckr") == 1));
+    std::thread::sleep(Duration::from_millis(300));
+    let backend = sandbox.last_pid("kyckr");
+    Sandbox::signal(&child, "INT");
+    let output = Sandbox::finish(child, Duration::from_secs(20));
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{message}");
+    assert!(!message.contains("did not get ready"), "{message}");
+    assert!(!message.contains("did not stop within"), "{message}");
+    assert!(!sandbox.text("order").contains("kwyckr"));
+    assert!(ProductProcesses::is_gone_within(
+        backend,
+        Duration::from_secs(1)
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_second_stop_during_the_backend_start_ends_at_once_with_130() {
+    let sandbox = Sandbox::new("combined-forced-stop");
+    let child = sandbox
+        .combined(
+            "serve",
+            &["."],
+            &[
+                ("YCKR_TEST_MODE_KYCKR", "slow-start"),
+                ("YCKR_TEST_START_DELAY_MS", "30000"),
+            ],
+        )
+        .spawn()
+        .expect("start yckr");
+    assert!(sandbox.wait_for(|sandbox| sandbox.runs_of("kyckr") == 1));
+    std::thread::sleep(Duration::from_millis(300));
+    let backend = sandbox.last_pid("kyckr");
+    Sandbox::signal(&child, "INT");
+    std::thread::sleep(Duration::from_millis(300));
+    Sandbox::signal(&child, "INT");
+    let output = Sandbox::finish(child, Duration::from_secs(5));
+    assert_eq!(output.status.code(), Some(130), "{}", text(&output.stderr));
+    assert!(ProductProcesses::is_gone_within(
+        backend,
+        Duration::from_secs(5)
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_killed_launcher_during_the_backend_start_leaves_no_product() {
+    let sandbox = Sandbox::new("combined-killed-in-start");
+    let mut child = sandbox
+        .combined(
+            "serve",
+            &["."],
+            &[
+                ("YCKR_TEST_MODE_KYCKR", "slow-start"),
+                ("YCKR_TEST_START_DELAY_MS", "1000"),
+            ],
+        )
+        .spawn()
+        .expect("start yckr");
+    assert!(sandbox.wait_for(|sandbox| sandbox.runs_of("kyckr") == 1));
+    std::thread::sleep(Duration::from_millis(300));
+    let backend = sandbox.last_pid("kyckr");
+    child.kill().expect("kill yckr");
+    let _ = child.wait();
+    assert!(
+        ProductProcesses::is_gone_within(backend, Duration::from_secs(5)),
+        "the backend {backend} is still running"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stop_while_the_restarted_backend_starts_ends_with_0_and_no_product() {
+    let sandbox = Sandbox::new("combined-stop-in-restart");
+    let child = sandbox
+        .combined(
+            "serve",
+            &["."],
+            &[
+                ("YCKR_TEST_MODE_KYCKR", "crash-on-restart-slow-start"),
+                ("YCKR_TEST_START_DELAY_MS", "3000"),
+            ],
+        )
+        .spawn()
+        .expect("start yckr");
+    assert!(sandbox.wait_for(|sandbox| sandbox.runs_of("kyckr") == 2));
+    std::thread::sleep(Duration::from_millis(300));
+    let backend = sandbox.last_pid("kyckr");
+    let frontend = sandbox.last_pid("kwyckr");
+    Sandbox::signal(&child, "INT");
+    let output = Sandbox::finish(child, Duration::from_secs(20));
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert!(ProductProcesses::is_gone_within(
+        backend,
+        Duration::from_secs(1)
+    ));
+    assert!(ProductProcesses::is_gone_within(
+        frontend,
+        Duration::from_secs(1)
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stop_while_a_restarted_product_starts_ends_with_0() {
+    let sandbox = Sandbox::new("stop-in-restarted-start");
+    let child = sandbox
+        .command("k", "kyckr", "crash-on-restart-slow-start", &[])
+        .env("YCKR_TEST_START_DELAY_MS", "3000")
+        .spawn()
+        .expect("start yckr");
+    assert!(sandbox.wait_for(|sandbox| sandbox.runs_of("kyckr") == 2));
+    std::thread::sleep(Duration::from_millis(300));
+    let backend = sandbox.last_pid("kyckr");
+    Sandbox::signal(&child, "INT");
+    let output = Sandbox::finish(child, Duration::from_secs(20));
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert!(ProductProcesses::is_gone_within(
+        backend,
+        Duration::from_secs(1)
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stop_during_the_restart_wait_ends_with_0() {
+    let sandbox = Sandbox::new("stop-in-restart-wait");
+    let child = sandbox.start("k", "kyckr", "crash", &[]);
+    assert!(sandbox.wait_for(|sandbox| sandbox.text("order").contains("kyckr crash")));
+    std::thread::sleep(Duration::from_millis(100));
+    Sandbox::signal(&child, "INT");
+    let output = Sandbox::finish(child, Duration::from_secs(20));
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    assert_eq!(sandbox.runs_of("kyckr"), 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn restarts_that_keep_failing_keep_the_frontend_running() {
+    let sandbox = Sandbox::new("combined-backend-keeps-failing");
+    let child = sandbox
+        .combined(
+            "serve",
+            &["."],
+            &[("YCKR_TEST_MODE_KYCKR", "crash-on-restart-exit-before-ready")],
+        )
+        .spawn()
+        .expect("start yckr");
+    assert!(sandbox.wait_for(|sandbox| sandbox.runs_of("kyckr") >= 4));
+    let frontend = sandbox.last_pid("kwyckr");
+    assert!(ProductProcesses::is_running(frontend));
+    assert!(!sandbox.file("stopped-kwyckr").exists());
+    let output = Sandbox::stop(child);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{message}");
+    assert!(
+        message.contains("yckr: kyckr exited (exit 3), retry in 0.5 s"),
+        "{message}"
+    );
+    assert!(
+        message.contains("yckr: kyckr exited (exit 5), retry in 1 s"),
+        "{message}"
+    );
+    assert!(
+        message.contains("yckr: kyckr exited (exit 5), retry in 2 s"),
+        "{message}"
+    );
+    assert!(sandbox.file("stopped-kwyckr").exists());
+    assert_eq!(sandbox.runs_of("kwyckr"), 1);
+}
+
+#[test]
+fn the_combined_form_refuses_node_env_production() {
+    let sandbox = Sandbox::new("combined-node-env");
+    let child = sandbox
+        .combined("serve", &["."], &[("NODE_ENV", "production")])
+        .spawn()
+        .expect("start yckr");
+    let output = Sandbox::finish(child, Sandbox::WAIT);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2), "{message}");
+    assert!(message.contains("NODE_ENV=production"), "{message}");
+    assert!(
+        message.contains("`--kw --k` is for local runs only"),
+        "{message}"
+    );
+    assert!(!sandbox.file("order").exists());
 }

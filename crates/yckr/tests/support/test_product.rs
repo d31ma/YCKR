@@ -25,6 +25,9 @@ impl TestProduct {
     const DEFAULT_PORT: &'static str = "41234";
     const CONTROL_PIPES: &'static str = "stdio";
     const UNTIL_RELEASE: &'static str = "-until-release";
+    const LATER_RUNS: &'static str = "-on-restart-";
+    const START_DELAY_VARIABLE: &'static str = "YCKR_TEST_START_DELAY_MS";
+    const DEFAULT_START_DELAY_MS: u64 = 2_000;
     const RELEASE_POLL: Duration = Duration::from_millis(50);
     const RELEASE_BOUND: Duration = Duration::from_secs(60);
     const RELEASE_TIMED_OUT: i32 = 98;
@@ -159,6 +162,34 @@ impl TestProduct {
         self.run_short_command();
         eprintln!("{}", Self::LOG_LINE);
         self.record("runs", &self.arguments.join(" "));
+        self.for_this_run().run_after_the_record();
+    }
+
+    fn for_this_run(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            mode: self.mode_for_this_run(),
+            sandbox: self.sandbox.clone(),
+            arguments: self.arguments.clone(),
+        }
+    }
+
+    fn mode_for_this_run(&self) -> String {
+        let Some((first, later)) = self.mode.split_once(Self::LATER_RUNS) else {
+            return self.mode.clone();
+        };
+        let earlier_runs = self.text_of(&format!("pid-{}", self.name)).lines().count();
+        if earlier_runs == 0 {
+            return first.to_owned();
+        }
+        later.to_owned()
+    }
+
+    fn text_of(&self, file: &str) -> String {
+        fs::read_to_string(self.sandbox.join(file)).unwrap_or_default()
+    }
+
+    fn run_after_the_record(&self) {
         self.record("order", &format!("{} start", self.name));
         self.record(
             &format!("pid-{}", self.name),
@@ -178,13 +209,26 @@ impl TestProduct {
         if self.mode == "mute" {
             self.wait_for_the_input_to_end();
         }
+        if self.mode == "slow-start" {
+            Self::wait_before_the_hello();
+        }
         self.say_hello(&token);
-        let answer = Self::read_input_line().unwrap_or_default();
+        let Some(answer) = Self::read_input_line() else {
+            self.input_ended();
+        };
         self.record("answer", &answer);
         if answer.contains("\"kind\":\"error\"") {
             exit(Self::REFUSED);
         }
         self.after_ready();
+    }
+
+    fn wait_before_the_hello() {
+        let delay = env::var(Self::START_DELAY_VARIABLE)
+            .ok()
+            .and_then(|delay| delay.parse().ok())
+            .unwrap_or(Self::DEFAULT_START_DELAY_MS);
+        thread::sleep(Duration::from_millis(delay));
     }
 
     fn exit_after_the_token_arrived(&self) {
@@ -250,7 +294,8 @@ impl TestProduct {
             self.stop_when_released();
         }
         match self.base_mode() {
-            "crash" => Self::end_after(Duration::from_millis(300), 3),
+            "crash" => self.crash(),
+            "ignore-stop" => Self::ignore_the_stop(),
             "finish" => Self::end_after(Duration::from_millis(300), 0),
             "fail-after-ready" => Self::end_after(Duration::from_millis(300), 9),
             _ => self.serve(),
@@ -261,6 +306,20 @@ impl TestProduct {
         self.mode
             .strip_suffix(Self::UNTIL_RELEASE)
             .unwrap_or(&self.mode)
+    }
+
+    fn crash(&self) {
+        thread::sleep(Duration::from_millis(300));
+        self.record("order", &format!("{} crash", self.name));
+        exit(3);
+    }
+
+    fn ignore_the_stop() {
+        let begun = std::time::Instant::now();
+        while begun.elapsed() < Self::RELEASE_BOUND {
+            thread::sleep(Self::RELEASE_POLL);
+        }
+        exit(Self::RELEASE_TIMED_OUT);
     }
 
     fn end_after(wait: Duration, code: i32) {
