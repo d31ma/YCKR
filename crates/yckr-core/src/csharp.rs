@@ -87,24 +87,13 @@ pub fn profile_list(unit: &Unit) -> String {
 }
 
 pub fn property_entries(unit: &Unit) -> String {
-    let Some(entries) = unit.properties.as_object() else {
-        return String::new();
-    };
-    crate::csharp::joined(
-        crate::sorted_json::SortedJson::entries(entries),
-        |(key, value)| {
-            let name = key.as_str();
-            let text = value.as_str().map_or_else(
-                || crate::sorted_json::SortedJson::text(value),
-                str::to_owned,
-            );
-            format!(
-                "[{}] = {}, ",
-                crate::csharp::quote(name),
-                crate::csharp::quote(&text)
-            )
-        },
-    )
+    crate::csharp::joined(unit.flat_settings(), |(key, text)| {
+        format!(
+            "[{}] = {}, ",
+            crate::csharp::quote(&key),
+            crate::csharp::quote(&text)
+        )
+    })
 }
 
 pub fn is_json(value: &str) -> bool {

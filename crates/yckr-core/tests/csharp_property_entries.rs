@@ -10,7 +10,7 @@ impl CsharpPropertyEntries {
             configuration: "ProofSettings".to_owned(),
             partition: "test".to_owned(),
             profiles: json!([]),
-            properties: json!({ "proof.mode": "strict" }),
+            properties: json!({ "tac.proof.mode": "strict", "yon.catalog.page.size": 20 }),
             cases: Vec::new(),
             inputs: Map::new(),
             mocks: Vec::new(),
@@ -19,13 +19,16 @@ impl CsharpPropertyEntries {
 }
 
 #[test]
-fn a_dotted_setting_key_stays_dotted() {
+fn a_setting_key_loses_its_environment_and_stays_dotted() {
     let entries = yckr_core::csharp::property_entries(&CsharpPropertyEntries::unit());
-    assert_eq!(entries, "[\"proof.mode\"] = \"strict\", ");
+    assert_eq!(
+        entries,
+        "[\"proof.mode\"] = \"strict\", [\"catalog.page.size\"] = \"20\", "
+    );
 }
 
 #[test]
-fn the_test_context_passes_the_dotted_key() {
+fn the_test_context_passes_the_key_the_runtime_reads() {
     let context = yckr_core::csharp::test_context(&CsharpPropertyEntries::unit());
     assert!(context.contains("[\"proof.mode\"] = \"strict\""));
 }
