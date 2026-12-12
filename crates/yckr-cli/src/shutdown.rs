@@ -4,10 +4,12 @@ use std::io::{self, Write as _};
 use std::pin::Pin;
 use tokio::sync::oneshot;
 
+use crate::forced_exit_hooks::ForcedExitHooks;
 use crate::platform_signals::PlatformSignals;
 use crate::signal_name::SignalName;
 use crate::signal_registration::SignalRegistration;
 use crate::signals_announcement::SignalsAnnouncement;
+use yckr_core::running_groups::RunningGroups;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LongRunningCommand {
@@ -105,6 +107,8 @@ struct ProcessExit;
 
 impl ProcessTerminator for ProcessExit {
     fn exit(&self, code: i32) {
+        ForcedExitHooks::run_all();
+        RunningGroups::end_all();
         std::process::exit(code);
     }
 }

@@ -4,6 +4,7 @@ mod command_words;
 pub mod control;
 pub mod coverage_gate;
 mod diagnostic_format;
+pub mod forced_exit_hooks;
 pub mod local_end;
 pub mod platform_signals;
 mod project_root;

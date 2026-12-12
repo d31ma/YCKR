@@ -1,3 +1,4 @@
+use crate::running_group::RunningGroup;
 use command_group::{AsyncCommandGroup, AsyncGroupChild};
 use std::io;
 use std::process::{ExitStatus, Stdio};
@@ -107,6 +108,7 @@ async fn run_owned(
     let leader_deadline = deadline - cleanup;
     let tree_deadline = deadline - cleanup / 2;
     let mut child = spawn_group(command)?;
+    let _running = RunningGroup::enter(child.id());
     let (stdout, stderr) = take_output_pipes(&mut child)?;
     let stdout_drain = drain(stdout, output_limit, tracker.clone());
     let stderr_drain = drain(stderr, output_limit, tracker);
