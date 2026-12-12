@@ -93,14 +93,14 @@ pub fn property_entries(unit: &Unit) -> String {
     crate::csharp::joined(
         crate::sorted_json::SortedJson::entries(entries),
         |(key, value)| {
-            let name = key.replace('.', "_").to_uppercase();
+            let name = key.as_str();
             let text = value.as_str().map_or_else(
                 || crate::sorted_json::SortedJson::text(value),
                 str::to_owned,
             );
             format!(
                 "[{}] = {}, ",
-                crate::csharp::quote(&name),
+                crate::csharp::quote(name),
                 crate::csharp::quote(&text)
             )
         },
