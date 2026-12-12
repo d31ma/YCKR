@@ -591,3 +591,135 @@ fn opened_project_discovery_ignores_planted_views_and_routes() {
     let rendered = format!("{project:?}");
     assert!(!rendered.contains("canary"), "planted project was observed");
 }
+
+struct AccessProject;
+
+impl AccessProject {
+    const ROLE_ADMIN: &str = "server/roles/Admin.js";
+    const ORDERS: &str = "server/controllers/OrdersController.js";
+    const GUARDED_ORDERS: &str = "server/controllers/OrdersController.py";
+    const GUARDED_ORDERS_SOURCE: &str = "@request_route(\"/orders\")\n@signed_in\nclass OrdersController:\n    @get_route\n    @public\n    def get_orders(self):\n        return {\"list\": \"public\"}\n\n    @delete_route\n    @allow(Admin)\n    def delete_orders(self):\n        return {\"deleted\": True}\n";
+    const IDENTITY: &str = "server/controllers/AppIdentityProvider.js";
+    const IDENTITY_SOURCE: &str = "@IdentityProvider\nexport class AppIdentityProvider {\n  identify(@FromHeader(\"x-test-user\") user, @FromHeader(\"x-test-roles\") roles) {\n    return { user, roles: roles.split(\",\") };\n  }\n}\n";
+
+    fn base() -> TempDir {
+        let root = project_with_home_page("<test-view1 />");
+        write_file(
+            root.path(),
+            "client/components/test/view1/tac.html",
+            "<main aria-label=\"Home\"><h1>Home</h1></main>",
+        );
+        write_file(
+            root.path(),
+            Self::ROLE_ADMIN,
+            "export default class Admin {}\n",
+        );
+        write_file(
+            root.path(),
+            "server/roles/Editor.js",
+            "export default class Editor {}\n",
+        );
+        root
+    }
+
+    fn guarded() -> TempDir {
+        let root = Self::base();
+        write_file(
+            root.path(),
+            Self::GUARDED_ORDERS,
+            Self::GUARDED_ORDERS_SOURCE,
+        );
+        write_file(root.path(), Self::IDENTITY, Self::IDENTITY_SOURCE);
+        root
+    }
+}
+
+#[test]
+fn a_route_without_an_access_rule_is_refused() {
+    let root = AccessProject::base();
+    write_file(
+        root.path(),
+        AccessProject::ORDERS,
+        "@RequestRoute(\"/orders\")\nexport class OrdersController {\n  @GetRoute\n  getOrders() {\n    return [];\n  }\n}\n",
+    );
+    let refusal = discovery_error(root.path());
+    assert!(refusal.contains("YC1322"), "{refusal}");
+    assert!(
+        refusal.contains(
+            "The route GET /orders in 'server/controllers/OrdersController.js' does not say who may call it"
+        ),
+        "{refusal}"
+    );
+}
+
+#[test]
+fn a_signed_in_route_without_an_identity_provider_is_refused() {
+    let root = AccessProject::base();
+    write_file(
+        root.path(),
+        AccessProject::GUARDED_ORDERS,
+        AccessProject::GUARDED_ORDERS_SOURCE,
+    );
+    let refusal = discovery_error(root.path());
+    assert!(refusal.contains("YC1323"), "{refusal}");
+    assert!(refusal.contains("no @IdentityProvider class"), "{refusal}");
+}
+
+#[test]
+fn an_unknown_role_type_is_refused() {
+    let root = AccessProject::guarded();
+    fs::remove_file(root.path().join(AccessProject::ROLE_ADMIN)).expect("remove role");
+    let refusal = discovery_error(root.path());
+    assert!(
+        refusal.contains("names the role Admin, but server/roles has no type named Admin"),
+        "{refusal}"
+    );
+}
+
+#[test]
+fn a_second_identity_provider_is_refused() {
+    let root = AccessProject::guarded();
+    write_file(
+        root.path(),
+        "server/controllers/OtherIdentityProvider.js",
+        "@IdentityProvider\nexport class OtherIdentityProvider {\n  identify(request) {\n    return null;\n  }\n}\n",
+    );
+    let refusal = discovery_error(root.path());
+    assert!(refusal.contains("YC1323"), "{refusal}");
+    assert!(
+        refusal.contains("A project has one identity provider"),
+        "{refusal}"
+    );
+}
+
+#[test]
+fn access_markers_are_checked_where_they_are_written() {
+    let root = AccessProject::base();
+    write_file(
+        root.path(),
+        AccessProject::ORDERS,
+        "@RequestRoute(\"/orders\")\n@Public\n@SignedIn\nexport class OrdersController {\n  @GetRoute\n  getOrders() {\n    return [];\n  }\n}\n",
+    );
+    let refusal = discovery_error(root.path());
+    assert!(refusal.contains("cannot be on the same class"), "{refusal}");
+}
+
+#[test]
+fn invalid_provider_graph_fails_without_running_application_code() {
+    let root = tempfile::tempdir().expect("project");
+    write_file(
+        root.path(),
+        "server/controllers/ItemsController.js",
+        "@RequestRoute(\"/\")\n@Public\n@Needs(Missing)\nclass ItemsController {\n  static _loaded = (() => { throw new Error('discovery executed application code'); })();\n  constructor(missing) { this.missing = missing; }\n  @GetRoute()\n  get() { return []; }\n}\n",
+    );
+    let failure = discovery_error(root.path());
+    assert!(
+        failure.contains("Unresolved dependency Missing"),
+        "{failure}"
+    );
+    assert!(
+        !failure.contains("discovery executed application code"),
+        "{failure}"
+    );
+    assert!(!root.path().join("dist").exists());
+}
