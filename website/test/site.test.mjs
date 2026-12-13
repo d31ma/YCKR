@@ -95,6 +95,12 @@ test('every DuVay asset matches the sha256 pinned in PROVENANCE.json and the man
   }
 })
 
+test('the kwyckr tool is pinned to a full KWYCKR develop commit', () => {
+  const pin = JSON.parse(readFileSync(path.join(WEBSITE, 'kwyckr-pin.json'), 'utf8'))
+  assert.equal(pin.branch, 'develop')
+  assert.match(pin.commit, /^[0-9a-f]{40}$/)
+})
+
 test('DuVay is pinned to a full develop commit', () => {
   assert.match(json('shared/assets/duvay/PROVENANCE.json').build.commit, /^[0-9a-f]{40}$/)
 })
