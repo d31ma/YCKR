@@ -1,0 +1,38 @@
+<site-content>
+<h1>How it fits</h1>
+<p>Vyckr makes three tools. Each one works alone. <code>yckr</code> runs all of them.</p>
+<div class="yckr-table">
+  <table>
+    <thead><tr><th scope="col">Tool</th><th scope="col">Part of the app</th><th scope="col">Flag</th><th scope="col">Site</th></tr></thead>
+    <tbody>
+      <tr><td>KWYCKR</td><td>Frontend: pages in the browser and as apps</td><td><code>--kw</code></td><td><a href="https://kw.yckr.dev">kw.yckr.dev</a></td></tr>
+      <tr><td>KYCKR</td><td>Backend: REST controllers in many languages</td><td><code>--k</code></td><td><a href="https://k.yckr.dev">k.yckr.dev</a></td></tr>
+      <tr><td>BYCKR</td><td>Storage for your app data</td><td><code>--b</code></td><td><a href="https://b.yckr.dev">b.yckr.dev</a></td></tr>
+    </tbody>
+  </table>
+</div>
+<h2 id="order">Which starts first</h2>
+<p>In the combined form, <code>yckr --kw --k &lt;command&gt;</code>, KYCKR starts first as <code>serve</code>. When KYCKR is ready, KWYCKR starts and is linked to KYCKR's address. See <a href="/commands#combined">the combined form</a>.</p>
+<h2 id="errors">Error code prefixes</h2>
+<p>Every error code starts with the prefix of the tool that reports it. The four digits after the prefix do not change.</p>
+<div class="yckr-table">
+  <table>
+    <thead><tr><th scope="col">Prefix</th><th scope="col">Tool</th></tr></thead>
+    <tbody>
+      <tr><td><code>KW</code></td><td>KWYCKR</td></tr>
+      <tr><td><code>KY</code></td><td>KYCKR</td></tr>
+      <tr><td><code>YC</code></td><td>YCKR</td></tr>
+      <tr><td><code>BY</code></td><td>BYCKR</td></tr>
+    </tbody>
+  </table>
+</div>
+<h2 id="crates">Shared code</h2>
+<p>The YCKR repository holds the launcher and the Rust crates that the tools share:</p>
+<ul class="yckr-pills">
+  <li>yckr</li><li>yckr-contracts</li><li>yckr-core</li><li>yckr-source</li><li>yckr-serve</li><li>yckr-cli</li><li>yckr-engine-cli</li><li>yckr-diagnostics</li><li>yckr-duplication</li>
+</ul>
+<div class="yckr-pager">
+  <a class="w-btn w-btn-outlined w-btn-primary" href="/config">Back: Config</a>
+  <a class="w-btn w-btn-filled w-btn-primary" href="/download">Next: Download</a>
+</div>
+</site-content>

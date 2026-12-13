@@ -50,3 +50,37 @@ a:focus-visible {
   min-height: 44px;
 }
 }
+@layer brand {
+.yckr-promise {
+  margin: .75rem 0 0;
+  font-size: var(--step-xl);
+  font-weight: 600;
+}
+
+.yckr-hero__command {
+  max-width: 46rem;
+  margin: 1.5rem auto 0;
+  overflow-x: auto;
+  padding: 1rem;
+  border: 1px solid var(--w-border);
+  border-radius: 12px;
+  background: var(--w-surface-container-low);
+  text-align: left;
+}
+
+.yckr-hero__plan {
+  font-size: var(--step-sm);
+  color: var(--w-text-subtle);
+}
+}
+@layer brand {
+.yckr-tag {
+  display: inline-block;
+  padding: .1rem .55rem;
+  border: 1px solid var(--w-primary);
+  border-radius: 999px;
+  color: var(--w-primary);
+  font-size: var(--step-sm);
+  font-weight: 600;
+}
+}

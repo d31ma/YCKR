@@ -1,0 +1,43 @@
+<site-content>
+<h1>Config</h1>
+<p><code>yckr</code> reads two files: <code>yckr.lock</code> in your project, and an optional config file in your home folder.</p>
+<h2 id="lock">yckr.lock</h2>
+<p><code>yckr</code> looks for <code>yckr.lock</code> in the current folder, then in each parent folder. It stops at a folder that has <code>.git</code>.</p>
+<pre><code>{data.examples.lock}</code></pre>
+<div class="yckr-table">
+  <table>
+    <thead><tr><th scope="col">Part</th><th scope="col">Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>format</code></td><td>Must be <code>"1"</code>.</td></tr>
+      <tr><td><code>[engines]</code></td><td>The version of each tool, by flag: <code>kw</code>, <code>k</code>, <code>b</code>.</td></tr>
+      <tr><td><code>[sha256.&lt;flag&gt;]</code></td><td>Optional. The SHA-256 of each platform file, for example <code>macos-arm64</code>.</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>There is no command that writes this file yet. Write it by hand.</p>
+<h2 id="config">Config file</h2>
+<p>The file is <code>~/.yckr/config.json</code> (on Windows <code>%USERPROFILE%\.yckr\config.json</code>). It is optional. Unknown keys are refused, and <code>format</code> must be <code>1</code>.</p>
+<pre><code>{data.examples.config}</code></pre>
+<div class="yckr-table">
+  <table>
+    <thead><tr><th scope="col">Key</th><th scope="col">Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>launcher.releaseBase</code></td><td>Download tools from this address instead of GitHub. It may not hold a user name or password, and the lock must pin each SHA-256.</td></tr>
+      <tr><td><code>launcher.engineCacheDir</code></td><td>The folder where downloaded tools are kept.</td></tr>
+      <tr><td><code>cache.dir</code>, <code>cache.probeDir</code></td><td>Cache folders that the tools use.</td></tr>
+      <tr><td><code>toolchains.&lt;name&gt;.home</code></td><td>Where a language toolchain is installed.</td></tr>
+      <tr><td><code>handlers.compileSeconds</code></td><td>The time limit for compiling a handler. Must be more than 0.</td></tr>
+    </tbody>
+  </table>
+</div>
+<h2 id="cache">Where tools are kept</h2>
+<pre><code>{data.examples.cache}</code></pre>
+<p><code>&lt;cache&gt;</code> is <code>launcher.engineCacheDir</code> when it is set. Otherwise it is <code>$XDG_CACHE_HOME/yckr</code>, and otherwise <code>~/Library/Caches/yckr</code>.</p>
+<h2 id="checksums">Checksums</h2>
+<p>Each tool file comes with a <code>.sha256</code> file. <code>yckr</code> uses a file only when its SHA-256 matches the <code>.sha256</code> file and, when the lock has one, the pin in <code>yckr.lock</code>. It checks the file again every time it runs it. A lock file stops two downloads of the same file at once.</p>
+<p><code>yckr</code> does not search your PATH for tools, does not update them by itself, and never uses "latest".</p>
+<div class="yckr-pager">
+  <a class="w-btn w-btn-outlined w-btn-primary" href="/commands">Back: Commands</a>
+  <a class="w-btn w-btn-filled w-btn-primary" href="/how-it-fits">Next: How it fits</a>
+</div>
+</site-content>

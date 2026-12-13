@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url'
 const WEBSITE = fileURLToPath(new URL('..', import.meta.url))
 const OUTPUT = path.join(WEBSITE, 'dist/web')
 const CLIENT = path.join(WEBSITE, 'client')
-const ROUTES = { home: 'index.html', tools: 'tools/index.html', commandLine: 'command-line/index.html' }
+const ROUTES = { home: 'index.html', install: 'install/index.html', commands: 'commands/index.html', config: 'config/index.html', howItFits: 'how-it-fits/index.html', download: 'download/index.html' }
+const PATHS = ['/', '/install', '/commands', '/config', '/how-it-fits', '/download']
+const TITLES = { home: 'YCKR, one command for every Vyckr tool', install: 'Install | YCKR', commands: 'Commands | YCKR', config: 'Config | YCKR', howItFits: 'How it fits | YCKR', download: 'Download | YCKR' }
 const REPOSITORY = 'https://github.com/d31ma/YCKR'
 const FAMILY_HOSTS = ['https://kw.yckr.dev', 'https://k.yckr.dev', 'https://b.yckr.dev']
 
@@ -17,10 +19,17 @@ assert.ok(existsSync(OUTPUT), 'Build the site first: npm run build -- --kwyckr <
 const json = (file) => JSON.parse(readFileSync(path.join(CLIENT, file), 'utf8'))
 const page = (route) => readFileSync(path.join(OUTPUT, route), 'utf8')
 const plan = (route) => JSON.parse(page(route).match(/<script id="tachyon-view"[^>]*>([\s\S]*?)<\/script>/)[1])
+const DATA = { data: Object.fromEntries(['navigation', 'examples', 'family', 'site'].map((name) => [name, JSON.parse(readFileSync(path.join(CLIENT, `shared/data/${name}.json`), 'utf8'))])) }
+const resolve = (expression) => {
+  if (expression?.k === 'id') return DATA[expression.n]
+  if (expression?.k === 'get') return resolve(expression.o)?.[expression.p]
+  return undefined
+}
+const reads = (route, name) => JSON.stringify(plan(route)).includes(`{"k":"get","o":{"k":"id","n":"data"},"p":"navigation"},"p":"${name}"}`)
 const collect = (node, found) => {
   if (Array.isArray(node)) node.forEach((child) => collect(child, found))
   if (node === null || typeof node !== 'object') return found
-  if (node.k === 'text') found.text.push(...node.parts.map((part) => part.value ?? ''))
+  if (node.k === 'text') found.text.push(...node.parts.map((part) => part.value ?? resolve(part.expression) ?? ''))
   for (const attribute of node.attributes ?? []) found.attributes.push(attribute)
   Object.values(node).forEach((child) => collect(child, found))
   return found
@@ -29,24 +38,79 @@ const strings = (route) => collect(plan(route).nodes, { text: [], attributes: []
 const visible = (route) => strings(route).text.join('')
 const hrefs = (route) => strings(route).attributes.filter((attribute) => attribute.name === 'href').map((attribute) => attribute.value)
 const shipped = (file) => JSON.parse(readFileSync(path.join(OUTPUT, file), 'utf8'))
-const products = json('shared/data/products.json')
 const family = json('shared/data/family.json')
 
-test('the build writes the three pages', () => {
+test('the build writes the six pages', () => {
   for (const route of Object.values(ROUTES)) assert.ok(existsSync(path.join(OUTPUT, route)), route)
 })
 
-test('the home page says YCKR is the hub for all Vyckr tools', () => {
-  assert.match(visible(ROUTES.home), /YCKR is the hub for all Vyckr tools\./)
+test('the home page makes the one-command promise', () => {
+  assert.match(visible(ROUTES.home), /One command for every Vyckr tool\./)
+})
+
+for (const [name, route] of Object.entries(ROUTES)) {
+  test(`the ${name} page has its title`, () => {
+    assert.ok(page(route).includes(`<title>${TITLES[name]}</title>`), route)
+  })
+}
+
+test('the old routes are gone', () => {
+  for (const route of ['tools/index.html', 'command-line/index.html']) assert.ok(!existsSync(path.join(OUTPUT, route)), route)
+})
+
+test('the install line is marked Planned wherever it appears', () => {
+  for (const route of [ROUTES.home, ROUTES.install]) {
+    assert.ok(visible(route).includes('install.sh | sh'), route)
+    assert.ok(visible(route).includes('Planned'), route)
+  }
+  assert.ok(visible(ROUTES.download).includes('Planned'))
+})
+
+test('the commands page shows the exact usage text and version', () => {
+  const text = visible(ROUTES.commands)
+  assert.ok(text.includes('usage: yckr --kw|--k|--b [--<flag>-version <version>] [--quiet] <args…>'))
+  assert.ok(text.includes('yckr doctor [root] [flags]'))
+  assert.ok(text.includes('yckr 0.1.0'))
+})
+
+test('the status lines match the forms in status_lines.rs', () => {
+  const text = visible(ROUTES.commands)
+  for (const line of ['exited (exit <code>), retry in 0.5 s', 'exited (exit <code>) 5 times within 60 s; giving up', 'did not stop within 11 s; it was killed', 'linked to kyckr <version> at <address>', 'is not answering status', 'answers status again', 'closed its control link', 'lost its backend']) {
+    assert.ok(text.includes(line), line)
+  }
+})
+
+test('the error code prefixes are on the how it fits page', () => {
+  for (const prefix of ['KW', 'KY', 'YC', 'BY']) assert.ok(visible(ROUTES.howItFits).includes(prefix), prefix)
+})
+
+test('the download page lists all six release files with their checksums', () => {
+  for (const file of ['yckr-macos-arm64', 'yckr-macos-x64', 'yckr-linux-x64', 'yckr-linux-arm64', 'yckr-windows-x64.exe', 'yckr-windows-arm64.exe']) {
+    assert.ok(visible(ROUTES.download).includes(`${file}.sha256`), file)
+  }
+})
+
+test('the config page names every config key', () => {
+  for (const key of ['launcher.releaseBase', 'launcher.engineCacheDir', 'cache.dir', 'cache.probeDir', 'handlers.compileSeconds']) assert.ok(visible(ROUTES.config).includes(key), key)
+})
+
+test('the phone menu and the guide menu are closed by default', () => {
+  for (const route of Object.values(ROUTES)) assert.doesNotMatch(page(route), /<details[^>]*\bopen\b/, route)
+  assert.doesNotMatch(readFileSync(path.join(CLIENT, 'components/site/header/tac.html'), 'utf8'), /<details[^>]*open/)
+  assert.doesNotMatch(readFileSync(path.join(CLIENT, 'components/site/guide/tac.html'), 'utf8'), /<details[^>]*open/)
+})
+
+test('headings never skip a level', () => {
+  for (const route of Object.values(ROUTES)) {
+    const levels = [...JSON.stringify(plan(route)).matchAll(/"tag":"h([1-6])"/g)].map((match) => Number(match[1]))
+    assert.equal(levels.filter((level) => level === 1).length, 1, route)
+    levels.reduce((before, level) => { assert.ok(level <= before + 1, `${route} h${before} to h${level}`); return level }, 1)
+  }
 })
 
 test('the built site ships the product and family data it renders', () => {
-  for (const name of ['products', 'family', 'site']) assert.deepEqual(shipped(`shared/data/${name}.json`), json(`shared/data/${name}.json`), name)
+  for (const name of ['navigation', 'examples', 'family', 'site']) assert.deepEqual(shipped(`shared/data/${name}.json`), json(`shared/data/${name}.json`), name)
   assert.equal(json('shared/data/site.json').id, 'yckr')
-})
-
-test('every product links to its repository over https', () => {
-  for (const product of products) assert.match(product.url, /^https:\/\/github\.com\/d31ma\//, product.name)
 })
 
 test('the repository link appears on every page', () => {
@@ -62,10 +126,11 @@ test('the family data uses the yckr.dev names', () => {
   assert.deepEqual(family.tools.map((tool) => tool.href), [...FAMILY_HOSTS, 'https://yckr.dev'])
 })
 
-test('the main navigation links every page', () => {
-  for (const route of Object.values(ROUTES)) {
-    for (const target of ['/', '/tools', '/command-line']) assert.ok(hrefs(route).includes(target), `${route} ${target}`)
-  }
+test('the main navigation and the guide link every page', () => {
+  assert.deepEqual(DATA.data.navigation.main.map((link) => link.href), PATHS)
+  assert.deepEqual(DATA.data.navigation.guide.map((link) => link.href), PATHS.slice(1))
+  for (const route of Object.values(ROUTES)) assert.ok(reads(route, 'main'), route)
+  for (const route of Object.values(ROUTES).slice(1)) assert.ok(reads(route, 'guide'), route)
 })
 
 test('no visible text names a retired product or command', () => {
@@ -74,14 +139,14 @@ test('no visible text names a retired product or command', () => {
 
 test('no page or data names a host under del.ma', () => {
   for (const route of Object.values(ROUTES)) assert.doesNotMatch(page(route), /del\.ma/, route)
-  assert.doesNotMatch(JSON.stringify([products, family]), /del\.ma/)
+  assert.doesNotMatch(JSON.stringify(family), /del\.ma/)
 })
 
-test('every yckr command on the command line page starts with --kw, --k or --b', () => {
-  const lines = visible(ROUTES.commandLine).split('\n').map((line) => line.trim())
-  const commands = lines.filter((line) => line.startsWith('yckr --') || line.startsWith('yckr '))
+test('every yckr command on the commands page is a real form', () => {
+  const lines = strings(ROUTES.commands).text.flatMap((text) => text.split('\n')).map((line) => line.trim())
+  const commands = lines.filter((line) => line.startsWith('yckr --') || line.startsWith('yckr doctor'))
   assert.ok(commands.length > 0)
-  for (const command of commands) assert.match(command, /^yckr --(kw|k|b) /, command)
+  for (const command of commands) assert.match(command, /^yckr (--(kw|k|b) |--version$|doctor)/, command)
 })
 
 test('every DuVay asset matches the sha256 pinned in PROVENANCE.json and the manifest', () => {

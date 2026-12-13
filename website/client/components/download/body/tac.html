@@ -1,0 +1,26 @@
+<site-content>
+<h1>Download</h1>
+<p><span class="yckr-tag">Planned</span> There is no YCKR release yet. When the first one ships, its files will be on the <a href="https://github.com/d31ma/YCKR/releases">YCKR releases page</a>.</p>
+<p>A release build makes one file per platform. Each file has a <code>.sha256</code> file next to it.</p>
+<div class="yckr-table">
+  <table>
+    <thead><tr><th scope="col">Platform</th><th scope="col">File</th><th scope="col">Checksum</th></tr></thead>
+    <tbody>
+      <tr><td>macOS arm64</td><td><code>yckr-macos-arm64</code></td><td><code>yckr-macos-arm64.sha256</code></td></tr>
+      <tr><td>macOS x64</td><td><code>yckr-macos-x64</code></td><td><code>yckr-macos-x64.sha256</code></td></tr>
+      <tr><td>Linux x64</td><td><code>yckr-linux-x64</code></td><td><code>yckr-linux-x64.sha256</code></td></tr>
+      <tr><td>Linux arm64</td><td><code>yckr-linux-arm64</code></td><td><code>yckr-linux-arm64.sha256</code></td></tr>
+      <tr><td>Windows x64</td><td><code>yckr-windows-x64.exe</code></td><td><code>yckr-windows-x64.exe.sha256</code></td></tr>
+      <tr><td>Windows arm64</td><td><code>yckr-windows-arm64.exe</code></td><td><code>yckr-windows-arm64.exe.sha256</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<h2 id="check">Check a file by hand</h2>
+<pre><code>shasum -a 256 yckr-macos-arm64
+cat yckr-macos-arm64.sha256</code></pre>
+<p>The two values must be the same. The install scripts do this check for you. See <a href="/install">Install</a>.</p>
+<div class="yckr-pager">
+  <a class="w-btn w-btn-outlined w-btn-primary" href="/how-it-fits">Back: How it fits</a>
+  <a class="w-btn w-btn-filled w-btn-primary" href="/">Next: Home</a>
+</div>
+</site-content>

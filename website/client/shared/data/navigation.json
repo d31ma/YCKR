@@ -1,0 +1,17 @@
+{
+  "main": [
+    { "href": "/", "label": "Home" },
+    { "href": "/install", "label": "Install" },
+    { "href": "/commands", "label": "Commands" },
+    { "href": "/config", "label": "Config" },
+    { "href": "/how-it-fits", "label": "How it fits" },
+    { "href": "/download", "label": "Download" }
+  ],
+  "guide": [
+    { "href": "/install", "label": "Install" },
+    { "href": "/commands", "label": "Commands" },
+    { "href": "/config", "label": "Config" },
+    { "href": "/how-it-fits", "label": "How it fits" },
+    { "href": "/download", "label": "Download" }
+  ]
+}

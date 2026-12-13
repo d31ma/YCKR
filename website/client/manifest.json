@@ -54,19 +54,34 @@
       },
       "routes": {
         "/": {
-          "title": "YCKR, the hub for Vyckr tools",
-          "description": "The hub for all Vyckr tools.",
+          "title": "YCKR, one command for every Vyckr tool",
+          "description": "The yckr launcher picks, checks and runs KWYCKR, KYCKR and BYCKR.",
           "canonical": "/"
         },
-        "/tools": {
-          "title": "Tools | YCKR",
-          "description": "The Vyckr tools and their error code prefixes.",
-          "canonical": "/tools"
+        "/install": {
+          "title": "Install | YCKR",
+          "description": "Install the yckr launcher on macOS, Linux and Windows.",
+          "canonical": "/install"
         },
-        "/command-line": {
-          "title": "Command line | YCKR",
-          "description": "Run a Vyckr product with the yckr launcher.",
-          "canonical": "/command-line"
+        "/commands": {
+          "title": "Commands | YCKR",
+          "description": "The yckr command forms, flags, status lines and restarts.",
+          "canonical": "/commands"
+        },
+        "/config": {
+          "title": "Config | YCKR",
+          "description": "yckr.lock, the yckr config file, the tool cache and checksums.",
+          "canonical": "/config"
+        },
+        "/how-it-fits": {
+          "title": "How it fits | YCKR",
+          "description": "The Vyckr tools, which starts first, and the error code prefixes.",
+          "canonical": "/how-it-fits"
+        },
+        "/download": {
+          "title": "Download | YCKR",
+          "description": "The yckr release files and their SHA-256 files.",
+          "canonical": "/download"
         }
       }
     },

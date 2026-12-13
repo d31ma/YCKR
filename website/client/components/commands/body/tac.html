@@ -1,0 +1,61 @@
+<site-content>
+<h1>Commands</h1>
+<p><code>yckr</code> has three forms. When you give no valid form, it prints this and exits with code 2:</p>
+<pre><code>{data.examples.usage}</code></pre>
+<p>There is no help command and no update command.</p>
+<h2 id="tools">Tool flags</h2>
+<div class="yckr-table">
+  <table>
+    <thead><tr><th scope="col">Flag</th><th scope="col">Tool</th><th scope="col">Example</th></tr></thead>
+    <tbody>
+      <tr><td><code>--kw</code></td><td>KWYCKR, the frontend</td><td><code>yckr --kw serve .</code></td></tr>
+      <tr><td><code>--k</code></td><td>KYCKR, the backend</td><td><code>yckr --k serve .</code></td></tr>
+      <tr><td><code>--b</code></td><td>BYCKR, the storage</td><td><code>yckr --b version</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>All other arguments go to the tool unchanged. Each tool's own commands are on its own site.</p>
+<h2 id="versions">Pick a version</h2>
+<p>Without a version flag, <code>yckr</code> reads the version from the project's <code>yckr.lock</code>. A version flag wins over the lock; then the lock's SHA-256 pin is not used.</p>
+<pre><code>yckr --kw --kw-version 26.48.01 doctor .
+yckr --k --k-version=26.48.01 serve .</code></pre>
+<p>The flags are <code>--kw-version</code>, <code>--k-version</code> and <code>--b-version</code>. A leading <code>v</code> is removed. <code>latest</code> is refused.</p>
+<h2 id="quiet">Fewer lines</h2>
+<p><code>--quiet</code> hides the routine status lines, such as the line printed when a tool starts. Problems are still printed.</p>
+<h2 id="combined">The combined form: a whole app</h2>
+<pre><code>yckr --kw --k dev .</code></pre>
+<p>Works with <code>start</code>, <code>serve</code>, <code>dev</code>, <code>preview</code>, <code>test</code> and <code>doctor</code>. KYCKR starts first, as <code>serve</code>. KWYCKR starts after KYCKR says it is ready.</p>
+<p><code>test</code> and <code>doctor</code> run KYCKR, then KWYCKR. Both always run. <code>yckr</code> exits with the first exit code that is not 0. A bare <code>yckr doctor</code> means <code>yckr --kw --k doctor</code>.</p>
+<p class="yckr-note">The combined form is for development. It refuses <code>--production</code>, <code>NODE_ENV=production</code> and <code>preview --static</code> with exit code 2.</p>
+<h2 id="supervise">Stops and restarts</h2>
+<p><code>yckr</code> watches <code>--kw start|serve|dev|preview</code>, <code>--k serve</code> and the combined form. Other commands hand over to the tool.</p>
+<ul>
+  <li>A tool that exits is started again after 0.5, 1, 2, 4 and 8 seconds.</li>
+  <li>After 5 exits within 60 seconds, <code>yckr</code> gives up.</li>
+  <li>Ctrl-C asks each tool to stop. A second Ctrl-C stops at once (exit code 130).</li>
+</ul>
+<h2 id="lines">Status lines</h2>
+<p><code>yckr</code> prints these lines on standard error. <code>&lt;tool&gt;</code> is <code>kwyckr</code>, <code>kyckr</code> or <code>byckr</code>.</p>
+<dl class="yckr-lines">
+  <dt>start</dt><dd>yckr: running &lt;tool&gt; &lt;version&gt; (sha256 &lt;12 hex&gt;) from &lt;path&gt;</dd>
+  <dt>ready</dt><dd>yckr: &lt;tool&gt; &lt;version&gt; ready at &lt;address&gt;</dd>
+  <dt>state</dt><dd>yckr: &lt;tool&gt; starting | ready | serving | restarting | stopping</dd>
+  <dt>link</dt><dd>yckr: kwyckr linked to kyckr &lt;version&gt; at &lt;address&gt;</dd>
+  <dt>retry</dt><dd>yckr: &lt;tool&gt; exited (exit &lt;code&gt;), retry in 0.5 s</dd>
+  <dt>give up</dt><dd>yckr: &lt;tool&gt; exited (exit &lt;code&gt;) 5 times within 60 s; giving up</dd>
+  <dt>stop</dt><dd>yckr: &lt;tool&gt; did not stop within 11 s; it was killed</dd>
+  <dt>failed</dt><dd>yckr: &lt;tool&gt; failed</dd>
+  <dt>link lost</dt><dd>yckr: kwyckr lost its backend</dd>
+  <dt>silent</dt><dd>yckr: &lt;tool&gt; is not answering status</dd>
+  <dt>back</dt><dd>yckr: &lt;tool&gt; answers status again</dd>
+  <dt>closed</dt><dd>yckr: &lt;tool&gt; closed its control link</dd>
+</dl>
+<p><code>--quiet</code> hides the start, ready, state and link lines.</p>
+<h2 id="version">Version of yckr</h2>
+<pre><code>yckr --version</code></pre>
+<p>Also <code>-v</code>. It prints <code>yckr 0.1.0</code>. To update, install a newer release.</p>
+<div class="yckr-pager">
+  <a class="w-btn w-btn-outlined w-btn-primary" href="/install">Back: Install</a>
+  <a class="w-btn w-btn-filled w-btn-primary" href="/config">Next: Config</a>
+</div>
+</site-content>

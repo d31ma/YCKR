@@ -1,0 +1,15 @@
+<nav class="yckr-guide" aria-label="Guide">
+  <details class="yckr-guide__box">
+    <summary>Guide pages</summary>
+    <ul>
+      <loop :for="link of data.navigation.guide">
+        <li><a :href="link.href" :aria-current="page.path === link.href ? 'page' : null">{link.label}</a></li>
+      </loop>
+    </ul>
+  </details>
+  <ul class="yckr-guide__list">
+    <loop :for="link of data.navigation.guide">
+      <li><a :href="link.href" :aria-current="page.path === link.href ? 'page' : null">{link.label}</a></li>
+    </loop>
+  </ul>
+</nav>

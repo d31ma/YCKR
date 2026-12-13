@@ -1,0 +1,45 @@
+<site-content>
+<h1>Install yckr</h1>
+<p>You install one program, <code>yckr</code>. It downloads KWYCKR, KYCKR and BYCKR later, when a command needs them.</p>
+<h2 id="mac">macOS and Linux</h2>
+<p>Run this in a terminal:</p>
+<pre><code>{data.examples.install}</code></pre>
+<p><span class="yckr-tag">Planned</span> This command works once a YCKR release ships <code>install.sh</code>. Today there is no YCKR release, and the installer in the repository has no version pinned, so it stops without installing.</p>
+<p>The script finds your system (macOS or Linux) and CPU (x64 or arm64). It downloads <code>yckr-&lt;os&gt;-&lt;arch&gt;</code> and its <code>.sha256</code> file. It installs only when the SHA-256 matches the value pinned in the script and the release's <code>.sha256</code> file.</p>
+<p class="yckr-label">What it prints</p>
+<dl class="yckr-lines">
+  <dt>stdout</dt><dd>Downloading https://github.com/d31ma/YCKR/releases/download/v&lt;version&gt;/yckr-macos-arm64</dd>
+  <dt>stdout</dt><dd>Installed yckr &lt;version&gt; to /usr/local/bin/yckr</dd>
+  <dt>stdout</dt><dd>yckr 0.1.0</dd>
+</dl>
+<h2 id="where">Where it goes</h2>
+<div class="yckr-table">
+  <table>
+    <thead><tr><th scope="col">When</th><th scope="col">Folder</th></tr></thead>
+    <tbody>
+      <tr><td>You pass <code>--dir &lt;folder&gt;</code></td><td>that folder</td></tr>
+      <tr><td><code>/usr/local/bin</code> is writable</td><td><code>/usr/local/bin</code></td></tr>
+      <tr><td>otherwise</td><td><code>~/.local/bin</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>The script does not change your PATH. If the folder is not on your PATH, the script prints a note that shows the <code>export PATH=…</code> line to add.</p>
+<h2 id="flags">Script options</h2>
+<pre><code>sh install.sh --dir "$HOME/bin"
+sh install.sh --base-url https://example.com/yckr-mirror</code></pre>
+<p>These are the only two options.</p>
+<h2 id="windows">Windows</h2>
+<p>Run <code>install.ps1</code> from a YCKR release in PowerShell. It installs <code>yckr.exe</code> to <code>%LOCALAPPDATA%\Programs\yckr</code> and adds that folder to your user PATH. Options: <code>-Dir</code> and <code>-BaseUrl</code>.</p>
+<pre><code>powershell -ExecutionPolicy Bypass -File install.ps1</code></pre>
+<p class="yckr-note">Open a new terminal after the install, so the new PATH is used.</p>
+<h2 id="check">Check it</h2>
+<pre><code>yckr --version</code></pre>
+<dl class="yckr-lines"><dt>stdout</dt><dd>yckr 0.1.0</dd></dl>
+<p>This is the version of the <code>yckr</code> program itself. It is not the release number.</p>
+<h2 id="errors">If it stops</h2>
+<p>Every failure starts with <code>yckr installer:</code> and ends with "Nothing was installed". For example: an unsupported CPU, or a SHA-256 that does not match. Fix the cause and run it again.</p>
+<div class="yckr-pager">
+  <a class="w-btn w-btn-outlined w-btn-primary" href="/">Back: Home</a>
+  <a class="w-btn w-btn-filled w-btn-primary" href="/commands">Next: Commands</a>
+</div>
+</site-content>

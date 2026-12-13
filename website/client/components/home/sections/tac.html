@@ -1,0 +1,64 @@
+<site-content>
+  <section class="yckr-band" aria-labelledby="home-flags-title">
+    <w-container size="xl">
+      <h2 id="home-flags-title">Pick a tool with one flag</h2>
+      <p>Everything after the flag goes to that tool unchanged.</p>
+      <div class="yckr-grid">
+        <article class="w-card yckr-card"><h3><code>--kw</code> KWYCKR</h3><p>The frontend: pages in the browser and as apps.</p><pre><code>yckr --kw serve .</code></pre></article>
+        <article class="w-card yckr-card"><h3><code>--k</code> KYCKR</h3><p>The backend: REST controllers in many languages.</p><pre><code>yckr --k serve .</code></pre></article>
+        <article class="w-card yckr-card"><h3><code>--b</code> BYCKR</h3><p>Storage for your app data.</p><pre><code>yckr --b version</code></pre></article>
+      </div>
+    </w-container>
+  </section>
+  <section class="yckr-band yckr-band--alt" aria-labelledby="home-app-title">
+    <w-container size="xl">
+      <div class="yckr-split">
+        <div>
+          <h2 id="home-app-title">One command for a whole app</h2>
+          <p>Give two flags. <code>yckr</code> starts KYCKR first, waits until it is ready, then starts KWYCKR and links it to the backend. If a tool stops, <code>yckr</code> starts it again.</p>
+          <p>The same form works for <code>start</code>, <code>serve</code>, <code>dev</code>, <code>preview</code>, <code>test</code> and <code>doctor</code>.</p>
+          <p><a href="/commands#combined">Read about the combined form</a></p>
+        </div>
+        <div>
+          <p class="yckr-label">Terminal</p>
+          <pre><code>yckr --kw --k dev .</code></pre>
+          <p class="yckr-label">Status lines (the forms <code>yckr</code> prints)</p>
+          <dl class="yckr-lines">
+            <dt>start</dt><dd>yckr: running kyckr &lt;version&gt; (sha256 &lt;12 hex&gt;) from &lt;path&gt;</dd>
+            <dt>ready</dt><dd>yckr: kyckr &lt;version&gt; ready at &lt;address&gt;</dd>
+            <dt>link</dt><dd>yckr: kwyckr linked to kyckr &lt;version&gt; at &lt;address&gt;</dd>
+          </dl>
+        </div>
+      </div>
+    </w-container>
+  </section>
+  <section class="yckr-band" aria-labelledby="home-lock-title">
+    <w-container size="xl">
+      <div class="yckr-split">
+        <div>
+          <h2 id="home-lock-title">Every project names its versions</h2>
+          <p>A <code>yckr.lock</code> file in your project says which version of each tool to use. <code>yckr</code> finds it by looking up from the current folder.</p>
+          <div class="yckr-grid">
+            <article class="w-card yckr-card"><h3>Checked</h3><p>Each download must match its <code>.sha256</code> file and the pin in the lock, when the lock has one. The check runs again on every start.</p></article>
+            <article class="w-card yckr-card"><h3>No surprises</h3><p><code>latest</code> is refused. A version changes only when you change the lock or pass a version flag.</p></article>
+          </div>
+        </div>
+        <div>
+          <p class="yckr-label">yckr.lock</p>
+          <pre><code>{data.examples.lock}</code></pre>
+          <p><a href="/config#lock">Read about yckr.lock</a></p>
+        </div>
+      </div>
+    </w-container>
+  </section>
+  <section class="yckr-band yckr-band--alt" aria-labelledby="home-platforms-title">
+    <w-container size="xl">
+      <h2 id="home-platforms-title">Install in one line, on six platforms</h2>
+      <p>One small program. macOS and Linux use <code>install.sh</code>; Windows uses <code>install.ps1</code>.</p>
+      <ul class="yckr-pills">
+        <li>macOS arm64</li><li>macOS x64</li><li>Linux x64</li><li>Linux arm64</li><li>Windows x64</li><li>Windows arm64</li>
+      </ul>
+      <p><a class="w-btn w-btn-filled w-btn-primary" href="/install">Read the install guide</a></p>
+    </w-container>
+  </section>
+</site-content>

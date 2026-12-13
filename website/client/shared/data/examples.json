@@ -1,0 +1,8 @@
+{
+  "install": "curl -fsSL https://github.com/d31ma/YCKR/releases/latest/download/install.sh | sh",
+  "lock": "format = \"1\"\n[engines]\nkw = \"26.48.01\"\n[sha256.kw]\nmacos-arm64 = \"<64 hex digits>\"",
+  "config": "{\n  \"format\": 1,\n  \"launcher\": {\n    \"releaseBase\": \"https://example.com/mirror\",\n    \"engineCacheDir\": \"/absolute/folder\"\n  }\n}",
+  "usage": "usage: yckr --kw|--k|--b [--<flag>-version <version>] [--quiet] <args…>\n       yckr doctor [root] [flags]\n       yckr --version",
+  "cache": "<cache>/<flag>/<version>/<os>-<arch>/",
+  "downloadUrl": "https://github.com/d31ma/<REPO>/releases/download/v<version>/<tool>-<os>-<arch>"
+}
