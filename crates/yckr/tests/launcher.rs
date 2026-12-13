@@ -879,3 +879,179 @@ fn an_engine_in_the_old_cache_folder_is_not_used() {
     );
     assert!(!sandbox.file("ran").exists());
 }
+
+fn local_build(sandbox: &Sandbox, folder: &str, behavior: &str) -> PathBuf {
+    let folder = sandbox.root.join(folder);
+    fs::create_dir_all(&folder).expect("local build folder");
+    let engine = folder.join(EngineCache::engine_file_name("kwyckr"));
+    fs::write(&engine, EngineCache::engine_bytes()).expect("local build");
+    EngineCache::make_runnable(&engine);
+    EngineCache::write_behavior(&folder, "kwyckr", Some(behavior));
+    engine
+}
+
+fn local_sandbox(name: &str) -> Sandbox {
+    let sandbox = Sandbox::new(name, "record ran cached $*");
+    fs::remove_dir_all(sandbox.root.join("cache")).expect("empty cache");
+    sandbox
+}
+
+#[test]
+fn the_path_flag_runs_the_local_build_with_the_other_arguments() {
+    let sandbox = local_sandbox("local-run");
+    let engine = local_build(&sandbox, "dev builds", "record ran local $*");
+    let path = engine.to_string_lossy().into_owned();
+    let root = sandbox.root.clone();
+    let output = sandbox.run_in(&root, &["--kw", "--kw-path", &path, "bundle", "site"]);
+    let message = text(&output.stderr);
+    assert!(output.status.success(), "{message}");
+    assert_eq!(sandbox.ran(), "local bundle site");
+    assert!(
+        message.starts_with("yckr: running kwyckr LOCAL build (sha256 "),
+        "{message}"
+    );
+    assert!(message.contains(&path), "{message}");
+    assert!(!sandbox.root.join("cache").exists());
+}
+
+#[test]
+fn the_equals_form_of_the_path_flag_takes_a_relative_path() {
+    let sandbox = local_sandbox("local-relative");
+    local_build(&sandbox, "dev builds", "record ran local $*");
+    let relative = format!(
+        "--kw-path=dev builds/{}",
+        EngineCache::engine_file_name("kwyckr")
+    );
+    let root = sandbox.root.clone();
+    let output = sandbox.run_in(&root, &["--kw", &relative, "build"]);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(sandbox.ran(), "local build");
+}
+
+#[test]
+fn the_local_build_exit_code_reaches_the_caller() {
+    let sandbox = local_sandbox("local-exit");
+    let engine = local_build(&sandbox, "dev", "exit 9");
+    let path = engine.to_string_lossy().into_owned();
+    let root = sandbox.root.clone();
+    let output = sandbox.run_in(&root, &["--kw", "--kw-path", &path, "build"]);
+    assert_eq!(output.status.code(), Some(9));
+}
+
+#[test]
+fn quiet_hides_the_local_build_line() {
+    let sandbox = local_sandbox("local-quiet");
+    let engine = local_build(&sandbox, "dev", "record ran local $*");
+    let path = engine.to_string_lossy().into_owned();
+    let root = sandbox.root.clone();
+    let output = sandbox.run_in(&root, &["--kw", "--kw-path", &path, "--quiet", "build"]);
+    assert!(output.status.success());
+    assert!(!text(&output.stderr).contains("yckr: running"));
+    assert_eq!(sandbox.ran(), "local build");
+}
+
+#[test]
+fn a_missing_local_build_is_refused_with_its_code() {
+    let sandbox = local_sandbox("local-missing");
+    let root = sandbox.root.clone();
+    let output = sandbox.run_in(&root, &["--kw", "--kw-path", "no/such/kwyckr", "build"]);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(message.contains("YC1801"), "{message}");
+    assert!(message.contains("no/such/kwyckr"), "{message}");
+    assert_eq!(sandbox.ran(), "");
+}
+
+#[test]
+fn a_folder_is_refused_as_a_local_build() {
+    let sandbox = local_sandbox("local-folder");
+    let root = sandbox.root.clone();
+    let folder = root.to_string_lossy().into_owned();
+    let output = sandbox.run_in(&root, &["--kw", "--kw-path", &folder, "build"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(text(&output.stderr).contains("YC1801"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_local_build_that_cannot_run_is_refused_with_its_code() {
+    use std::os::unix::fs::PermissionsExt;
+    let sandbox = local_sandbox("local-mode");
+    let engine = local_build(&sandbox, "dev", "record ran local $*");
+    fs::set_permissions(&engine, fs::Permissions::from_mode(0o644)).expect("mode");
+    let path = engine.to_string_lossy().into_owned();
+    let root = sandbox.root.clone();
+    let output = sandbox.run_in(&root, &["--kw", "--kw-path", &path, "build"]);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(message.contains("YC1802"), "{message}");
+    assert_eq!(sandbox.ran(), "");
+}
+
+#[test]
+fn the_path_flag_and_the_version_flag_together_are_refused() {
+    let sandbox = local_sandbox("local-both");
+    let engine = local_build(&sandbox, "dev", "record ran local $*");
+    let path = engine.to_string_lossy().into_owned();
+    let root = sandbox.root.clone();
+    let arguments = [
+        "--kw",
+        "--kw-path",
+        &path,
+        "--kw-version",
+        Sandbox::VERSION,
+        "build",
+    ];
+    let output = sandbox.run_in(&root, &arguments);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(message.contains("YC1803"), "{message}");
+    assert_eq!(sandbox.ran(), "");
+}
+
+#[test]
+fn the_path_flag_without_a_value_is_refused() {
+    let sandbox = local_sandbox("local-empty");
+    let root = sandbox.root.clone();
+    let output = sandbox.run_in(&root, &["--kw", "build", "--kw-path"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(text(&output.stderr).contains("--kw-path needs a value"));
+}
+
+#[test]
+fn the_usage_names_the_path_flag() {
+    let sandbox = local_sandbox("local-usage");
+    let root = sandbox.root.clone();
+    let output = sandbox.run_in(&root, &["something"]);
+    assert!(text(&output.stderr).contains("--<flag>-path <file>"));
+}
+
+#[test]
+fn both_tools_run_from_local_builds_in_the_combined_form() {
+    let sandbox = local_sandbox("local-combined");
+    let frontend = local_build(&sandbox, "front", "record ran-kw local $*");
+    let backend_folder = sandbox.root.join("back");
+    fs::create_dir_all(&backend_folder).expect("backend folder");
+    let backend = backend_folder.join(EngineCache::engine_file_name("kyckr"));
+    fs::write(&backend, EngineCache::engine_bytes()).expect("backend build");
+    EngineCache::make_runnable(&backend);
+    EngineCache::write_behavior(&backend_folder, "kyckr", Some("record ran-k local $*"));
+    let frontend_path = frontend.to_string_lossy().into_owned();
+    let backend_path = backend.to_string_lossy().into_owned();
+    let root = sandbox.root.clone();
+    let arguments = [
+        "--kw",
+        "--k",
+        "--kw-path",
+        &frontend_path,
+        "--k-path",
+        &backend_path,
+        "doctor",
+    ];
+    let output = sandbox.run_in(&root, &arguments);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    let frontend_ran = fs::read_to_string(sandbox.file("ran-kw")).unwrap_or_default();
+    let backend_ran = fs::read_to_string(sandbox.file("ran-k")).unwrap_or_default();
+    assert_eq!(frontend_ran.trim(), "local doctor");
+    assert_eq!(backend_ran.trim(), "local doctor");
+}

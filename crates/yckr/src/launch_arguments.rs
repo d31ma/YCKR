@@ -2,22 +2,33 @@ use yckr_contracts::LauncherFlags;
 
 pub struct LaunchArguments {
     pub version: Option<String>,
+    pub path: Option<String>,
     pub quiet: bool,
     pub rest: Vec<String>,
 }
 
+struct LaunchKeys {
+    product: String,
+    version: String,
+    path: String,
+}
+
 impl LaunchArguments {
     pub fn parse(args: &[String], flag: &str) -> Result<Self, String> {
-        let product = format!("--{flag}");
-        let key = format!("--{flag}-version");
+        let keys = LaunchKeys {
+            product: format!("--{flag}"),
+            version: format!("--{flag}-version"),
+            path: format!("--{flag}-path"),
+        };
         let mut parsed = Self {
             version: None,
+            path: None,
             quiet: false,
             rest: Vec::new(),
         };
         let mut iter = args.iter();
         while let Some(arg) = iter.next() {
-            parsed.take(arg, &product, &key, &mut iter)?;
+            parsed.take(arg, &keys, &mut iter)?;
         }
         Ok(parsed)
     }
@@ -29,41 +40,51 @@ impl LaunchArguments {
     fn take<'a>(
         &mut self,
         arg: &str,
-        product: &str,
-        key: &str,
+        keys: &LaunchKeys,
         iter: &mut impl Iterator<Item = &'a String>,
     ) -> Result<(), String> {
-        if arg == key {
-            let value = iter.next().ok_or_else(|| format!("{key} needs a value"))?;
-            return self.choose(key, value);
+        if let Some(value) = Self::value(arg, &keys.version, iter)? {
+            return Self::store(&mut self.version, &keys.version, &value);
         }
-        if let Some(value) = arg
-            .strip_prefix(key)
-            .and_then(|tail| tail.strip_prefix('='))
-        {
-            return self.choose(key, value);
+        if let Some(value) = Self::value(arg, &keys.path, iter)? {
+            return Self::store(&mut self.path, &keys.path, &value);
         }
-        self.keep(arg, product, key);
+        self.keep(arg, keys);
         Ok(())
     }
 
-    fn keep(&mut self, arg: &str, product: &str, key: &str) {
+    fn value<'a>(
+        arg: &str,
+        key: &str,
+        iter: &mut impl Iterator<Item = &'a String>,
+    ) -> Result<Option<String>, String> {
+        if arg == key {
+            let value = iter.next().ok_or_else(|| format!("{key} needs a value"))?;
+            return Ok(Some(value.to_owned()));
+        }
+        Ok(arg
+            .strip_prefix(key)
+            .and_then(|tail| tail.strip_prefix('='))
+            .map(str::to_owned))
+    }
+
+    fn keep(&mut self, arg: &str, keys: &LaunchKeys) {
         if arg == LauncherFlags::QUIET {
             self.quiet = true;
             return;
         }
-        if arg != product && !arg.starts_with(key) {
+        let launcher_only =
+            arg == keys.product || arg.starts_with(&keys.version) || arg.starts_with(&keys.path);
+        if !launcher_only {
             self.rest.push(arg.to_owned());
         }
     }
 
-    fn choose(&mut self, key: &str, value: &str) -> Result<(), String> {
+    fn store(slot: &mut Option<String>, key: &str, value: &str) -> Result<(), String> {
         if value.is_empty() {
             return Err(format!("{key} needs a value"));
         }
-        if self.version.is_none() {
-            self.version = Some(value.to_owned());
-        }
+        slot.get_or_insert_with(|| value.to_owned());
         Ok(())
     }
 }

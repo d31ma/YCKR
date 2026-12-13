@@ -3,7 +3,8 @@
 //! `yckr --kw|--k|--b [--<flag>-version <v>] [--quiet] <args…>` picks a product engine
 //! version (from the flag or the project's yckr.lock), downloads and
 //! SHA-256-verifies it from its GitHub release when it is not cached, then runs it
-//! with the remaining arguments. Long-running commands (`--kw serve|dev|preview|start`,
+//! with the remaining arguments. `--<flag>-path <file>` runs a local build instead: no
+//! version, no pin, no download; the file must exist and be executable. Long-running commands (`--kw serve|dev|preview|start`,
 //! `--k serve`) stay supervised by yckr through api/launcher-protocol/v1; every other
 //! command replaces yckr with the engine. `yckr --kw --k start|serve|dev|preview <root>`
 //! starts kyckr, waits for it, then starts kwyckr and supervises both; `test` and `doctor`
@@ -22,6 +23,7 @@ mod engine_name;
 mod engine_start;
 mod engine_version;
 mod launch_arguments;
+mod local_build;
 mod pin_file;
 mod product_exit;
 mod product_process;
@@ -58,6 +60,7 @@ use engine_name::EngineName;
 use engine_start::EngineStart;
 use engine_version::EngineVersion;
 use launch_arguments::LaunchArguments;
+use local_build::LocalBuild;
 use pin_file::PinFile;
 use sequential_run::SequentialRun;
 use supervised_product::SupervisedProduct;
@@ -99,6 +102,7 @@ const PRODUCTS: [Product; 3] = [
 
 struct Prepared {
     flag_version: Option<String>,
+    flag_path: Option<String>,
     arguments: Vec<String>,
     quiet: bool,
     restarts: bool,
@@ -126,6 +130,7 @@ fn main() -> ExitCode {
     let supervised = Supervision::applies(product.flag, arguments.command());
     let prepared = Prepared {
         flag_version: arguments.version,
+        flag_path: arguments.path,
         arguments: arguments.rest,
         quiet: arguments.quiet,
         restarts: true,
@@ -185,6 +190,7 @@ fn combined(args: &[String]) -> ExitCode {
         BACKEND,
         Prepared {
             flag_version: backend_arguments.version,
+            flag_path: backend_arguments.path,
             arguments: backend_rest,
             quiet,
             restarts: true,
@@ -195,6 +201,7 @@ fn combined(args: &[String]) -> ExitCode {
             FRONTEND,
             Prepared {
                 flag_version: frontend_arguments.version,
+                flag_path: frontend_arguments.path,
                 arguments: rest,
                 quiet,
                 restarts: false,
@@ -220,6 +227,15 @@ fn product_flags() -> Vec<&'static str> {
 }
 
 fn prepare(product: &Product, prepared: Prepared) -> Result<SupervisedProduct, (u8, String)> {
+    LocalBuild::refuse_both(
+        product.flag,
+        prepared.flag_path.as_deref(),
+        prepared.flag_version.as_deref(),
+    )
+    .map_err(|e| (2, e))?;
+    if let Some(path) = prepared.flag_path.clone() {
+        return prepare_local(product, prepared, &path);
+    }
     let machine =
         MachineConfig::load().map_err(|failure| (2, failure.to_string().trim_end().to_owned()))?;
     let choice = choose_version(product, prepared.flag_version.as_deref()).map_err(|e| (2, e))?;
@@ -240,6 +256,24 @@ fn prepare(product: &Product, prepared: Prepared) -> Result<SupervisedProduct, (
     })
 }
 
+fn prepare_local(
+    product: &Product,
+    prepared: Prepared,
+    path: &str,
+) -> Result<SupervisedProduct, (u8, String)> {
+    let binary = LocalBuild::checked(product.flag, path).map_err(|e| (2, e))?;
+    let checksum = LocalBuild::checksum(&binary).map_err(|e| (1, e))?;
+    Ok(SupervisedProduct {
+        name: product.engine,
+        binary,
+        arguments: prepared.arguments,
+        version: LocalBuild::VERSION.to_owned(),
+        checksum,
+        quiet: prepared.quiet,
+        restarts: prepared.restarts,
+    })
+}
+
 fn launcher_only(args: &[String]) -> ExitCode {
     let asks_version = matches!(args, [only] if only == "--version" || only == "-v");
     if asks_version {
@@ -247,6 +281,9 @@ fn launcher_only(args: &[String]) -> ExitCode {
         return ExitCode::SUCCESS;
     }
     eprintln!("usage: yckr --kw|--k|--b [--<flag>-version <version>] [--quiet] <args…>");
+    eprintln!(
+        "       yckr --kw|--k|--b --<flag>-path <file> [--quiet] <args…>   (a local build; never downloads)"
+    );
     eprintln!("       yckr doctor [root] [flags]");
     eprintln!("       yckr --version");
     ExitCode::from(2)
