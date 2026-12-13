@@ -209,7 +209,7 @@ mod tests {
             "http://api.example.com",
             "http://10.0.0.5:8080",
             "ws://localhost:8080",
-            "tachyon-app://bundle",
+            "yckr-app://bundle",
         ] {
             let text = checked(origin).expect_err(origin).to_string();
             assert!(text.contains("YC1601"), "{text}");

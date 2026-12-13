@@ -70,10 +70,10 @@ mod tests {
     #[test]
     fn the_fixed_native_app_origins_and_web_origins_are_accepted() {
         let listed = [
-            "tachyon-app://bundle",
-            "https://appassets.tachyon.local",
-            "https://tachyon.local",
-            "tachyon://app",
+            "yckr-app://bundle",
+            "https://appassets.yckr.local",
+            "https://yckr.local",
+            "yckr://app",
             "https://app.example.com",
             "http://127.0.0.1:4173",
         ];
@@ -82,13 +82,13 @@ mod tests {
             assert!(origins.allows(origin), "{origin}");
         }
         assert!(origins.allows("https://APP.example.com"));
-        let added = AppOrigins::default().with_origin("tachyon://app");
-        assert!(added.allows("tachyon://app"));
-        assert_eq!(added.with_origin("tachyon://app"), added);
+        let added = AppOrigins::default().with_origin("yckr://app");
+        assert!(added.allows("yckr://app"));
+        assert_eq!(added.with_origin("yckr://app"), added);
         assert!(
             !AppOrigins::default()
-                .with_origin("tachyon://app/page")
-                .allows("tachyon://app")
+                .with_origin("yckr://app/page")
+                .allows("yckr://app")
         );
         assert!(origins.allows("https://app.example.com:443"));
         assert!(!origins.is_empty());
@@ -121,7 +121,7 @@ mod tests {
             "https://app.example.com?x=1",
             "https://APP.example.com",
             "https://app.example.com:443",
-            "tachyon-app://bundle/",
+            "yckr-app://bundle/",
             "*",
             "null",
         ] {

@@ -44,7 +44,7 @@ impl CapturedSources {
         "client/errors",
         crate::annotation_layout::UtilityLayout::REMOVED_CLIENT_ROOT,
     ];
-    const CONFIG_FILES: [&str; 3] = ["package.json", "client/manifest.json", ".tachyonrc"];
+    const CONFIG_FILES: [&str; 3] = ["package.json", "client/manifest.json", ".yckrrc"];
     const COMPONENT_ROOT: &str = "client/components";
     const SHARED_ROOT: &str = "client/shared";
     const SERVER_ROOT: &str = "server";

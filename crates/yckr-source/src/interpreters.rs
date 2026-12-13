@@ -15,7 +15,7 @@ pub struct Workers {
 }
 
 impl Workers {
-    pub(crate) const CONFIG_PATH: &str = ".tachyonrc";
+    pub(crate) const CONFIG_PATH: &str = ".yckrrc";
     const MAX_CONFIG_BYTES: u64 = 64 * 1_024;
     const MAX_WORKERS: usize = 64;
     const MIN_WORKER_SECONDS: u64 = 1;
@@ -164,7 +164,7 @@ mod tests {
     fn interpreter_registration_is_rejected_with_relay_guidance() {
         let root = tempfile::tempdir().expect("project");
         fs::write(
-            root.path().join(".tachyonrc"),
+            root.path().join(".yckrrc"),
             r#"{"interpreters":{"rb":["ruby"]}}"#,
         )
         .expect("configuration");
@@ -178,7 +178,7 @@ mod tests {
     fn workers_are_scheduled_with_bounded_intervals() {
         let root = tempfile::tempdir().expect("root");
         fs::write(
-            root.path().join(".tachyonrc"),
+            root.path().join(".yckrrc"),
             r#"{"workers":{"server/workers/beat.py":{"every_seconds":30}}}"#,
         )
         .expect("configuration");
@@ -195,7 +195,7 @@ mod tests {
             r#"{"workers":{"server/workers/beat.py":{"every_seconds":86401}}}"#,
         ] {
             let root = tempfile::tempdir().expect("root");
-            fs::write(root.path().join(".tachyonrc"), source).expect("configuration");
+            fs::write(root.path().join(".yckrrc"), source).expect("configuration");
             assert!(Workers::discover(root.path()).is_err(), "{source}");
         }
     }
@@ -204,7 +204,7 @@ mod tests {
     fn malformed_configurations_fail_closed() {
         for source in [r#"{"unknown":true}"#, "not json"] {
             let root = tempfile::tempdir().expect("root");
-            fs::write(root.path().join(".tachyonrc"), source).expect("configuration");
+            fs::write(root.path().join(".yckrrc"), source).expect("configuration");
             let error = Workers::discover(root.path()).expect_err(source);
             assert!(error.to_string().contains("YC1502"), "{source}: {error}");
         }

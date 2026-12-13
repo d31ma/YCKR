@@ -59,16 +59,16 @@ fn root_for(config: &MachineConfig) -> PathBuf {
 fn default_root() -> PathBuf {
     let home = home_directory();
     if cfg!(target_os = "macos") {
-        return home.join("Library/Caches/Tachyon");
+        return home.join("Library/Caches/Yckr");
     }
     if cfg!(target_os = "windows") {
         let local_data = std::env::var_os("LOCALAPPDATA")
             .map_or_else(|| home.join("AppData/Local"), PathBuf::from);
-        return local_data.join("Tachyon/Cache");
+        return local_data.join("Yckr/Cache");
     }
     let cache_home =
         std::env::var_os("XDG_CACHE_HOME").map_or_else(|| home.join(".cache"), PathBuf::from);
-    cache_home.join("tachyon")
+    cache_home.join("yckr")
 }
 
 fn home_directory() -> PathBuf {
@@ -163,7 +163,7 @@ mod tests {
     fn the_default_cache_root_is_named() {
         let root = root_for(&MachineConfig::default());
         assert!(
-            root.to_string_lossy().to_lowercase().contains("tachyon"),
+            root.to_string_lossy().to_lowercase().contains("yckr"),
             "{}",
             root.display()
         );

@@ -239,11 +239,6 @@ fn validate_manifest(manifest: &WebAppManifest) -> Result<(), Failure> {
             ));
         }
     }
-    if manifest.tachyon.is_some() {
-        return Err(config_failure(
-            "The manifest member tachyon moved to tac.application. Move id, version and window there.",
-        ));
-    }
     if let Some(tac) = &manifest.tac
         && (tac.native_capabilities.len() > 1
             || tac
@@ -396,8 +391,6 @@ pub struct WebAppManifest {
     orientation: Option<crate::native_orientation::NativeOrientation>,
     #[serde(default)]
     tac: Option<TacMember>,
-    #[serde(default)]
-    tachyon: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -735,13 +728,13 @@ impl NativeApplication {
         let candidate = project_root
             .file_name()
             .and_then(|value| value.to_str())
-            .unwrap_or("TachyonApp");
+            .unwrap_or("YckrApp");
         let executable_name = executable_name(candidate);
         let identifier = identifier_segment(&executable_name);
         Self {
             name: executable_name.clone(),
             executable_name,
-            application_id: format!("ma.del.tachyon.{identifier}"),
+            application_id: format!("dev.yckr.{identifier}"),
             version: String::from("1.0.0"),
             build: 1,
             entry_route: String::from("/"),
@@ -945,7 +938,7 @@ mod tests {
     fn a_project_without_a_manifest_uses_the_default_identity() {
         let root = tempfile::tempdir().expect("root");
         let defaults = NativeApplication::discover(root.path()).expect("defaults");
-        assert!(defaults.application_id.starts_with("ma.del.tachyon."));
+        assert!(defaults.application_id.starts_with("dev.yckr."));
         assert_eq!(defaults.version, "1.0.0");
         assert_eq!(defaults.build, 1);
         assert_eq!(defaults.entry_route, "/");
@@ -1082,7 +1075,7 @@ mod tests {
         write_manifest_document(root.path(), &serde_json::json!({ "name": "Named" }));
         let configured = NativeApplication::discover(root.path()).expect("configured");
         assert_eq!(configured.name, "Named");
-        assert!(configured.application_id.starts_with("ma.del.tachyon."));
+        assert!(configured.application_id.starts_with("dev.yckr."));
         assert_eq!(configured.window, super::WindowConfiguration::default());
     }
 
@@ -1162,16 +1155,5 @@ mod tests {
             assert!(text.contains("YC1601"), "{text}");
             assert!(text.contains(expected), "{application}: {text}");
         }
-    }
-
-    #[test]
-    fn the_old_manifest_member_is_refused() {
-        let root = tempfile::tempdir().expect("root");
-        write_manifest_document(
-            root.path(),
-            &serde_json::json!({ "tachyon": { "id": "dev.example.app" } }),
-        );
-        let text = discovery_error(root.path());
-        assert!(text.contains("moved to tac.application"), "{text}");
     }
 }

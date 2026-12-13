@@ -171,7 +171,7 @@ fn seconds(object: &Map<String, Value>, key: &str, minimum: u64) -> Option<u64> 
 
 fn failure(relative: &str, at: usize, message: impl Into<String>) -> Failure {
     let help = "A worker declares its cadence with one own-line Schedule marker or with \
-             .tachyonrc.workers, never both; intervals are 1 to 86400 seconds.";
+             .yckrrc.workers, never both; intervals are 1 to 86400 seconds.";
     Failure::one(diagnostic(
         Failure::yckr_code(1502),
         message,

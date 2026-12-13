@@ -62,7 +62,7 @@ impl ApplicationConfig {
     const OUTGOING_PRIVATE: &str = "/yon/outgoing/private";
     const HOSTS_MESSAGE: &str = "yon.server.hosts must be a list of host names without scheme, port or path, such as \"app.example.com\" or \"*.example.com\".";
     const TRUSTED_PROXIES_MESSAGE: &str = "yon.server.proxies must be a list of proxy IP addresses or CIDR ranges, such as \"10.0.0.5\" or \"10.0.0.0/8\" (ADR 0096).";
-    const APP_ORIGINS_MESSAGE: &str = "yon.server.origins must be a list of app origins written as a scheme and host with no path, such as \"tachyon-app://bundle\" or \"https://app.example.com\" (ADR 0103).";
+    const APP_ORIGINS_MESSAGE: &str = "yon.server.origins must be a list of app origins written as a scheme and host with no path, such as \"yckr-app://bundle\" or \"https://app.example.com\" (ADR 0103).";
     const DEFAULT_REQUEST_BYTES: usize = 1024 * 1024;
     const MOST_REQUEST_BYTES: usize = 12 * 1024 * 1024;
     const REQUEST_BYTES_MESSAGE: &str =

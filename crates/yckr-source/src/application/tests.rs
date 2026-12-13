@@ -606,24 +606,24 @@ fn app_origins_list_the_origins_that_may_call_yon_from_another_origin() {
     write(
         root.path(),
         "server/application.json",
-        r#"{"server":{"origins":["tachyon-app://bundle","https://appassets.tachyon.local"]}}"#,
+        r#"{"server":{"origins":["yckr-app://bundle","https://appassets.yckr.local"]}}"#,
     );
 
     let config = loaded(load(root.path()));
 
-    assert!(config.app_origins().allows("tachyon-app://bundle"));
+    assert!(config.app_origins().allows("yckr-app://bundle"));
     assert!(
         config
             .app_origins()
-            .allows("https://appassets.tachyon.local")
+            .allows("https://appassets.yckr.local")
     );
-    assert!(!config.app_origins().allows("https://tachyon.local"));
+    assert!(!config.app_origins().allows("https://yckr.local"));
 }
 
 #[test]
 fn app_origins_refuse_anything_but_an_origin() {
     for origins in [
-        r#""tachyon-app://bundle""#,
+        r#""yckr-app://bundle""#,
         r#"["https://app.example.com/"]"#,
         r#"["*"]"#,
     ] {

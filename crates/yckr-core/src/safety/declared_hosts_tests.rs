@@ -48,7 +48,7 @@ fn an_unreadable_yon_origin_adds_nothing() {
     for origin in [
         serde_json::json!("not an origin"),
         serde_json::json!(8080),
-        serde_json::json!("tachyon-app://bundle"),
+        serde_json::json!("yckr-app://bundle"),
     ] {
         let (_root, directory) =
             project(&serde_json::json!({ "tac": { "yon": { "origin": origin } } }));

@@ -138,7 +138,7 @@ fn a_worker_cannot_declare_its_cadence_twice() {
     );
     write_file(
         root.path(),
-        ".tachyonrc",
+        ".yckrrc",
         r#"{"workers":{"server/workers/beat.py":{"every_seconds":10}}}"#,
     );
 
@@ -151,7 +151,7 @@ fn a_scheduled_worker_must_exist_in_the_captured_server_snapshot() {
     let root = project_with_home_page("<main>Page</main>");
     write_file(
         root.path(),
-        ".tachyonrc",
+        ".yckrrc",
         r#"{"workers":{"server/workers/missing.py":{"every_seconds":10}}}"#,
     );
 

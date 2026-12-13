@@ -9,7 +9,7 @@ use yckr_diagnostics::Diagnostic;
 pub(super) struct WorkerSchedules;
 
 impl WorkerSchedules {
-    const WORKER_CONFIG: &'static str = ".tachyonrc";
+    const WORKER_CONFIG: &'static str = ".yckrrc";
     const WORKER_ROOT: &'static str = "server/workers/";
 
     pub(super) fn discover(
@@ -90,9 +90,9 @@ impl WorkerSchedules {
     fn scheduled_twice(relative: &str) -> Diagnostic {
         diagnostic(
             Failure::yckr_code(1502),
-            format!("Worker '{relative}' declares Schedule and a .tachyonrc interval; keep one"),
+            format!("Worker '{relative}' declares Schedule and a .yckrrc interval; keep one"),
             Some(String::from(
-                "Delete the .tachyonrc entry or the Schedule marker.",
+                "Delete the .yckrrc entry or the Schedule marker.",
             )),
             source_span(relative, 0, relative.len()),
         )
