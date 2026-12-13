@@ -11,7 +11,7 @@ struct RustNames;
 
 impl RustNames {
     const NO_BUILTINS: &str = "fn behavior_builtin_cache(_name: &str) -> Option<std::sync::Arc<dyn BehaviorCacheAdapter>> { None }\nfn behavior_builtin_entities(_name: &str) -> Option<std::sync::Arc<dyn BehaviorEntityAdapter>> { None }\n";
-    const YON_ANSWERS: &str = r#"impl YonFailure for BehaviorError {
+    const SERVER_ANSWERS: &str = r#"impl YonFailure for BehaviorError {
     const MESSAGE: &'static str = "Yon controller execution failed.";
 
     fn check_violations(&self) -> Vec<(&'static str, &'static str)> {
@@ -34,7 +34,7 @@ impl From<BehaviorValue> for Json {
     }
 }
 "#;
-    const TAC_ASYNC_RUNTIME: &str = concat!(
+    const CLIENT_ASYNC_RUNTIME: &str = concat!(
         include_str!("behavior_exchange.rs"),
         include_str!("behavior_browser_http.rs"),
         include_str!("behavior_native_http.rs"),
@@ -89,12 +89,12 @@ pub(super) fn runtime(module_id: &str, environment: &str) -> String {
     generated.push_str(include_str!("rust_runtime.rs"));
     if environment == "tac" {
         generated.push_str(include_str!("rust_storage.rs"));
-        generated.push_str(RustNames::TAC_ASYNC_RUNTIME);
+        generated.push_str(RustNames::CLIENT_ASYNC_RUNTIME);
     } else {
         generated.push_str(RustNames::NO_BUILTINS);
     }
     if environment == "yon" {
-        generated.push_str(RustNames::YON_ANSWERS);
+        generated.push_str(RustNames::SERVER_ANSWERS);
         generated.push_str("impl From<Json> for BehaviorValue { fn from(value: Json) -> Self { match value { Json::Null => Self::Null, Json::Bool(value) => Self::Bool(value), Json::Number(value) => Self::Number(value), Json::Integer(value) => Self::Number(value as f64), Json::Unsigned(value) => Self::Number(value as f64), Json::Text(value) => Self::String(value), Json::List(values) => Self::Array(values.into_iter().map(Self::from).collect()), Json::Map(entries) => Self::Object(entries.into_iter().map(|(key, value)| (key, Self::from(value))).collect()) } } }\n");
     }
     generated

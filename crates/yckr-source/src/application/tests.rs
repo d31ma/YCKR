@@ -195,7 +195,7 @@ fn a_credential_field_must_be_a_placeholder() {
 fn dotenv_never_overrides_a_property() {
     let config = loaded(configured(
         r#"{"catalog":{"page":{"size":20}}}"#,
-        "YON_CATALOG_PAGE_SIZE=40\nCATALOG_PAGE_SIZE=40",
+        "APP_CATALOG_PAGE_SIZE=40\nCATALOG_PAGE_SIZE=40",
     ));
     assert_eq!(json(&config)["yon"]["catalog"], json!({"page":{"size":20}}));
 }
@@ -220,9 +220,9 @@ fn parent_environment_never_provides_configuration_or_secrets() {
         &[
             ("HOST", "bad"),
             ("PORT", "1"),
-            ("YON_HOST", "bad"),
-            ("YON_PORT", "2"),
-            ("YON_DATASOURCE_PASSWORD", "private-canary"),
+            ("SERVICE_HOST", "bad"),
+            ("SERVICE_PORT", "2"),
+            ("DATASOURCE_PASSWORD", "private-canary"),
             ("KYCKR_APPLICATION_JSON", "untrusted"),
         ],
     ));
@@ -298,17 +298,7 @@ fn malformed_or_reserved_dotenv_names_are_rejected() {
         "KYCKR_APPLICATION_JSON=x",
         "KYCKR_RESOURCE_ENDPOINT=x",
         "KYCKR_RESOURCE_TOKEN=x",
-        "YON_SERVER_PORT=8000",
-        "YON_SERVER=x",
-        "YON_HOST=x",
-        "YON_PORT=x",
-        "YON_ISOLATION=process",
-        "YON_FIRECRACKER_DRIVER=x",
         "KYCKR_HANDLER_PROTOCOL=x",
-        "YON_SKIP_BUNDLE=x",
-        "YON_JAVASCRIPT_RUNTIME=x",
-        "YON_PYTHON_RUNTIME=x",
-        "YON_RUBY_RUNTIME=x",
         "TOKEN=x\u{0000}y",
     ] {
         assert!(configured("{}", source).is_err(), "{source}");

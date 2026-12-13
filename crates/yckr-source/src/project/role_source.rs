@@ -9,7 +9,7 @@ pub(super) struct RoleSource;
 impl RoleSource {
     const MODULE_MANIFESTS: [&str; 2] = ["tac.modules.json", "yon.modules.json"];
     const SERVER_ROOT: &str = "server";
-    const YON_VIEW: &str = "yon.html";
+    const SERVER_VIEW: &str = "yon.html";
 
     pub(super) fn is_module_manifest(name: &str) -> bool {
         Self::MODULE_MANIFESTS.contains(&name)
@@ -38,7 +38,7 @@ impl RoleSource {
     }
 
     fn reject_server_view(file: &CapturedFile, name: Option<&str>) -> Result<(), Failure> {
-        if name == Some(Self::YON_VIEW) && file.relative.starts_with(Self::SERVER_ROOT) {
+        if name == Some(Self::SERVER_VIEW) && file.relative.starts_with(Self::SERVER_ROOT) {
             return Err(Failure::one(diagnostic(
                 Failure::yckr_code(1008),
                 "Yon is REST-only and does not render HTML templates.",

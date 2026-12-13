@@ -299,7 +299,7 @@ fn autowired_resources(path: &Path, source: &str, code: &[u8]) -> Result<Vec<Mar
                 ),
             ));
         }
-        if EventResource::TAC_NAMES.contains(&field) {
+        if EventResource::CLIENT_NAMES.contains(&field) {
             found.push(Marker {
                 span,
                 name: String::from("AutowiredResource"),
@@ -1137,7 +1137,7 @@ fn add_autowired_resource(
 ) -> Result<(), Failure> {
     let resource = object.get("name").and_then(Value::as_str).unwrap_or("");
     let is_supplied = is_tac_script(context.environment, context.language)
-        && EventResource::TAC_NAMES.contains(&resource);
+        && EventResource::CLIENT_NAMES.contains(&resource);
     if !is_supplied {
         return Err(failure(
             context.path,

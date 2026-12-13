@@ -15,7 +15,7 @@ use yckr_core::failure::diagnostic;
 pub struct ProjectDiscovery;
 
 impl ProjectDiscovery {
-    pub(super) const TAC_ROOT: &str = "client/pages";
+    pub(super) const CLIENT_ROOT: &str = "client/pages";
     pub(super) const CONTROLLER_ROOT: &str = "server/controllers";
 
     pub fn discover(root: impl AsRef<Path>) -> Result<Project, Failure> {

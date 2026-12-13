@@ -16,8 +16,8 @@ pub(super) struct Verdict<'r, 'a> {
 
 impl<'r, 'a> Verdict<'r, 'a> {
     const CODE: u16 = 1314;
-    const TAC_OPT_OUT: &'static str = "`tac.cohesion.check` in client/manifest.json";
-    const YON_OPT_OUT: &'static str = "`cohesion.check` in server/application.json";
+    const CLIENT_OPT_OUT: &'static str = "`tac.cohesion.check` in client/manifest.json";
+    const SERVER_OPT_OUT: &'static str = "`cohesion.check` in server/application.json";
 
     pub(super) fn new(
         path: &str,
@@ -46,9 +46,9 @@ impl<'r, 'a> Verdict<'r, 'a> {
 
     fn opt_out_for(path: &str) -> &'static str {
         if path.starts_with("client/") {
-            return Self::TAC_OPT_OUT;
+            return Self::CLIENT_OPT_OUT;
         }
-        Self::YON_OPT_OUT
+        Self::SERVER_OPT_OUT
     }
 
     fn branching_names(scanned: &[Scanned]) -> BTreeSet<String> {

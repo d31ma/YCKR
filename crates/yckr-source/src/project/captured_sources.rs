@@ -51,8 +51,11 @@ impl CapturedSources {
     const MIDDLEWARE_PREFIX: &str = "middleware.";
 
     pub(super) fn capture(project: &Dir, diagnostics: &mut Vec<Diagnostic>) -> Self {
-        let pages =
-            SourceWalk::capture(project, Path::new(ProjectDiscovery::TAC_ROOT), diagnostics);
+        let pages = SourceWalk::capture(
+            project,
+            Path::new(ProjectDiscovery::CLIENT_ROOT),
+            diagnostics,
+        );
         let components = SourceWalk::capture(project, Path::new(Self::COMPONENT_ROOT), diagnostics);
         let shared = SourceWalk::capture(project, Path::new(Self::SHARED_ROOT), diagnostics);
         let client_roles = Self::role_files(project, diagnostics);

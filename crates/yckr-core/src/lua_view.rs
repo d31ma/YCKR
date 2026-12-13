@@ -13,7 +13,7 @@ pub struct LuaView {
 }
 impl LuaView {
     pub const ANALYSIS_EXTENSION: &'static str = "rb";
-    pub const YON_REALM: &'static str = "server";
+    pub const SERVER_REALM: &'static str = "server";
     pub const SHADOW_FILE: (&'static str, &'static str) = (".rb'", ".lua'");
     pub const WORDS: [(&'static str, &'static str); 11] = [
         ("`#[", "`-- @"),
@@ -38,7 +38,7 @@ impl LuaView {
             crate::lua_shadow::LuaShadow::joined,
             crate::lua_shadow::LuaShadow::yon,
         ];
-        let shadow = shadows[usize::from(path.starts_with(LuaView::YON_REALM))](source);
+        let shadow = shadows[usize::from(path.starts_with(LuaView::SERVER_REALM))](source);
         LuaView::with_shadow(path, source, shadow)
     }
 

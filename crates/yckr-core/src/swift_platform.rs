@@ -7,14 +7,14 @@ impl SwiftPlatform {
     );
 
     const MISSING_EXCHANGE: &'static str = "    static func exchange(_ request: BehaviorJSON) async throws -> BehaviorJSON {\n        throw BehaviorError(\"HTTP_MISSING\")\n    }\n";
-    const YON_EXCHANGE: &'static str = "    static func exchange(_ request: BehaviorJSON) async throws -> BehaviorJSON {\n        try await BehaviorYonHttp.send(request)\n    }\n";
+    const SERVER_EXCHANGE: &'static str = "    static func exchange(_ request: BehaviorJSON) async throws -> BehaviorJSON {\n        try await BehaviorYonHttp.send(request)\n    }\n";
 
     pub fn in_browser(program: &str, browser: &str) -> String {
         program.replace(Self::FOUNDATION, browser)
     }
 
     pub fn reaching_yon(program: &str, transport: &str) -> String {
-        let platform = Self::FOUNDATION.replace(Self::MISSING_EXCHANGE, Self::YON_EXCHANGE);
+        let platform = Self::FOUNDATION.replace(Self::MISSING_EXCHANGE, Self::SERVER_EXCHANGE);
         program.replace(Self::FOUNDATION, &format!("{platform}{transport}"))
     }
 }

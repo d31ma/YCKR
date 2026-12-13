@@ -7,7 +7,7 @@ pub struct EventResource {
 }
 
 impl EventResource {
-    pub const TAC_NAMES: [&str; 30] = [
+    pub const CLIENT_NAMES: [&str; 30] = [
         "view",
         "lifecycle",
         "resourceLoader",

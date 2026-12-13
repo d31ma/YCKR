@@ -28,7 +28,7 @@ impl<'a> TypedForward<'a> {
     const RUST_STEP: &'static str = "    ";
     const GO_RECEIVER: &'static str = "delegate";
     const RUST_PUBLIC: &'static str = "pub";
-    const TAC_REALM: &'static str = "client";
+    const CLIENT_REALM: &'static str = "client";
     const POINTER_MARKS: [&'static str; 2] = ["*", "_ptr<"];
     const NOT_DECLARED_BEFORE: [&'static str; 2] = ["=", "return"];
     const HIDDEN_WORDS: [&'static str; 5] =
@@ -53,7 +53,7 @@ impl<'a> TypedForward<'a> {
             delegate: DelegateForwards::class_name(path),
             access: Self::access(language, masked, &base.field),
             owner: Self::owner(language, path, source, &base.field),
-            in_tac: path.starts_with(Self::TAC_REALM),
+            in_tac: path.starts_with(Self::CLIENT_REALM),
         };
         let placed = forward.placed(source, masked);
         let service_masked =

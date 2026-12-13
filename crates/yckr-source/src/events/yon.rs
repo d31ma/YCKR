@@ -73,7 +73,7 @@ impl EventLowering {
     }
 
     fn background(events: &EventModule, extension: &str) -> Result<(), String> {
-        let supported = yckr_core::annotation_rule::AnnotationRules::YON_BACKGROUND;
+        let supported = yckr_core::annotation_rule::AnnotationRules::SERVER_BACKGROUND;
         if !has_async_listener(events) || supported.contains(&extension) {
             return Ok(());
         }

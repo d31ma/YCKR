@@ -15,35 +15,35 @@ impl DeclaredHosts {
     const MANIFEST: &'static str = "client/manifest.json";
     const PUBLISHED_MANIFEST: &'static str = "manifest.webmanifest";
     const APPLICATION: &'static str = "server/application.json";
-    const TAC_POINTER: &'static str = "/tac/outgoing/hosts";
-    const YON_POINTER: &'static str = "/outgoing/hosts";
-    const TAC_SETTING: &'static str = "tac.outgoing.hosts in client/manifest.json";
-    const YON_SETTING: &'static str =
+    const CLIENT_POINTER: &'static str = "/tac/outgoing/hosts";
+    const SERVER_POINTER: &'static str = "/outgoing/hosts";
+    const CLIENT_SETTING: &'static str = "tac.outgoing.hosts in client/manifest.json";
+    const SERVER_SETTING: &'static str =
         "outgoing.hosts in server/application.json (yon.outgoing.hosts)";
     const ANY_SUBDOMAIN: &'static str = "*.";
     const SCHEMES: [&'static str; 4] = ["https", "wss", "http", "ws"];
-    const YON_ORIGIN_POINTER: &'static str = "/tac/yon/origin";
-    const YON_ORIGINS_POINTER: &'static str = "/tac/yon/origins";
+    const SERVER_ORIGIN_POINTER: &'static str = "/tac/yon/origin";
+    const SERVER_ORIGINS_POINTER: &'static str = "/tac/yon/origins";
 
     pub fn tac(project: &Dir) -> Self {
         Self::read(
             project,
             Self::MANIFEST,
-            Self::TAC_POINTER,
-            Self::TAC_SETTING,
+            Self::CLIENT_POINTER,
+            Self::CLIENT_SETTING,
         )
     }
 
     pub fn published(bundle: &std::path::Path) -> Self {
         let directory = Dir::open_ambient_dir(bundle, cap_std::ambient_authority());
         directory.map_or_else(
-            |_| Self::read_nothing(Self::TAC_SETTING),
+            |_| Self::read_nothing(Self::CLIENT_SETTING),
             |directory| {
                 Self::read(
                     &directory,
                     Self::PUBLISHED_MANIFEST,
-                    Self::TAC_POINTER,
-                    Self::TAC_SETTING,
+                    Self::CLIENT_POINTER,
+                    Self::CLIENT_SETTING,
                 )
             },
         )
@@ -53,8 +53,8 @@ impl DeclaredHosts {
         Self::read(
             project,
             Self::APPLICATION,
-            Self::YON_POINTER,
-            Self::YON_SETTING,
+            Self::SERVER_POINTER,
+            Self::SERVER_SETTING,
         )
     }
 
@@ -164,13 +164,13 @@ impl DeclaredHosts {
     }
 
     fn stored_yon_origin(document: &Value) -> Option<String> {
-        let text = document.pointer(Self::YON_ORIGIN_POINTER)?.as_str()?;
+        let text = document.pointer(Self::SERVER_ORIGIN_POINTER)?.as_str()?;
         Self::origin_of(text)
     }
 
     fn stored_named_origins(document: &Value) -> Vec<String> {
         document
-            .pointer(Self::YON_ORIGINS_POINTER)
+            .pointer(Self::SERVER_ORIGINS_POINTER)
             .and_then(Value::as_object)
             .into_iter()
             .flat_map(|origins| origins.values())

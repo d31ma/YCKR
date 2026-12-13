@@ -4,16 +4,16 @@ pub struct FsharpEvents {
 }
 
 impl FsharpEvents {
-    const YON_RUNTIME: &'static str = include_str!("../events/yon/csharp.cs");
+    const SERVER_RUNTIME: &'static str = include_str!("../events/yon/csharp.cs");
     const PUBLISHER: &'static str = "sealed class ApplicationEventPublisher";
     const PUBLIC_PUBLISHER: &'static str = "public sealed class ApplicationEventPublisher";
 
     pub fn detach(generated: &str) -> Self {
-        let found = generated.contains(Self::YON_RUNTIME);
-        let runtime =
-            found.then(|| Self::YON_RUNTIME.replacen(Self::PUBLISHER, Self::PUBLIC_PUBLISHER, 1));
+        let found = generated.contains(Self::SERVER_RUNTIME);
+        let runtime = found
+            .then(|| Self::SERVER_RUNTIME.replacen(Self::PUBLISHER, Self::PUBLIC_PUBLISHER, 1));
         Self {
-            glue: generated.replacen(Self::YON_RUNTIME, "", usize::from(found)),
+            glue: generated.replacen(Self::SERVER_RUNTIME, "", usize::from(found)),
             runtime: runtime.unwrap_or_default(),
         }
     }
@@ -35,7 +35,7 @@ mod tests {
     fn the_event_runtime_moves_to_the_library_and_its_publisher_is_public() {
         let generated = format!(
             "\n{}\nclass __EventContainer {{}}\n",
-            FsharpEvents::YON_RUNTIME
+            FsharpEvents::SERVER_RUNTIME
         );
         let events = FsharpEvents::detach(&generated);
         assert_eq!(events.glue, "\n\nclass __EventContainer {}\n");

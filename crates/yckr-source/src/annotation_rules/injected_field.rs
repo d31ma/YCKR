@@ -17,7 +17,7 @@ impl InjectedField {
     const CLASS_MARKER: &'static str = "NeedsAll";
     const FIELD_MARKER: &'static str = "Needs";
     const NAMED_MARKER: &'static str = "Named";
-    const TAC_CONTAINER_LANGUAGES: [&'static str; 3] = ["js", "ts", "dart"];
+    const CLIENT_CONTAINER_LANGUAGES: [&'static str; 3] = ["js", "ts", "dart"];
     const PHP_VARIABLE: &'static str = "$";
     const FRAMEWORK_NAMES: [&'static str; 1] = ["behaviors"];
 
@@ -62,7 +62,7 @@ impl InjectedField {
     }
 
     fn holds_a_class(language: &str, realm: Realm, field: &FieldName) -> bool {
-        let container = Self::TAC_CONTAINER_LANGUAGES.contains(&language);
+        let container = Self::CLIENT_CONTAINER_LANGUAGES.contains(&language);
         realm == Realm::Yon || container && field.names_a_class()
     }
 

@@ -7,7 +7,7 @@ pub(super) struct TacBase;
 
 impl TacBase {
     const CODE: u16 = 1406;
-    const TAC_REALM: &'static str = "client";
+    const CLIENT_REALM: &'static str = "client";
     const UNSHARED: [(&'static str, &'static str); 5] = [
         ("kt", "Kotlin"),
         ("swift", "Swift"),
@@ -24,7 +24,7 @@ impl TacBase {
             .unwrap_or_default();
         Self::UNSHARED
             .iter()
-            .filter(|_| path.starts_with(Self::TAC_REALM))
+            .filter(|_| path.starts_with(Self::CLIENT_REALM))
             .find(|(extension, _)| *extension == language)
             .map_or(Ok(()), |(_, name)| {
                 Err(Self::refused(path, source, base, name))

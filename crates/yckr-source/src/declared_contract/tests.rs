@@ -773,7 +773,7 @@ fn the_fix_turns_an_fsharp_class_client_into_a_contract() {
 struct CachedSamples;
 
 impl CachedSamples {
-    const TAC_LANGUAGES: [&'static str; 10] = [
+    const CLIENT_LANGUAGES: [&'static str; 10] = [
         "java", "kt", "cs", "go", "dart", "rs", "swift", "js", "ts", "rb",
     ];
     const SETTINGS: &'static str =
@@ -806,7 +806,7 @@ impl CachedSamples {
 #[test]
 fn a_tac_client_accepts_cache_settings_and_cached_reads_in_every_language() {
     for (extension, source) in Samples::CONTRACTS {
-        if !CachedSamples::TAC_LANGUAGES.contains(&extension) {
+        if !CachedSamples::CLIENT_LANGUAGES.contains(&extension) {
             continue;
         }
         let cached = CachedSamples::cached(source);

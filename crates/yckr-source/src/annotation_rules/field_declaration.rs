@@ -58,7 +58,7 @@ impl FieldDeclaration {
         "use",
     ];
     const BINDING_WORDS: [&'static str; 6] = ["var", "val", "let", "lateinit", "final", "late"];
-    const TAC_BINDINGS: [(&'static str, &'static [&'static str]); 4] = [
+    const CLIENT_BINDINGS: [(&'static str, &'static [&'static str]); 4] = [
         ("dart", &["final", "late"]),
         ("cs", &["required", "readonly"]),
         ("kt", &["val", "lateinit"]),
@@ -279,7 +279,7 @@ impl FieldDeclaration {
     }
 
     fn binding_words(language: &str, realm: Realm) -> Option<&'static [&'static str]> {
-        Self::TAC_BINDINGS
+        Self::CLIENT_BINDINGS
             .iter()
             .find(|(name, _)| (*name, Realm::Tac) == (language, realm))
             .map(|(_, words)| *words)

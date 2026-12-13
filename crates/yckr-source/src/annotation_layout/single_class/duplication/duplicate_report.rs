@@ -13,8 +13,8 @@ pub(super) struct DuplicateReport<'d> {
 impl<'d> DuplicateReport<'d> {
     const CODE: u16 = 1315;
     const FEATURE: &'static str = "duplication.block";
-    const TAC_OPT_OUT: &'static str = "`tac.duplication.check` in client/manifest.json";
-    const YON_OPT_OUT: &'static str = "`duplication.check` in server/application.json";
+    const CLIENT_OPT_OUT: &'static str = "`tac.duplication.check` in client/manifest.json";
+    const SERVER_OPT_OUT: &'static str = "`duplication.check` in server/application.json";
 
     pub(super) fn new(duplicate: &'d Duplicate, sources: &'d [ProjectSource]) -> Self {
         let source = sources
@@ -60,7 +60,7 @@ impl<'d> DuplicateReport<'d> {
         let realm = self.source.map_or("server", ProjectSource::realm);
         let extension = self.source.map_or("", ProjectSource::extension);
         let client = usize::from(realm == "client");
-        let opt_out = [Self::YON_OPT_OUT, Self::TAC_OPT_OUT][client];
+        let opt_out = [Self::SERVER_OPT_OUT, Self::CLIENT_OPT_OUT][client];
         let folder = [
             "server/utils",
             crate::annotation_layout::UtilityLayout::CLIENT_ROOT,

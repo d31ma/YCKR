@@ -4,6 +4,6 @@ pub enum ViewKind {
 }
 
 impl ViewKind {
-    pub(super) const TAC_FILE_NAME: &'static str = "tac.html";
-    pub(super) const TAC_STEM: &'static str = "tac.";
+    pub(super) const CLIENT_FILE_NAME: &'static str = "tac.html";
+    pub(super) const CLIENT_STEM: &'static str = "tac.";
 }

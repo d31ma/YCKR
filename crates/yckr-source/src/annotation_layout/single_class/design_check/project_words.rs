@@ -12,14 +12,14 @@ pub(super) struct ProjectWords {
 impl ProjectWords {
     const MANIFEST: &'static str = "client/manifest.json";
     const APPLICATION: &'static str = "server/application.json";
-    const TAC_POINTER: &'static str = "/tac/names/words";
-    const YON_POINTER: &'static str = "/names/words";
+    const CLIENT_POINTER: &'static str = "/tac/names/words";
+    const SERVER_POINTER: &'static str = "/names/words";
     const CLIENT_PREFIX: &'static str = "client/";
 
     pub(super) fn read(project: &Dir) -> Self {
         Self {
-            tac: Self::listed(project, Self::MANIFEST, Self::TAC_POINTER),
-            yon: Self::listed(project, Self::APPLICATION, Self::YON_POINTER),
+            tac: Self::listed(project, Self::MANIFEST, Self::CLIENT_POINTER),
+            yon: Self::listed(project, Self::APPLICATION, Self::SERVER_POINTER),
         }
     }
 

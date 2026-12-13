@@ -6,22 +6,12 @@ pub enum NameRefusal {
 
 impl NameRefusal {
     const MAX_NAME_BYTES: usize = 128;
-    const RESERVED: [&'static str; 13] = [
-        "YON_HOST",
-        "YON_HOSTNAME",
-        "YON_PORT",
-        "YON_ISOLATION",
-        "YON_SKIP_BUNDLE",
+    const RESERVED: [&'static str; 4] = [
         "KYCKR_APPLICATION_JSON",
         "KYCKR_RESOURCE_ENDPOINT",
         "KYCKR_RESOURCE_TOKEN",
         "KYCKR_HANDLER_PROTOCOL",
-        "YON_JAVASCRIPT_RUNTIME",
-        "YON_PYTHON_RUNTIME",
-        "YON_RUBY_RUNTIME",
-        "YON_SERVER",
     ];
-    const RESERVED_PREFIXES: [&'static str; 2] = ["YON_FIRECRACKER_", "YON_SERVER_"];
     const NAME_BYTES: &'static [u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_";
 
     pub fn of(name: &str) -> Option<Self> {
@@ -57,9 +47,6 @@ impl NameRefusal {
     }
 
     fn is_reserved_name(name: &str) -> bool {
-        let prefixed = Self::RESERVED_PREFIXES
-            .iter()
-            .any(|prefix| name.starts_with(prefix));
-        [Self::RESERVED.contains(&name), prefixed].contains(&true)
+        Self::RESERVED.contains(&name)
     }
 }

@@ -32,8 +32,8 @@ impl Rule {
             meaning,
             targets,
             arguments: Arguments::Optional,
-            tac: AnnotationRules::TAC_BEHAVIOR,
-            yon: AnnotationRules::YON_BEHAVIOR,
+            tac: AnnotationRules::CLIENT_BEHAVIOR,
+            yon: AnnotationRules::SERVER_BEHAVIOR,
             instance: false,
             with: &[],
             clashes: &[],
@@ -174,47 +174,47 @@ impl Rule {
 
 pub struct AnnotationRules;
 impl AnnotationRules {
-    pub const YON_BEHAVIOR: &'static [&'static str] = &[
+    pub const SERVER_BEHAVIOR: &'static [&'static str] = &[
         "js", "ts", "py", "php", "java", "groovy", "kt", "cs", "fs", "rs", "dart", "go", "rb",
         "lua",
     ];
-    pub const YON_ROLES: &'static [&'static str] = YON;
+    pub const SERVER_ROLES: &'static [&'static str] = YON;
 
-    pub const YON_CONTEXT: &'static [&'static str] = YON;
+    pub const SERVER_CONTEXT: &'static [&'static str] = YON;
 
-    pub const YON_ERRORS: &'static [&'static str] = YON;
+    pub const SERVER_ERRORS: &'static [&'static str] = YON;
 
-    pub const YON_CHECKS: &'static [&'static str] = YON;
+    pub const SERVER_CHECKS: &'static [&'static str] = YON;
 
-    pub const YON_POLICIES: &'static [&'static str] = YON;
+    pub const SERVER_POLICIES: &'static [&'static str] = YON;
 
-    pub const YON_OUTBOUND: &'static [&'static str] = YON;
+    pub const SERVER_OUTBOUND: &'static [&'static str] = YON;
 
-    pub const YON_SOCKET: &'static [&'static str] = YON;
+    pub const SERVER_SOCKET: &'static [&'static str] = YON;
 
-    pub const YON_TEST: &'static [&'static str] = YON;
+    pub const SERVER_TEST: &'static [&'static str] = YON;
 
-    pub const TAC_ROLE: &'static [&'static str] = TAC;
-    pub const TAC_REMOTE: &'static [&'static str] = TAC;
-    pub const TAC_BEHAVIOR: &'static [&'static str] = &[
+    pub const CLIENT_ROLE: &'static [&'static str] = TAC;
+    pub const CLIENT_REMOTE: &'static [&'static str] = TAC;
+    pub const CLIENT_BEHAVIOR: &'static [&'static str] = &[
         "js", "ts", "rs", "cs", "dart", "go", "swift", "kt", "rb", "py", "lua", "java", "fs",
     ];
-    pub const TAC_CONTEXT: &'static [&'static str] = Self::TAC_BEHAVIOR_AND_CPP;
-    pub const TAC_FAKE: &'static [&'static str] = &[
+    pub const CLIENT_CONTEXT: &'static [&'static str] = Self::CLIENT_BEHAVIOR_AND_CPP;
+    pub const CLIENT_FAKE: &'static [&'static str] = &[
         "js", "ts", "rs", "cs", "dart", "go", "swift", "kt", "rb", "py", "hpp", "lua", "java", "fs",
     ];
-    pub const TAC_BEHAVIOR_AND_CPP: &'static [&'static str] = Self::TAC_FAKE;
-    pub const TAC_ADAPTER_AND_CPP: &'static [&'static str] = TAC;
-    pub const TAC_STORED_STATE: &'static [&'static str] = Self::TAC_ADAPTER_AND_CPP;
-    pub const TAC_HELPER: &'static [&'static str] = TAC;
-    pub const TAC_NEEDS_ALL: &'static [&'static str] = &[
+    pub const CLIENT_BEHAVIOR_AND_CPP: &'static [&'static str] = Self::CLIENT_FAKE;
+    pub const CLIENT_ADAPTER_AND_CPP: &'static [&'static str] = TAC;
+    pub const CLIENT_STORED_STATE: &'static [&'static str] = Self::CLIENT_ADAPTER_AND_CPP;
+    pub const CLIENT_HELPER: &'static [&'static str] = TAC;
+    pub const CLIENT_NEEDS_ALL: &'static [&'static str] = &[
         "js", "ts", "rs", "cs", "dart", "go", "swift", "kt", "rb", "java", "lua", "py", "hpp", "fs",
     ];
-    pub const YON_BACKGROUND: &'static [&'static str] = Self::YON_ROLES;
-    pub const TAC_STREAM: &'static [&'static str] = &[
+    pub const SERVER_BACKGROUND: &'static [&'static str] = Self::SERVER_ROLES;
+    pub const CLIENT_STREAM: &'static [&'static str] = &[
         "js", "ts", "go", "rb", "rs", "dart", "swift", "kt", "cs", "lua", "py", "hpp", "fs", "java",
     ];
-    pub const TAC_VALUE_SOURCE: &'static [&'static str] = &[
+    pub const CLIENT_VALUE_SOURCE: &'static [&'static str] = &[
         "js", "ts", "rs", "kt", "cs", "go", "rb", "dart", "swift", "lua", "hpp", "py", "java", "fs",
     ];
     pub const NOWHERE: &'static [&'static str] = &[];
@@ -282,14 +282,14 @@ impl AnnotationRules {
             "marks a test class and names the TestSetup class it runs with",
         )
         .needs_arguments()
-        .reach(TAC, Self::YON_TEST),
+        .reach(TAC, Self::SERVER_TEST),
         Rule::new(
             "TestSetup",
             Self::TYPE,
             "marks the class that prepares the objects a test uses",
         )
         .bare()
-        .reach(TAC, Self::YON_TEST),
+        .reach(TAC, Self::SERVER_TEST),
         Rule::new(
             "Fake",
             Self::FIELD,
@@ -297,7 +297,7 @@ impl AnnotationRules {
         )
         .bare()
         .class_needs(Self::TEST_CLASSES)
-        .reach(Self::TAC_FAKE, Self::YON_TEST),
+        .reach(Self::CLIENT_FAKE, Self::SERVER_TEST),
         Rule::new(
             "ValueSource",
             Self::METHOD,
@@ -305,7 +305,7 @@ impl AnnotationRules {
         )
         .needs_arguments()
         .instance()
-        .reach(Self::TAC_VALUE_SOURCE, Self::YON_TEST)
+        .reach(Self::CLIENT_VALUE_SOURCE, Self::SERVER_TEST)
         .class_needs(Self::TEST_CLASSES),
         Rule::new(
             "UseProfiles",
@@ -313,14 +313,14 @@ impl AnnotationRules {
             "turns on the named profiles while this test runs",
         )
         .needs_arguments()
-        .reach(Self::TAC_CONTEXT, Self::YON_TEST)
+        .reach(Self::CLIENT_CONTEXT, Self::SERVER_TEST)
         .class_needs(Self::TEST_CLASSES),
         Rule::new(
             "TestSettings",
             Self::TYPE,
             "sets setting values while this test runs",
         )
-        .reach(Self::TAC_CONTEXT, Self::YON_TEST)
+        .reach(Self::CLIENT_CONTEXT, Self::SERVER_TEST)
         .needs_arguments()
         .class_needs(Self::TEST_CLASSES),
         Rule::new(
@@ -329,7 +329,7 @@ impl AnnotationRules {
             "builds new objects for every test instead of sharing them",
         )
         .bare()
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_TEST)
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_TEST)
         .class_needs(Self::TEST_CLASSES),
         Rule::retired(
             "Client",
@@ -342,7 +342,7 @@ impl AnnotationRules {
             "marks the field that identifies each saved record",
         )
         .bare()
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_POLICIES)
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_POLICIES)
         .class_needs(&["Entity"]),
         Rule::new(
             "Service",
@@ -350,21 +350,21 @@ impl AnnotationRules {
             "marks a class that other classes can use",
         )
         .bare()
-        .reach(Self::TAC_ROLE, Self::YON_ROLES),
+        .reach(Self::CLIENT_ROLE, Self::SERVER_ROLES),
         Rule::new(
             "Lifetime",
             Self::TYPE,
             "says how long one object of this class lives",
         )
         .needs_arguments()
-        .reach(TAC, Self::YON_ROLES),
+        .reach(TAC, Self::SERVER_ROLES),
         Rule::new(
             "Delegate",
             Self::TYPE,
             "marks a class that services use for part of their work",
         )
         .bare()
-        .reach(Self::TAC_HELPER, Self::YON_ROLES)
+        .reach(Self::CLIENT_HELPER, Self::SERVER_ROLES)
         .advice(Self::HELPER_ADVICE),
         Rule::new(
             "Converter",
@@ -372,19 +372,19 @@ impl AnnotationRules {
             "marks a class whose methods copy one model into another",
         )
         .bare()
-        .reach(TAC, Self::YON_CHECKS),
+        .reach(TAC, Self::SERVER_CHECKS),
         Rule::new(
             "Convert",
             Self::METHOD,
             "copies the fields of one model into a new model",
         )
-        .reach(TAC, Self::YON_CHECKS),
+        .reach(TAC, Self::SERVER_CHECKS),
         Rule::new(
             "Needs",
             Self::FIELD_OR_TYPE,
             "asks yckr to supply an object that this class uses",
         )
-        .reach(TAC, Self::YON_ROLES)
+        .reach(TAC, Self::SERVER_ROLES)
         .refuses_nullable(),
         Rule::new(
             "Named",
@@ -392,14 +392,14 @@ impl AnnotationRules {
             "chooses which object fills a Needs field when there are several",
         )
         .needs_arguments()
-        .reach(TAC, Self::YON_ROLES)
+        .reach(TAC, Self::SERVER_ROLES)
         .with(&["Needs"]),
         Rule::new(
             "Setup",
             Self::TYPE,
             "marks a class that builds and configures shared objects",
         )
-        .reach(Self::TAC_CONTEXT, Self::YON_CONTEXT)
+        .reach(Self::CLIENT_CONTEXT, Self::SERVER_CONTEXT)
         .bare(),
         Rule::new(
             "Description",
@@ -407,14 +407,14 @@ impl AnnotationRules {
             "gives the class a short description for tools and documents",
         )
         .needs_arguments()
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_ROLES),
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_ROLES),
         Rule::new(
             "Schedule",
             Self::TYPE,
             "runs this worker again and again after a fixed delay",
         )
         .needs_arguments()
-        .reach(Self::NOWHERE, Self::YON_ROLES)
+        .reach(Self::NOWHERE, Self::SERVER_ROLES)
         .code(1502),
         Rule::new(
             "NeedsAll",
@@ -422,7 +422,7 @@ impl AnnotationRules {
             "requires every field that has no initial value: collaborators are injected and the other fields come from the component's props",
         )
         .bare()
-        .reach(Self::TAC_NEEDS_ALL, Self::YON_ROLES)
+        .reach(Self::CLIENT_NEEDS_ALL, Self::SERVER_ROLES)
         .advice(Self::RUBY_NEEDS_ADVICE)
         .refuses_constructor()
         .refuses_nullable()
@@ -433,7 +433,7 @@ impl AnnotationRules {
             "keeps this field in the browser's localStorage, so its value comes back after a reload and in later visits on this device",
         )
         .bare()
-        .reach(Self::TAC_STORED_STATE, Self::NOWHERE)
+        .reach(Self::CLIENT_STORED_STATE, Self::NOWHERE)
         .clashes(&["SessionState", "Needs"]),
         Rule::new(
             "SessionState",
@@ -441,7 +441,7 @@ impl AnnotationRules {
             "keeps this field in the browser's sessionStorage, so its value comes back after a reload in the same tab",
         )
         .bare()
-        .reach(Self::TAC_STORED_STATE, Self::NOWHERE)
+        .reach(Self::CLIENT_STORED_STATE, Self::NOWHERE)
         .clashes(&["LocalState", "Needs"]),
         Rule::new(
             "CacheSettings",
@@ -449,7 +449,7 @@ impl AnnotationRules {
             "names the cache that this class's Cached methods use, and sets its limits",
         )
         .needs_arguments()
-        .reach(Self::TAC_ADAPTER_AND_CPP, Self::YON_POLICIES),
+        .reach(Self::CLIENT_ADAPTER_AND_CPP, Self::SERVER_POLICIES),
         Rule::new(
             "Cached",
             Self::METHOD,
@@ -457,7 +457,7 @@ impl AnnotationRules {
         )
         .bare()
         .instance()
-        .reach(Self::TAC_ADAPTER_AND_CPP, Self::YON_POLICIES)
+        .reach(Self::CLIENT_ADAPTER_AND_CPP, Self::SERVER_POLICIES)
         .clashes(Self::CACHE_CHANGES)
         .class_needs(&["CacheSettings"]),
         Rule::new(
@@ -466,7 +466,7 @@ impl AnnotationRules {
             "makes this argument part of the key of a cached answer",
         )
         .bare()
-        .reach(Self::TAC_ADAPTER_AND_CPP, Self::YON_POLICIES),
+        .reach(Self::CLIENT_ADAPTER_AND_CPP, Self::SERVER_POLICIES),
         Rule::new(
             "ClearCache",
             Self::METHOD,
@@ -474,7 +474,7 @@ impl AnnotationRules {
         )
         .needs_arguments()
         .instance()
-        .reach(Self::TAC_ADAPTER_AND_CPP, Self::YON_POLICIES)
+        .reach(Self::CLIENT_ADAPTER_AND_CPP, Self::SERVER_POLICIES)
         .clashes(Self::CACHE_CHANGES),
         Rule::new(
             "UpdateCache",
@@ -483,51 +483,51 @@ impl AnnotationRules {
         )
         .needs_arguments()
         .instance()
-        .reach(Self::TAC_ADAPTER_AND_CPP, Self::YON_POLICIES)
+        .reach(Self::CLIENT_ADAPTER_AND_CPP, Self::SERVER_POLICIES)
         .clashes(Self::CACHE_CHANGES),
         Rule::new(
             "PageDefaults",
             Self::PARAMETER,
             "gives the page size and sort order that a page argument uses when the caller leaves them out",
         )
-        .reach(Self::TAC_ADAPTER_AND_CPP, Self::YON_POLICIES),
+        .reach(Self::CLIENT_ADAPTER_AND_CPP, Self::SERVER_POLICIES),
         Rule::new("Retry", Self::METHOD, "runs the method again when it fails")
             .instance()
-            .reach(Self::TAC_ADAPTER_AND_CPP, Self::YON_POLICIES),
+            .reach(Self::CLIENT_ADAPTER_AND_CPP, Self::SERVER_POLICIES),
         Rule::new(
             "MaxAtOnce",
             Self::METHOD,
             "limits how many calls of this method run at the same time",
         )
         .instance()
-        .reach(Self::TAC_ADAPTER_AND_CPP, Self::YON_POLICIES),
+        .reach(Self::CLIENT_ADAPTER_AND_CPP, Self::SERVER_POLICIES),
         Rule::new(
             "AllOrNothing",
             Self::METHOD,
             "saves all of the method's changes, or none of them when it fails",
         )
         .instance()
-        .reach(Self::TAC_ADAPTER_AND_CPP, Self::YON_POLICIES),
+        .reach(Self::CLIENT_ADAPTER_AND_CPP, Self::SERVER_POLICIES),
         Rule::new(
             "Entity",
             Self::TYPE,
             "marks a model that is saved as a record",
         )
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_POLICIES),
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_POLICIES),
         Rule::new(
             "Topic",
             Self::TYPE,
             "sends each published event of this model to the listeners in every Yon language and in open pages",
         )
         .bare()
-        .reach(TAC, Self::YON_OUTBOUND),
+        .reach(TAC, Self::SERVER_OUTBOUND),
         Rule::new(
             "Table",
             Self::TYPE,
             "names the table that stores this Entity",
         )
         .needs_arguments()
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_POLICIES)
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_POLICIES)
         .class_needs(&["Entity"]),
         Rule::retired(
             "WebCall",
@@ -541,19 +541,19 @@ impl AnnotationRules {
         )
         .needs_arguments()
         .instance()
-        .reach(Self::NOWHERE, Self::YON_OUTBOUND),
+        .reach(Self::NOWHERE, Self::SERVER_OUTBOUND),
         Rule::new(
             "Store",
             Self::TYPE,
             "marks a class that saves and finds records",
         )
-        .reach(Self::TAC_ADAPTER_AND_CPP, Self::YON_POLICIES),
+        .reach(Self::CLIENT_ADAPTER_AND_CPP, Self::SERVER_POLICIES),
         Rule::new(
             "Query",
             Self::METHOD,
             "turns an empty method into a query of the Store's records",
         )
-        .reach(Self::TAC_ADAPTER_AND_CPP, Self::YON_POLICIES)
+        .reach(Self::CLIENT_ADAPTER_AND_CPP, Self::SERVER_POLICIES)
         .instance()
         .class_needs(&["Store"]),
         Rule::new(
@@ -562,13 +562,13 @@ impl AnnotationRules {
             "fills the class's fields from the settings whose names share a prefix",
         )
         .needs_arguments()
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_CONTEXT),
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_CONTEXT),
         Rule::new(
             "WhenProfile",
             Self::TYPE,
             "uses this Setup only when one of the named profiles is on",
         )
-        .reach(Self::TAC_CONTEXT, Self::YON_CONTEXT)
+        .reach(Self::CLIENT_CONTEXT, Self::SERVER_CONTEXT)
         .needs_arguments()
         .class_needs(Self::SETUP_CLASSES),
         Rule::new(
@@ -576,7 +576,7 @@ impl AnnotationRules {
             Self::TYPE,
             "uses this Setup only when a setting has the given value",
         )
-        .reach(Self::TAC_CONTEXT, Self::YON_CONTEXT)
+        .reach(Self::CLIENT_CONTEXT, Self::SERVER_CONTEXT)
         .needs_arguments()
         .class_needs(Self::SETUP_CLASSES),
         Rule::new(
@@ -585,54 +585,54 @@ impl AnnotationRules {
             "fills this field with one setting value",
         )
         .needs_arguments()
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_CONTEXT),
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_CONTEXT),
         Rule::new(
             "Checked",
             Self::TYPE,
             "marks a model whose fields are checked before a method uses it",
         )
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_CHECKS)
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_CHECKS)
         .bare(),
         Rule::new(
             "Check",
             Self::PARAMETER,
             "checks the fields of this argument before the method runs",
         )
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_CHECKS),
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_CHECKS),
         Rule::new(
             "Required",
             Self::FIELD,
             "refuses a value when this field is missing",
         )
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_CHECKS)
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_CHECKS)
         .bare(),
         Rule::new(
             "NotEmpty",
             Self::FIELD,
             "refuses a value when this field is empty",
         )
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_CHECKS)
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_CHECKS)
         .bare(),
         Rule::new(
             "Length",
             Self::FIELD,
             "limits how long the text or list in this field may be",
         )
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_CHECKS)
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_CHECKS)
         .needs_arguments(),
         Rule::new(
             "Min",
             Self::FIELD,
             "refuses a number in this field that is below the given value",
         )
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_CHECKS)
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_CHECKS)
         .needs_arguments(),
         Rule::new(
             "Max",
             Self::FIELD,
             "refuses a number in this field that is above the given value",
         )
-        .reach(Self::TAC_BEHAVIOR_AND_CPP, Self::YON_CHECKS)
+        .reach(Self::CLIENT_BEHAVIOR_AND_CPP, Self::SERVER_CHECKS)
         .needs_arguments(),
         Rule::new(
             "OnEvent",
@@ -640,7 +640,7 @@ impl AnnotationRules {
             "runs the method when an event of its parameter's type is published",
         )
         .instance()
-        .reach(TAC, Self::YON_ROLES)
+        .reach(TAC, Self::SERVER_ROLES)
         .clashes(Self::LIFECYCLE),
         Rule::new(
             "OnStart",
@@ -649,7 +649,7 @@ impl AnnotationRules {
         )
         .bare()
         .instance()
-        .reach(TAC, Self::YON_ROLES)
+        .reach(TAC, Self::SERVER_ROLES)
         .clashes(Self::LIFECYCLE),
         Rule::new(
             "OnStop",
@@ -658,7 +658,7 @@ impl AnnotationRules {
         )
         .bare()
         .instance()
-        .reach(TAC, Self::YON_ROLES)
+        .reach(TAC, Self::SERVER_ROLES)
         .clashes(Self::LIFECYCLE),
         Rule::retired(
             "Resource",
@@ -671,7 +671,7 @@ impl AnnotationRules {
             "sets when this listener runs compared with the other listeners of the event",
         )
         .needs_arguments()
-        .reach(TAC, Self::YON_ROLES)
+        .reach(TAC, Self::SERVER_ROLES)
         .with(&["OnEvent"]),
         Rule::new(
             "InBackground",
@@ -679,7 +679,7 @@ impl AnnotationRules {
             "runs this listener without making the publisher wait",
         )
         .bare()
-        .reach(TAC, Self::YON_BACKGROUND)
+        .reach(TAC, Self::SERVER_BACKGROUND)
         .with(&["OnEvent"])
         .advice("InBackground listeners require a Yon language that defers them."),
         Rule::retired(
@@ -699,7 +699,7 @@ impl AnnotationRules {
             Self::TYPE,
             "marks a class whose methods answer the errors of controllers",
         )
-        .reach(Self::NOWHERE, Self::YON_ERRORS)
+        .reach(Self::NOWHERE, Self::SERVER_ERRORS)
         .code(2015),
         Rule::new(
             "HandlesError",
@@ -707,7 +707,7 @@ impl AnnotationRules {
             "answers one kind of error with an HTTP response",
         )
         .bare()
-        .reach(Self::NOWHERE, Self::YON_ERRORS)
+        .reach(Self::NOWHERE, Self::SERVER_ERRORS)
         .class_needs(&["ErrorHandler"])
         .code(2015),
         Rule::route_verb("GetRoute", "means this method answers GET requests"),
@@ -721,7 +721,7 @@ impl AnnotationRules {
             "sets the HTTP status of a normal answer",
         )
         .needs_arguments()
-        .reach(Self::NOWHERE, Self::YON_ERRORS)
+        .reach(Self::NOWHERE, Self::SERVER_ERRORS)
         .with(Self::ANSWERS)
         .code(2015),
         Rule::route_parameter("FromPath", "fills this argument from a path variable, such as {id}"),
@@ -741,7 +741,7 @@ impl AnnotationRules {
             Self::TYPE,
             "marks a class that sends HTTP requests and gives the path they start with",
         )
-        .reach(Self::TAC_REMOTE, Self::YON_OUTBOUND),
+        .reach(Self::CLIENT_REMOTE, Self::SERVER_OUTBOUND),
         Rule::request_verb("GetRequest", "means calling this method sends a GET request"),
         Rule::request_verb("PostRequest", "means calling this method sends a POST request"),
         Rule::request_verb("PutRequest", "means calling this method sends a PUT request"),
@@ -759,7 +759,7 @@ impl AnnotationRules {
         )
         .request()
         .instance()
-        .reach(Self::TAC_STREAM, Self::NOWHERE)
+        .reach(Self::CLIENT_STREAM, Self::NOWHERE)
         .advice("The browser's JavaScript holds the stream, so write the @StreamRequest client in JavaScript, TypeScript, Go, Ruby, Rust, Dart, Swift, Kotlin, Java, C#, Lua, Python, F# or C++. Each message is also published as a typed event, so a service in any Tac language receives it with @OnEvent on a method whose parameter is the message model"),
         Rule::new(
             "StreamRoute",
@@ -767,7 +767,7 @@ impl AnnotationRules {
             "means this method answers GET requests with a stream of server-sent events",
         )
         .route()
-        .reach(Self::NOWHERE, Self::YON_SOCKET),
+        .reach(Self::NOWHERE, Self::SERVER_SOCKET),
         Rule::new(
             "SocketRequest",
             Self::METHOD,
@@ -775,14 +775,14 @@ impl AnnotationRules {
         )
         .request()
         .instance()
-        .reach(Self::TAC_STREAM, Self::NOWHERE)
+        .reach(Self::CLIENT_STREAM, Self::NOWHERE)
         .advice("The browser's JavaScript holds the socket, so write the @SocketRequest client in JavaScript, TypeScript, Go, Ruby, Rust, Dart, Swift, Kotlin, Java, C#, Lua, Python, F# or C++. Each message is also published as a typed event, so a service in any Tac language receives it with @OnEvent on a method whose parameter is the message model"),
         Rule::new(
             "SocketRoute",
             Self::TYPE,
             "marks a controller that keeps a WebSocket connection open and gives its path",
         )
-        .reach(Self::NOWHERE, Self::YON_SOCKET)
+        .reach(Self::NOWHERE, Self::SERVER_SOCKET)
         .clashes(&["RequestRoute"])
         .advice(Self::SOCKET_ADVICE)
         .code(2015),
@@ -840,7 +840,7 @@ impl AnnotationRules {
             "marks the one class that reads the request and says who is signed in and which roles they have",
         )
         .bare()
-        .reach(Self::NOWHERE, Self::YON_ERRORS)
+        .reach(Self::NOWHERE, Self::SERVER_ERRORS)
         .clashes(&["RequestRoute", "SocketRoute", "ErrorHandler"])
         .advice("Put the one @IdentityProvider class in server/controllers/<Name>IdentityProvider.<ext>, with one method identify(request)")
         .code(2015),
@@ -921,7 +921,7 @@ impl Rule {
         Self {
             arguments: Arguments::None,
             tac: AnnotationRules::NOWHERE,
-            yon: AnnotationRules::YON_SOCKET,
+            yon: AnnotationRules::SERVER_SOCKET,
             instance: true,
             clashes: AnnotationRules::SOCKET_EVENTS,
             class_needs: &["SocketRoute"],
@@ -933,8 +933,8 @@ impl Rule {
 
     pub const fn request(self) -> Self {
         Self {
-            tac: AnnotationRules::TAC_REMOTE,
-            yon: AnnotationRules::YON_OUTBOUND,
+            tac: AnnotationRules::CLIENT_REMOTE,
+            yon: AnnotationRules::SERVER_OUTBOUND,
             clashes: AnnotationRules::HTTP_METHODS,
             class_needs: &["HTTPClient"],
             ..self
@@ -954,8 +954,8 @@ impl Rule {
 
     pub const fn request_part(self) -> Self {
         Self {
-            tac: AnnotationRules::TAC_REMOTE,
-            yon: AnnotationRules::YON_OUTBOUND,
+            tac: AnnotationRules::CLIENT_REMOTE,
+            yon: AnnotationRules::SERVER_OUTBOUND,
             clashes: AnnotationRules::REQUEST_PARTS,
             class_needs: &["HTTPClient"],
             ..self

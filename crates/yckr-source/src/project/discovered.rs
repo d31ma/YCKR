@@ -116,7 +116,7 @@ impl Discovered {
     fn add_page(&mut self, context: &SnapshotContext<'_>, file: &CapturedFile) {
         match file.relative.file_name().and_then(OsStr::to_str) {
             None => self.diagnostics.push(Self::not_unicode()),
-            Some(name) if name == ViewKind::TAC_FILE_NAME => self.add_view(context, file),
+            Some(name) if name == ViewKind::CLIENT_FILE_NAME => self.add_view(context, file),
             Some(name) if Self::is_stylesheet(&file.relative) => {
                 self.diagnostics
                     .push(Self::companion_beside_page(&file.relative, name));
@@ -126,7 +126,7 @@ impl Discovered {
                     .push(Self::companion_beside_page(&file.relative, name));
             }
             Some(name)
-                if name.starts_with(ViewKind::TAC_STEM)
+                if name.starts_with(ViewKind::CLIENT_STEM)
                     && !RoleSource::is_module_manifest(name) =>
             {
                 self.diagnostics
@@ -143,7 +143,7 @@ impl Discovered {
     }
 
     fn add_view(&mut self, context: &SnapshotContext<'_>, file: &CapturedFile) {
-        let route = ViewRoute::of(&file.relative, Path::new(ProjectDiscovery::TAC_ROOT))
+        let route = ViewRoute::of(&file.relative, Path::new(ProjectDiscovery::CLIENT_ROOT))
             .map_err(|failure| self.diagnostics.extend_from_slice(failure.diagnostics()));
         let view = ViewSource {
             source_path: file.portable(),
