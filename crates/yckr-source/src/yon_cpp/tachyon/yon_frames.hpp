@@ -19,17 +19,17 @@ public:
     }
 
     static bool enabled() {
-        const char* value = std::getenv("YON_RESOURCE_FRAMES");
+        const char* value = std::getenv("KYCKR_RESOURCE_FRAMES");
         return value != nullptr && std::string(value) == "1";
     }
 
     static bool framed() {
-        const char* value = std::getenv("YON_SOCKET_FRAMES");
+        const char* value = std::getenv("KYCKR_SOCKET_FRAMES");
         return value != nullptr && std::string(value) == "1";
     }
 
     static bool warm() {
-        const char* value = std::getenv("YON_HANDLER_WARM");
+        const char* value = std::getenv("KYCKR_HANDLER_WARM");
         return value != nullptr && std::string(value) == "1";
     }
 
