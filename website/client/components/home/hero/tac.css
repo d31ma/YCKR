@@ -1,0 +1,52 @@
+@layer brand {
+a:focus-visible {
+  outline: 3px solid var(--w-primary);
+  outline-offset: 3px;
+}
+
+.yckr-band {
+  padding-block: var(--section-space);
+}
+
+.yckr-hero {
+  text-align: center;
+}
+
+.yckr-hero h1 {
+  margin: .5rem 0 0;
+  font-size: var(--step-hero);
+  line-height: 1.15;
+  background: var(--site-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.yckr-eyebrow {
+  display: inline-block;
+  font-size: var(--step-sm);
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--w-primary);
+}
+
+.yckr-lead {
+  max-width: var(--text-measure);
+  margin: 1rem auto 0;
+  font-size: var(--step-lg);
+  color: var(--w-text-subtle);
+}
+
+.yckr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem;
+  margin-top: 1.5rem;
+}
+
+.yckr-actions .w-btn {
+  min-height: 44px;
+}
+}

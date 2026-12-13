@@ -1,0 +1,20 @@
+<footer class="yckr-footer">
+  <w-container size="xl">
+    <nav aria-label="Vyckr tools">
+      <ul class="yckr-footer__family">
+        <loop :for="tool of data.family.tools">
+          <li>
+            <logic :if="tool.id === data.site.id">
+              <span aria-current="true">{tool.name} (this site)</span>
+            </logic>
+            <logic :if="tool.id !== data.site.id">
+              <a :href="tool.href">{tool.name}</a>
+            </logic>
+          </li>
+        </loop>
+      </ul>
+    </nav>
+    <w-divider></w-divider>
+    <p>YCKR is part of Vyckr. <a href="https://github.com/d31ma/YCKR">YCKR on GitHub</a></p>
+  </w-container>
+</footer>

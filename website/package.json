@@ -3,9 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The YCKR marketing site: the hub for the Vyckr tools.",
+  "description": "The YCKR site at yckr.dev, built with the kwyckr tool on the Vyckr family parts and DuVay.",
   "scripts": {
     "build": "node scripts/build-site.mjs",
+    "duvay": "node scripts/build-duvay.mjs",
     "test": "node --test test/site.test.mjs"
   }
 }

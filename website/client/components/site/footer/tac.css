@@ -1,0 +1,38 @@
+@layer brand {
+a:focus-visible {
+  outline: 3px solid var(--w-primary);
+  outline-offset: 3px;
+}
+
+a {
+  color: var(--w-primary);
+}
+
+.yckr-footer {
+  padding-block: 2rem;
+  border-top: 1px solid var(--w-border);
+  color: var(--w-text-subtle);
+  font-size: var(--step-sm);
+}
+
+.yckr-footer__family {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin: 0 0 .75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.yckr-footer__family a,
+.yckr-footer__family span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.yckr-footer__family span {
+  color: var(--w-text);
+  font-weight: 600;
+}
+}

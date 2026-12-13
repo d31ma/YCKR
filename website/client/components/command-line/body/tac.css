@@ -1,0 +1,36 @@
+@layer brand {
+h1 {
+  margin: 0;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 1rem;
+  border: 1px solid var(--w-border);
+  border-radius: 12px;
+  background: var(--w-surface-container-low);
+}
+
+pre code {
+  overflow-wrap: normal;
+}
+
+table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: .5rem 1rem .5rem 0;
+  text-align: left;
+  border-bottom: 1px solid var(--w-divider);
+}
+}

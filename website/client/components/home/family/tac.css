@@ -1,0 +1,10 @@
+@layer brand {
+.yckr-band {
+  padding-block: var(--section-space);
+}
+
+.yckr-band--alt {
+  background: var(--w-surface-container-low);
+  border-block: 1px solid var(--w-border);
+}
+}

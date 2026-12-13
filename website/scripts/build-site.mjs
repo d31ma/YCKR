@@ -1,39 +1,41 @@
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { renderLayout } from "../src/layout.mjs";
-import { PAGES } from "../src/pages.mjs";
+import { spawnSync } from 'node:child_process'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const SITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CONFIG_FILE = path.join(SITE_ROOT, "site.config.json");
-const STYLE_FILE = path.join(SITE_ROOT, "src", "styles.css");
-const DEFAULT_OUTPUT = path.join(SITE_ROOT, "dist");
+export class SiteBuild {
+  /** @type {string} */
+  static WEBSITE = fileURLToPath(new URL('..', import.meta.url))
+  /** @type {string} */
+  static OUTPUT = 'dist/web'
+  /** @type {string} */
+  static TOOL_FLAG = '--kwyckr'
+  /** @type {string} */
+  static DEFAULT_TOOL = 'kwyckr'
 
-export async function loadConfig(configFile = CONFIG_FILE) {
-  return JSON.parse(await readFile(configFile, "utf8"));
-}
+  /** @param {string[]} argumentsList @returns {number} */
+  static run(argumentsList) {
+    const tool = SiteBuild.tool(argumentsList)
+    const result = spawnSync(tool, ['bundle', '.', '--out-dir', SiteBuild.OUTPUT], { cwd: SiteBuild.WEBSITE, stdio: 'inherit' })
+    return SiteBuild._exitCode(result)
+  }
 
-export async function buildSite(outputDirectory = DEFAULT_OUTPUT, configFile = CONFIG_FILE) {
-  const site = await loadConfig(configFile);
-  await rm(outputDirectory, { recursive: true, force: true });
-  await mkdir(outputDirectory, { recursive: true });
-  await writePages(site, outputDirectory);
-  await copyFile(STYLE_FILE, path.join(outputDirectory, "styles.css"));
-  return PAGES.map((page) => page.file);
-}
+  /** @param {string[]} argumentsList @returns {string} */
+  static tool(argumentsList) {
+    const position = argumentsList.indexOf(SiteBuild.TOOL_FLAG)
+    return SiteBuild._valueAfter(argumentsList, position)
+  }
 
-async function writePages(site, outputDirectory) {
-  for (const page of PAGES) {
-    const html = renderLayout(site, page, page.body(site));
-    await writeFile(path.join(outputDirectory, page.file), html, "utf8");
+  /** @param {string[]} argumentsList @param {number} position @returns {string} */
+  static _valueAfter(argumentsList, position) {
+    if (position < 0) return SiteBuild.DEFAULT_TOOL
+    return path.resolve(argumentsList[position + 1])
+  }
+
+  /** @param {import('node:child_process').SpawnSyncReturns<Buffer>} result @returns {number} */
+  static _exitCode(result) {
+    if (result.error) throw result.error
+    return result.status ?? 1
   }
 }
 
-async function runFromCommandLine() {
-  const files = await buildSite();
-  console.log(`built ${files.length} pages and styles.css into ${DEFAULT_OUTPUT}`);
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await runFromCommandLine();
-}
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = SiteBuild.run(process.argv.slice(2))

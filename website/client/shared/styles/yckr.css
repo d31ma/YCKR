@@ -1,0 +1,15 @@
+@layer brand {
+h1 {
+  font-size: var(--step-3xl);
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: var(--step-xl);
+}
+
+code {
+  font-family: var(--site-mono);
+  font-size: var(--inline-code-size);
+}
+}

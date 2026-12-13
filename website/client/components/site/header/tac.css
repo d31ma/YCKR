@@ -1,0 +1,73 @@
+@layer brand {
+a:focus-visible {
+  outline: 3px solid var(--w-primary);
+  outline-offset: 3px;
+}
+
+.yckr-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--w-app-bar-frosted);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--w-border);
+}
+
+.yckr-header__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem 1rem;
+  min-height: 60px;
+}
+
+.yckr-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: var(--step-lg);
+  color: var(--w-text);
+  text-decoration: none;
+}
+
+.yckr-brand__dot {
+  width: .875rem;
+  height: .875rem;
+  border-radius: 50%;
+  background: var(--site-gradient);
+}
+
+.yckr-brand small {
+  color: var(--w-text-subtle);
+  font-weight: 500;
+  font-size: var(--step-sm);
+}
+
+.yckr-nav {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.yckr-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 .7rem;
+  color: var(--w-text-subtle);
+  text-decoration: none;
+  font-size: var(--step-nav);
+  border-radius: 8px;
+}
+
+.yckr-nav a[aria-current] {
+  color: var(--w-primary);
+  font-weight: 600;
+}
+
+.yckr-nav a:hover {
+  color: var(--w-text);
+}
+}

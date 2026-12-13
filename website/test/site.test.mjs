@@ -1,209 +1,146 @@
-import { after, before, test } from "node:test";
-import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildSite, loadConfig } from "../scripts/build-site.mjs";
-import { PAGES } from "../src/pages.mjs";
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const SITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CONFIG_FILE = path.join(SITE_ROOT, "site.config.json");
-const OLD_NAME_PATTERN = /\b(tachyon|tac|yon)\b/i;
-const LOCAL_LINK_PATTERN = /href="([^"#:]+)"/g;
+const WEBSITE = fileURLToPath(new URL('..', import.meta.url))
+const OUTPUT = path.join(WEBSITE, 'dist/web')
+const CLIENT = path.join(WEBSITE, 'client')
+const ROUTES = { home: 'index.html', tools: 'tools/index.html', commandLine: 'command-line/index.html' }
+const REPOSITORY = 'https://github.com/d31ma/YCKR'
+const FAMILY_HOSTS = ['https://kw.yckr.dev', 'https://k.yckr.dev', 'https://b.yckr.dev']
 
-const state = {
-  outputDirectory: "",
-  site: null,
-  files: new Map(),
-};
+assert.ok(existsSync(OUTPUT), 'Build the site first: npm run build -- --kwyckr <path to kwyckr>')
 
-before(async () => {
-  state.outputDirectory = await mkdtemp(path.join(tmpdir(), "yckr-site-"));
-  state.site = await loadConfig(CONFIG_FILE);
-  await buildSite(state.outputDirectory, CONFIG_FILE);
-  state.files = await readTextFiles(state.outputDirectory);
-});
+const json = (file) => JSON.parse(readFileSync(path.join(CLIENT, file), 'utf8'))
+const page = (route) => readFileSync(path.join(OUTPUT, route), 'utf8')
+const plan = (route) => JSON.parse(page(route).match(/<script id="tachyon-view"[^>]*>([\s\S]*?)<\/script>/)[1])
+const collect = (node, found) => {
+  if (Array.isArray(node)) node.forEach((child) => collect(child, found))
+  if (node === null || typeof node !== 'object') return found
+  if (node.k === 'text') found.text.push(...node.parts.map((part) => part.value ?? ''))
+  for (const attribute of node.attributes ?? []) found.attributes.push(attribute)
+  Object.values(node).forEach((child) => collect(child, found))
+  return found
+}
+const strings = (route) => collect(plan(route).nodes, { text: [], attributes: [] })
+const visible = (route) => strings(route).text.join('')
+const hrefs = (route) => strings(route).attributes.filter((attribute) => attribute.name === 'href').map((attribute) => attribute.value)
+const shipped = (file) => JSON.parse(readFileSync(path.join(OUTPUT, file), 'utf8'))
+const products = json('shared/data/products.json')
+const family = json('shared/data/family.json')
 
-after(async () => {
-  await rm(state.outputDirectory, { recursive: true, force: true });
-});
+test('the build writes the three pages', () => {
+  for (const route of Object.values(ROUTES)) assert.ok(existsSync(path.join(OUTPUT, route)), route)
+})
 
-async function readTextFiles(directory) {
-  const names = await readdir(directory);
-  const entries = await Promise.all(
-    names.map(async (name) => [name, await readFile(path.join(directory, name), "utf8")]),
-  );
-  return new Map(entries);
+test('the home page says YCKR is the hub for all Vyckr tools', () => {
+  assert.match(visible(ROUTES.home), /YCKR is the hub for all Vyckr tools\./)
+})
+
+test('the built site ships the product and family data it renders', () => {
+  for (const name of ['products', 'family', 'site']) assert.deepEqual(shipped(`shared/data/${name}.json`), json(`shared/data/${name}.json`), name)
+  assert.equal(json('shared/data/site.json').id, 'yckr')
+})
+
+test('every product links to its repository over https', () => {
+  for (const product of products) assert.match(product.url, /^https:\/\/github\.com\/d31ma\//, product.name)
+})
+
+test('the repository link appears on every page', () => {
+  for (const route of Object.values(ROUTES)) assert.ok(hrefs(route).includes(REPOSITORY), route)
+})
+
+test('the home page shows the family strip and every page has it in the footer', () => {
+  assert.ok(JSON.stringify(plan(ROUTES.home)).includes('"name":"site-family"'))
+  for (const route of Object.values(ROUTES)) assert.ok(visible(route).includes('(this site)'), route)
+})
+
+test('the family data uses the yckr.dev names', () => {
+  assert.deepEqual(family.tools.map((tool) => tool.href), [...FAMILY_HOSTS, 'https://yckr.dev'])
+})
+
+test('the main navigation links every page', () => {
+  for (const route of Object.values(ROUTES)) {
+    for (const target of ['/', '/tools', '/command-line']) assert.ok(hrefs(route).includes(target), `${route} ${target}`)
+  }
+})
+
+test('no visible text names a retired product or command', () => {
+  for (const route of Object.values(ROUTES)) assert.doesNotMatch(visible(route), /\b(tachyon|tac|yon|ty|fylo|dyckr)\b/i, route)
+})
+
+test('no page or data names a host under del.ma', () => {
+  for (const route of Object.values(ROUTES)) assert.doesNotMatch(page(route), /del\.ma/, route)
+  assert.doesNotMatch(JSON.stringify([products, family]), /del\.ma/)
+})
+
+test('every yckr command on the command line page starts with --kw, --k or --b', () => {
+  const lines = visible(ROUTES.commandLine).split('\n').map((line) => line.trim())
+  const commands = lines.filter((line) => line.startsWith('yckr --') || line.startsWith('yckr '))
+  assert.ok(commands.length > 0)
+  for (const command of commands) assert.match(command, /^yckr --(kw|k|b) /, command)
+})
+
+test('every DuVay asset matches the sha256 pinned in PROVENANCE.json and the manifest', () => {
+  const provenance = json('shared/assets/duvay/PROVENANCE.json')
+  const manifest = json('manifest.json').tac
+  const sources = { ...manifest.scriptSources, ...manifest.styleSources }
+  for (const [asset, pin] of Object.entries(provenance.assets)) {
+    const bytes = readFileSync(path.join(CLIENT, asset))
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), pin.sha256, asset)
+    assert.equal(sources[asset].sha256, pin.sha256, `manifest ${asset}`)
+  }
+})
+
+test('DuVay is pinned to a full develop commit', () => {
+  assert.match(json('shared/assets/duvay/PROVENANCE.json').build.commit, /^[0-9a-f]{40}$/)
+})
+
+const LIGHT = { surface: '#f8faf9', white: '#ffffff' }
+const DARK = { surface: '#07090d', onPrimary: '#0b1a33' }
+
+const accent = () => {
+  const css = readFileSync(path.join(CLIENT, 'components/site/layout/tac.css'), 'utf8')
+  const block = css.match(/\[data-site="yckr"\] \{([^}]*)\}/)[1]
+  const pair = (name) => block.match(new RegExp(`--${name}: light-dark\\((#[0-9a-f]{6}), (#[0-9a-f]{6})\\)`)).slice(1)
+  return { primary: pair('w-primary'), onPrimary: pair('w-on-primary'), from: pair('site-from'), to: pair('site-to') }
 }
 
-function pageText(file) {
-  return state.files.get(file) ?? "";
+const channel = (pair) => {
+  const value = parseInt(pair, 16) / 255
+  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+}
+const luminance = (hex) => {
+  const [red, green, blue] = [1, 3, 5].map((offset) => channel(hex.slice(offset, offset + 2)))
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+const contrast = (first, second) => {
+  const [high, low] = [luminance(first), luminance(second)].sort((a, b) => b - a)
+  return (high + 0.05) / (low + 0.05)
 }
 
-test("the build writes every page and the stylesheet", () => {
-  for (const page of PAGES) {
-    assert.ok(state.files.has(page.file), `missing ${page.file}`);
-  }
-  assert.ok(state.files.has("styles.css"));
-});
+test('the blue accent is the approved one', () => {
+  assert.deepEqual(accent(), {
+    primary: ['#1e40af', '#93c5fd'],
+    onPrimary: ['#ffffff', '#0b1a33'],
+    from: ['#1d4ed8', '#60a5fa'],
+    to: ['#4338ca', '#818cf8'],
+  })
+})
 
-test("the home page says YCKR is the hub for all Vyckr tools", () => {
-  assert.match(pageText("index.html"), /YCKR is the hub for all Vyckr tools\./);
-});
+test('the blue accent meets WCAG AA in the light theme', () => {
+  const tokens = accent()
+  for (const background of Object.values(LIGHT)) assert.ok(contrast(tokens.primary[0], background) >= 4.5, background)
+  assert.ok(contrast(tokens.onPrimary[0], tokens.primary[0]) >= 4.5)
+  for (const stop of [tokens.from[0], tokens.to[0]]) assert.ok(contrast(stop, LIGHT.surface) >= 4.5, stop)
+})
 
-test("each product has a link on the home page", () => {
-  for (const product of state.site.products) {
-    assert.ok(pageText("index.html").includes(`href="${product.url}"`), product.name);
-  }
-});
-
-test("each product has a link on the tools page", () => {
-  for (const product of state.site.products) {
-    assert.ok(pageText("tools.html").includes(`href="${product.url}"`), product.name);
-  }
-});
-
-test("the repository link appears on every page", () => {
-  for (const page of PAGES) {
-    assert.ok(pageText(page.file).includes(`href="${state.site.repository}"`), page.file);
-  }
-});
-
-test("the product links use https", () => {
-  for (const product of state.site.products) {
-    assert.match(product.url, /^https:\/\//, product.name);
-  }
-});
-
-test("no page names the old products", () => {
-  for (const [name, text] of state.files) {
-    assert.doesNotMatch(text, OLD_NAME_PATTERN, name);
-  }
-});
-
-test("every local link points to a built file", () => {
-  for (const [name, text] of state.files) {
-    assert.deepEqual(missingLinks(name, text), [], name);
-  }
-});
-
-function missingLinks(name, text) {
-  const targets = [...text.matchAll(LOCAL_LINK_PATTERN)].map((match) => match[1]);
-  return targets.filter((target) => !state.files.has(target));
-}
-
-const RETIRED_COMMAND_PATTERN = /\b(ty|fylo)\b/i;
-const CODE_BLOCK_PATTERN = /<pre><code>([\s\S]*?)<\/code><\/pre>/g;
-const YCKR_COMMAND_PATTERN = /^yckr --(kw|k|b) /;
-const SCRIPT_OR_STYLE_PATTERN = /<(script|style)[\s\S]*?<\/\1>/gi;
-
-function visibleText(html) {
-  return html.replace(SCRIPT_OR_STYLE_PATTERN, " ").replace(/<[^>]+>/g, " ");
-}
-
-function codeLines(html) {
-  const blocks = [...html.matchAll(CODE_BLOCK_PATTERN)].map((match) => match[1]);
-  return blocks.flatMap((block) => block.split("\n")).map(decodeEntities);
-}
-
-function decodeEntities(text) {
-  return text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
-}
-
-test("no visible text names a ty or fylo command", () => {
-  for (const page of PAGES) {
-    assert.doesNotMatch(visibleText(pageText(page.file)), RETIRED_COMMAND_PATTERN, page.file);
-  }
-});
-
-test("every yckr command in a code block starts with --kw, --k or --b", () => {
-  for (const page of PAGES) {
-    const commands = codeLines(pageText(page.file)).filter((line) => line.startsWith("yckr"));
-    for (const command of commands) {
-      assert.match(command, YCKR_COMMAND_PATTERN, `${page.file}: ${command}`);
-    }
-  }
-});
-
-const CONTRAST_PAIRS = [
-  ["text", "bg"],
-  ["text", "surface"],
-  ["muted", "bg"],
-  ["muted", "surface"],
-  ["accent", "bg"],
-  ["accent", "surface"],
-  ["accent-text", "accent"],
-  ["focus", "bg"],
-  ["focus", "surface"],
-  ["hero-text", "hero-bg"],
-  ["hero-muted", "hero-bg"],
-  ["hero-accent", "hero-bg"],
-  ["hero-bg", "hero-accent"],
-];
-
-const THEME_NAMES = ["light", "dark", "dark-attribute"];
-
-test("the stylesheet defines the light, dark and forced-dark colour tokens", () => {
-  const themes = parseThemes(pageText("styles.css"));
-  for (const theme of THEME_NAMES) {
-    assert.ok(themes[theme], theme);
-    assert.ok(Object.keys(themes[theme]).length > 0, theme);
-  }
-});
-
-for (const theme of THEME_NAMES) {
-  test(`every text colour pair meets WCAG AA contrast in the ${theme} theme`, () => {
-    const tokens = parseThemes(pageText("styles.css"))[theme];
-    for (const [foreground, background] of CONTRAST_PAIRS) {
-      const ratio = contrastRatio(tokens[foreground], tokens[background]);
-      assert.ok(ratio >= 4.5, `${foreground} on ${background}: ${ratio.toFixed(2)}`);
-    }
-  });
-}
-
-test("every link and button has a visible focus style", () => {
-  assert.match(pageText("styles.css"), /a:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--color-focus\)/);
-});
-
-const RULE_PATTERN = /([^{}]+)\{([^{}]*)\}/g;
-const TOKEN_PATTERN = /--color-([a-z-]+):\s*(#[0-9a-fA-F]{6})\s*;/g;
-
-function parseThemes(css) {
-  const themes = { light: {}, dark: {}, "dark-attribute": {} };
-  for (const [, selector, body] of css.matchAll(RULE_PATTERN)) {
-    const tokens = parseTokens(body);
-    if (selector.trim() === ":root") {
-      themes.light = { ...themes.light, ...tokens };
-    } else if (selector.includes(":not(")) {
-      themes.dark = { ...themes.dark, ...tokens };
-    } else if (selector.includes('[data-theme="dark"]')) {
-      themes["dark-attribute"] = { ...themes["dark-attribute"], ...tokens };
-    }
-  }
-  return themes;
-}
-
-function parseTokens(body) {
-  const tokens = {};
-  for (const [, name, value] of body.matchAll(TOKEN_PATTERN)) {
-    tokens[name] = value;
-  }
-  return tokens;
-}
-
-function contrastRatio(first, second) {
-  const lighter = Math.max(relativeLuminance(first), relativeLuminance(second));
-  const darker = Math.min(relativeLuminance(first), relativeLuminance(second));
-  return (lighter + 0.05) / (darker + 0.05);
-}
-
-function relativeLuminance(hex) {
-  const channels = [1, 3, 5].map((offset) => channelValue(hex.slice(offset, offset + 2)));
-  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-}
-
-function channelValue(pair) {
-  const value = parseInt(pair, 16) / 255;
-  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-}
+test('the blue accent meets WCAG AA in the dark theme', () => {
+  const tokens = accent()
+  for (const background of Object.values(DARK)) assert.ok(contrast(tokens.primary[1], background) >= 4.5, background)
+  assert.ok(contrast(tokens.onPrimary[1], tokens.primary[1]) >= 4.5)
+  for (const stop of [tokens.from[1], tokens.to[1]]) assert.ok(contrast(stop, DARK.surface) >= 4.5, stop)
+})
