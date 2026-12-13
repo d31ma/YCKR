@@ -171,7 +171,7 @@ test('DuVay is pinned to a full develop commit', () => {
 })
 
 const LIGHT = { surface: '#f8faf9', white: '#ffffff' }
-const DARK = { surface: '#07090d', onPrimary: '#0b1a33' }
+const DARK = { surface: '#07090d', onPrimary: '#0b1530' }
 
 const accent = () => {
   const css = readFileSync(path.join(CLIENT, 'components/site/layout/tac.css'), 'utf8')
@@ -196,7 +196,7 @@ const contrast = (first, second) => {
 test('the blue accent is the approved one', () => {
   assert.deepEqual(accent(), {
     primary: ['#1e40af', '#93c5fd'],
-    onPrimary: ['#ffffff', '#0b1a33'],
+    onPrimary: ['#ffffff', '#0b1530'],
     from: ['#1d4ed8', '#60a5fa'],
     to: ['#4338ca', '#818cf8'],
   })
@@ -232,4 +232,15 @@ test('every page links the YCKR favicon and the social image', () => {
 test('the header shows the YCKR mark', () => {
   assert.ok(hrefs(ROUTES.home).includes('/'))
   assert.match(JSON.stringify(plan(ROUTES.home)), /"name":"src","value":"\/shared\/assets\/yckr-mark\.svg"/)
+})
+
+test('the site is pinned to the KWYCKR develop commit that holds the vy family strip', () => {
+  const pin = JSON.parse(readFileSync(path.join(CLIENT, '../kwyckr-pin.json'), 'utf8'))
+  assert.equal(pin.commit, '6c2f61c4648bb728e4848b76b3533520f7e7d02d')
+})
+
+test('the family strip is the vy-family-strip SDK component and its styles ship', () => {
+  assert.match(readFileSync(path.join(CLIENT, 'components/site/family/tac.html'), 'utf8'), /<vy-family-strip /)
+  assert.ok(json('manifest.json').tac.styles.includes('/shared/assets/duvay/vy-components.css'))
+  assert.ok(existsSync(path.join(OUTPUT, 'shared/assets/duvay/vy-components.css')))
 })

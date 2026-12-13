@@ -7,6 +7,11 @@
   "scripts": {
     "build": "node scripts/build-site.mjs",
     "duvay": "node scripts/build-duvay.mjs",
-    "test": "node --test test/site.test.mjs"
+    "test": "node --test test/site.test.mjs",
+    "sdk-check": "bun vendor/duvay/sdk/duvay-sdk.js check"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0",
+    "axe-core": "4.14.1"
   }
 }
