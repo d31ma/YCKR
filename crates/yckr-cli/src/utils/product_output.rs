@@ -1,3 +1,4 @@
+use super::TerminalLine;
 use std::io::{self, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -11,7 +12,7 @@ impl ProductOutput {
 
     pub fn line(text: &str) {
         let mut writer = Self::writer();
-        let _written = writeln!(writer, "{text}").and_then(|()| writer.flush());
+        let _written = TerminalLine::write(&mut writer, text);
     }
 
     pub(crate) fn link() {

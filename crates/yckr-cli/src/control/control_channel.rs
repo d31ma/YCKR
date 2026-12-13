@@ -11,7 +11,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tokio::sync::watch::Receiver;
 use yckr_contracts::{
     LauncherError, LauncherErrorCode, LauncherLine, LauncherLineFailure, LauncherMessage,
-    LauncherRequest, LauncherResponse, ProductHello, ProductState,
+    LauncherRequest, LauncherResponse, LauncherShutdown, ProductHello, ProductState,
 };
 
 pub(crate) struct ControlChannel {
@@ -135,7 +135,7 @@ impl ControlChannel {
     fn take(&mut self, step: LinkStep) -> bool {
         match step {
             LinkStep::Reply(message) => self.send(&message).is_ok(),
-            LinkStep::Quiet => true,
+            LinkStep::Stopping => self.stopping(),
             LinkStep::InputClosed => self.close_input(),
         }
     }
@@ -154,6 +154,11 @@ impl ControlChannel {
 
     fn close_input(&mut self) -> bool {
         self.input_open = false;
+        self.stopping()
+    }
+
+    fn stopping(&self) -> bool {
+        self.output.stopping();
         true
     }
 
@@ -162,11 +167,24 @@ impl ControlChannel {
         source: &S,
         stop: &UnboundedSender<StopReason>,
     ) -> LinkStep {
-        Self::step(Self::reply(LauncherLine::decode(text), source, stop))
+        Self::step(LauncherLine::decode(text), source, stop)
     }
 
-    fn step(reply: Option<LauncherMessage>) -> LinkStep {
-        reply.map_or(LinkStep::Quiet, LinkStep::Reply)
+    fn step<S: ControlSource>(
+        decoded: Result<LauncherMessage, LauncherLineFailure>,
+        source: &S,
+        stop: &UnboundedSender<StopReason>,
+    ) -> LinkStep {
+        match decoded {
+            Ok(LauncherMessage::Shutdown(shutdown)) => Self::shut_down(&shutdown, stop),
+            other => LinkStep::Reply(Self::reply(other, source)),
+        }
+    }
+
+    fn shut_down(shutdown: &LauncherShutdown, stop: &UnboundedSender<StopReason>) -> LinkStep {
+        let grace = Duration::from_millis(u64::from(shutdown.grace_ms));
+        let _sent = stop.send(StopReason::Shutdown(grace));
+        LinkStep::Stopping
     }
 
     fn input_ended(stop: &UnboundedSender<StopReason>) -> LinkStep {
@@ -177,21 +195,11 @@ impl ControlChannel {
     fn reply<S: ControlSource>(
         decoded: Result<LauncherMessage, LauncherLineFailure>,
         source: &S,
-        stop: &UnboundedSender<StopReason>,
-    ) -> Option<LauncherMessage> {
+    ) -> LauncherMessage {
         match decoded {
-            Ok(LauncherMessage::Request(request)) => Some(Self::request_answer(request, source)),
-            Ok(LauncherMessage::Shutdown(shutdown)) => {
-                let grace = Duration::from_millis(u64::from(shutdown.grace_ms));
-                let _sent = stop.send(StopReason::Shutdown(grace));
-                None
-            }
-            Ok(_other) => Some(Self::error(
-                None,
-                LauncherErrorCode::MalformedMessage,
-                Self::UNEXPECTED,
-            )),
-            Err(failure) => Some(LauncherMessage::Error(failure.to_error())),
+            Ok(LauncherMessage::Request(request)) => Self::request_answer(request, source),
+            Ok(_other) => Self::error(None, LauncherErrorCode::MalformedMessage, Self::UNEXPECTED),
+            Err(failure) => LauncherMessage::Error(failure.to_error()),
         }
     }
 
@@ -360,5 +368,21 @@ mod tests {
         let (reply, stops) = reply(InputLine::Ended);
         assert!(matches!(reply, LinkStep::InputClosed), "{reply:?}");
         assert_eq!(stops, vec![StopReason::InputEnded]);
+    }
+
+    #[test]
+    fn a_shutdown_asks_for_a_stop_with_its_grace_and_marks_the_link_as_stopping() {
+        let shutdown = LauncherMessage::Shutdown(yckr_contracts::LauncherShutdown {
+            protocol_version: LauncherLine::PROTOCOL_VERSION,
+            grace_ms: 2_500,
+        });
+        let (reply, stops) = reply(InputLine::Text(encoded(&shutdown)));
+        assert!(matches!(reply, LinkStep::Stopping), "{reply:?}");
+        assert_eq!(
+            stops,
+            vec![StopReason::Shutdown(std::time::Duration::from_millis(
+                2_500
+            ))]
+        );
     }
 }

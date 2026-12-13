@@ -1,9 +1,12 @@
-use crate::utils::StandardOutput;
+use crate::utils::{StandardOutput, TerminalLine};
 use std::io::{self, Write};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 pub(crate) struct LinkWriter {
     sender: Sender<String>,
+    stopping: Arc<AtomicBool>,
 }
 
 impl LinkWriter {
@@ -17,14 +20,21 @@ impl LinkWriter {
 
     pub(crate) fn spawn(writer: impl Write + Send + 'static) -> Self {
         let (sender, receiver) = channel();
-        std::thread::spawn(move || Self::drain(writer, &receiver));
-        Self { sender }
+        let stopping = Arc::new(AtomicBool::new(false));
+        let seen = Arc::clone(&stopping);
+        std::thread::spawn(move || Self::drain(writer, &receiver, &seen));
+        Self { sender, stopping }
     }
 
     #[cfg(test)]
     pub(crate) fn capture() -> (Self, Receiver<String>) {
         let (sender, receiver) = channel();
-        (Self { sender }, receiver)
+        let stopping = Arc::new(AtomicBool::new(false));
+        (Self { sender, stopping }, receiver)
+    }
+
+    pub(crate) fn stopping(&self) {
+        self.stopping.store(true, Ordering::SeqCst);
     }
 
     pub(crate) fn send(&self, line: String) -> io::Result<()> {
@@ -33,11 +43,17 @@ impl LinkWriter {
             .map_err(|_closed| io::Error::new(io::ErrorKind::BrokenPipe, Self::CLOSED))
     }
 
-    fn drain(mut writer: impl Write, receiver: &Receiver<String>) {
+    fn drain(mut writer: impl Write, receiver: &Receiver<String>, stopping: &AtomicBool) {
         let failure = receiver
             .iter()
             .find_map(|line| Self::write_line(&mut writer, line).err());
-        Self::report(failure.as_ref());
+        let expected = Self::expected(failure.as_ref(), stopping.load(Ordering::SeqCst));
+        Self::report(failure.as_ref(), expected);
+    }
+
+    fn expected(failure: Option<&io::Error>, stopping: bool) -> bool {
+        let broken_pipe = failure.map(io::Error::kind) == Some(io::ErrorKind::BrokenPipe);
+        broken_pipe && stopping
     }
 
     fn write_line(writer: &mut impl Write, line: String) -> io::Result<()> {
@@ -49,9 +65,14 @@ impl LinkWriter {
         writer.flush()
     }
 
-    fn report(failure: Option<&io::Error>) {
+    fn report(failure: Option<&io::Error>, expected: bool) {
+        if expected {
+            return;
+        }
         if let Some(error) = failure {
-            eprintln!("yckr link: writing to the launcher failed: {error}");
+            TerminalLine::error(&format!(
+                "yckr link: writing to the launcher failed: {error}"
+            ));
         }
     }
 }
@@ -60,6 +81,7 @@ impl LinkWriter {
 mod tests {
     use super::LinkWriter;
     use std::io::{self, Write};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::channel;
     use std::sync::{Arc, Mutex};
 
@@ -126,15 +148,43 @@ mod tests {
         sender
             .send(String::from("second"))
             .unwrap_or_else(|_| unreachable!());
-        LinkWriter::drain(recorder.clone(), &receiver);
+        LinkWriter::drain(recorder.clone(), &receiver, &AtomicBool::new(false));
         assert_eq!(recorder.writes(), vec![b"first\n".to_vec()]);
+    }
+
+    #[test]
+    fn a_broken_pipe_after_the_stop_began_is_expected() {
+        let broken = io::Error::new(io::ErrorKind::BrokenPipe, "pipe closed");
+        assert!(LinkWriter::expected(Some(&broken), true));
+    }
+
+    #[test]
+    fn a_broken_pipe_before_the_stop_is_not_expected() {
+        let broken = io::Error::new(io::ErrorKind::BrokenPipe, "pipe closed");
+        assert!(!LinkWriter::expected(Some(&broken), false));
+    }
+
+    #[test]
+    fn another_failure_after_the_stop_began_is_not_expected() {
+        let other = io::Error::other("disk full");
+        assert!(!LinkWriter::expected(Some(&other), true));
+    }
+
+    #[test]
+    fn stopping_is_remembered_by_the_writer() {
+        let (writer, _receiver) = LinkWriter::capture();
+        writer.stopping();
+        assert!(writer.stopping.load(Ordering::SeqCst));
     }
 
     #[test]
     fn a_send_after_the_writer_stopped_is_an_error() {
         let (sender, receiver) = channel::<String>();
         drop(receiver);
-        let writer = LinkWriter { sender };
+        let writer = LinkWriter {
+            sender,
+            stopping: Arc::new(AtomicBool::new(false)),
+        };
         let sent = writer.send(String::from("late"));
         assert_eq!(
             sent.map_err(|error| error.kind()),
