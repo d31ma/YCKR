@@ -6,6 +6,7 @@ use yckr_contracts::{
 };
 
 use crate::product_exit::ProductExit;
+use crate::terminal_line::TerminalLine;
 use crate::version_line::VersionLine;
 
 pub struct StatusLines {
@@ -15,12 +16,17 @@ pub struct StatusLines {
     state: Option<ProductState>,
     silent: bool,
     linked: Option<bool>,
+    terminal: TerminalLine,
 }
 
 impl StatusLines {
     const MILLISECONDS_PER_SECOND: f64 = 1_000.0;
 
     pub fn new(product: &str, quiet: bool) -> Self {
+        Self::writing_to(product, quiet, TerminalLine::standard_error())
+    }
+
+    fn writing_to(product: &str, quiet: bool, terminal: TerminalLine) -> Self {
         Self {
             product: product.to_owned(),
             quiet,
@@ -28,6 +34,7 @@ impl StatusLines {
             state: None,
             silent: false,
             linked: None,
+            terminal,
         }
     }
 
@@ -88,12 +95,12 @@ impl StatusLines {
     }
 
     pub fn failure(&self, text: String) {
-        eprintln!("{text}");
+        self.terminal.write(&text);
     }
 
     fn routine(&self, text: String) {
         if !self.quiet {
-            eprintln!("{text}");
+            self.terminal.write(&text);
         }
     }
 
@@ -132,19 +139,20 @@ impl StatusLines {
         if status.linked.is_none() || self.linked == status.linked {
             return;
         }
-        self.linked = status.linked;
-        self.print_link(status);
+        let before = std::mem::replace(&mut self.linked, status.linked);
+        self.print_link(status, before);
     }
 
-    fn print_link(&self, status: &ProductStatus) {
+    fn print_link(&self, status: &ProductStatus, before: Option<bool>) {
         let version = status.peer_version.as_deref().unwrap_or("?");
         let address = status.peer_address.as_deref().unwrap_or("?");
-        match status.linked {
-            Some(true) => self.routine(format!(
+        match (status.linked, before) {
+            (Some(true), _) => self.routine(format!(
                 "yckr: {} linked to kyckr {version} at {address}",
                 self.product
             )),
-            _ => self.failure(format!("yckr: {} lost its backend", self.product)),
+            (_, Some(true)) => self.failure(format!("yckr: {} lost its backend", self.product)),
+            _ => {}
         }
     }
 
@@ -178,5 +186,81 @@ impl StatusLines {
     #[allow(clippy::cast_precision_loss)]
     fn seconds(delay: Duration) -> f64 {
         delay.as_millis() as f64 / Self::MILLISECONDS_PER_SECOND
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::StatusLines;
+    use crate::terminal_line::TerminalLine;
+    use std::io::{self, Write};
+    use std::sync::{Arc, Mutex};
+    use yckr_contracts::{ProductName, ProductState, ProductStatus};
+
+    #[derive(Clone, Default)]
+    struct Recorder {
+        text: Arc<Mutex<Vec<u8>>>,
+    }
+
+    impl Write for Recorder {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.text
+                .lock()
+                .map_err(|_poisoned| io::Error::other("poisoned"))?
+                .extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Recorder {
+        fn text(&self) -> String {
+            let bytes = self.text.lock().map(|t| t.clone()).unwrap_or_default();
+            String::from_utf8_lossy(&bytes).into_owned()
+        }
+    }
+
+    fn status(linked: Option<bool>) -> ProductStatus {
+        ProductStatus {
+            product: ProductName::Kwyckr,
+            version: String::from("1.0.0"),
+            state: ProductState::Starting,
+            since_ms: 0,
+            address: None,
+            linked,
+            peer_version: Some(String::from("2.0.0")),
+            peer_address: Some(String::from("127.0.0.1:4000")),
+        }
+    }
+
+    fn lines(recorder: &Recorder) -> StatusLines {
+        StatusLines::writing_to(
+            "kwyckr",
+            false,
+            TerminalLine::to(Box::new(recorder.clone())),
+        )
+    }
+
+    #[test]
+    fn the_first_unlinked_status_prints_no_lost_backend_line() {
+        let recorder = Recorder::default();
+        let mut lines = lines(&recorder);
+        lines.status(&status(Some(false)));
+        assert!(!recorder.text().contains("lost its backend"));
+    }
+
+    #[test]
+    fn an_unlinked_status_after_a_link_prints_the_lost_backend_line() {
+        let recorder = Recorder::default();
+        let mut lines = lines(&recorder);
+        lines.status(&status(Some(false)));
+        lines.status(&status(Some(true)));
+        lines.status(&status(Some(false)));
+        let text = recorder.text();
+        assert!(text.contains("yckr: kwyckr linked to kyckr 2.0.0 at 127.0.0.1:4000\n"));
+        assert_eq!(text.matches("yckr: kwyckr lost its backend\n").count(), 1);
     }
 }

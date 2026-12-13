@@ -38,6 +38,7 @@ mod supervision;
 mod supervision_end;
 mod supervisor;
 mod supervisor_hooks;
+mod terminal_line;
 mod version_line;
 
 use std::env;
