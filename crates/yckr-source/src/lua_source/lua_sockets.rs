@@ -26,7 +26,7 @@ impl<'p> LuaSockets<'p> {
         let lowering = LuaLowering::new(self.plan);
         let controller = lowering.provider_index(&self.plan.controller)?;
         Ok(format!(
-            "{authored}\n{}{}{}{}Handler = {{ YON_FRAMES = true }}\n\nfunction Handler.GET(request)\n  local cache = {{}}\n  YonSocket.run(YonGenerated.SocketEndpoint.new(YonGenerated.resolve_{controller}(cache)), request)\nend\n",
+            "{authored}\n{}{}{}{}Handler = {{ KYCKR_FRAMES = true }}\n\nfunction Handler.GET(request)\n  local cache = {{}}\n  YonSocket.run(YonGenerated.SocketEndpoint.new(YonGenerated.resolve_{controller}(cache)), request)\nend\n",
             lowering.providers()?,
             Self::ENDPOINT,
             self.callbacks(),

@@ -16,7 +16,7 @@ function SocketContract:close()
   print("errors=" .. table.concat(self.errors, ";"))
 end
 
-Handler = { YON_FRAMES = true }
+Handler = { KYCKR_FRAMES = true }
 
 function Handler.GET(request)
   YonSocket.run(SocketContract, request)

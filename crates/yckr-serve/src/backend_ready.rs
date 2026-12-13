@@ -4,9 +4,9 @@ use yckr_core::failure::Failure;
 pub struct BackendReady;
 
 impl BackendReady {
-    pub const PREFIX: &'static str = "tachyon-backend-ready ";
-    pub const FAILED_PREFIX: &'static str = "tachyon-backend-failed ";
-    pub const STOP_PREFIX: &'static str = "tachyon-backend-stop ";
+    pub const PREFIX: &'static str = "yckr-backend-ready ";
+    pub const FAILED_PREFIX: &'static str = "yckr-backend-failed ";
+    pub const STOP_PREFIX: &'static str = "yckr-backend-stop ";
 
     #[must_use]
     pub fn line(port: u16) -> String {
@@ -56,13 +56,13 @@ mod tests {
     #[test]
     fn a_stop_line_carries_the_grace_in_milliseconds_and_nothing_else_reads_as_one() {
         let line = BackendReady::stop_line(std::time::Duration::from_millis(1_250));
-        assert_eq!(line, "tachyon-backend-stop 1250");
+        assert_eq!(line, "yckr-backend-stop 1250");
         assert_eq!(
             BackendReady::stop_grace(&format!("{line}\n")),
             Some(std::time::Duration::from_millis(1_250))
         );
-        assert_eq!(BackendReady::stop_grace("tachyon-backend-stop soon"), None);
-        assert_eq!(BackendReady::stop_grace("tachyon-backend-ready 4321"), None);
+        assert_eq!(BackendReady::stop_grace("yckr-backend-stop soon"), None);
+        assert_eq!(BackendReady::stop_grace("yckr-backend-ready 4321"), None);
     }
 
     #[test]
@@ -77,33 +77,33 @@ mod tests {
             diagnostic(Failure::yckr_code(2102), "Second problem.", None, None),
         ]);
         let line = BackendReady::failed_line(&failure);
-        assert!(line.starts_with("tachyon-backend-failed {"), "{line}");
+        assert!(line.starts_with("yckr-backend-failed {"), "{line}");
         assert!(!line.contains('\n'), "{line}");
         let read = BackendReady::failure(format!("{line}\n").as_bytes());
         assert_eq!(read, Some(failure));
         assert_eq!(
-            BackendReady::failure(b"tachyon-backend-failed not json\n"),
+            BackendReady::failure(b"yckr-backend-failed not json\n"),
             None
         );
         assert_eq!(
             BackendReady::failure(
-                b"tachyon-backend-failed {\"contract_version\":2,\"diagnostics\":[]}\n"
+                b"yckr-backend-failed {\"contract_version\":2,\"diagnostics\":[]}\n"
             ),
             None
         );
-        assert_eq!(BackendReady::failure(b"tachyon-backend-ready 4321\n"), None);
+        assert_eq!(BackendReady::failure(b"yckr-backend-ready 4321\n"), None);
         assert_eq!(BackendReady::port(line.as_bytes()), None);
     }
 
     #[test]
     fn the_ready_line_carries_the_port_and_nothing_else_reads_as_one() {
-        assert_eq!(BackendReady::line(4321), "tachyon-backend-ready 4321");
+        assert_eq!(BackendReady::line(4321), "yckr-backend-ready 4321");
         assert_eq!(
-            BackendReady::port(b"tachyon-backend-ready 4321\n"),
+            BackendReady::port(b"yckr-backend-ready 4321\n"),
             Some(4321)
         );
-        assert_eq!(BackendReady::port(b"tachyon-backend-ready 0\n"), None);
-        assert_eq!(BackendReady::port(b"tachyon-backend-ready soon\n"), None);
+        assert_eq!(BackendReady::port(b"yckr-backend-ready 0\n"), None);
+        assert_eq!(BackendReady::port(b"yckr-backend-ready soon\n"), None);
         assert_eq!(
             BackendReady::port(b"Tachyon server ready at http://127.0.0.1:8080/\n"),
             None

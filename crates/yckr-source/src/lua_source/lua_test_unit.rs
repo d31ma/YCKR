@@ -34,7 +34,7 @@ impl<'u> LuaTestUnit<'u> {
     ) -> Result<String, String> {
         let resolve = lowering.provider_index(&self.unit.name)?;
         Ok(format!(
-            "{authored}\n{}\n{}{}Handler = {{ YON_FRAMES = true }}\n\nfunction Handler.POST(request)\n{}end\n",
+            "{authored}\n{}\n{}{}Handler = {{ KYCKR_FRAMES = true }}\n\nfunction Handler.POST(request)\n{}end\n",
             Self::ASSERT,
             lowering.providers()?,
             self.construct("YonGenerated.providers[role]({})"),

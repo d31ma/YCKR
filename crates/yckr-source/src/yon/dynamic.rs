@@ -108,7 +108,7 @@ fn php_providers(stripped: &str, plan: &Plan) -> Result<String, String> {
 fn php_gateway(output: &mut String, target: usize, methods: &[String]) {
     let _ = write!(
         output,
-        "class Handler {{\n    const YON_FRAMES = true;\n\n    public static function POST($__yon_request__) {{\n        $__yon_cache__ = [];\n        $__yon_call__ = json_decode($__yon_request__->body(), true);\n        $__yon_target__ = __yon_resolve_{target}__($__yon_cache__);\n        switch ($__yon_call__['method']) {{\n"
+        "class Handler {{\n    const KYCKR_FRAMES = true;\n\n    public static function POST($__yon_request__) {{\n        $__yon_cache__ = [];\n        $__yon_call__ = json_decode($__yon_request__->body(), true);\n        $__yon_target__ = __yon_resolve_{target}__($__yon_cache__);\n        switch ($__yon_call__['method']) {{\n"
     );
     for method in methods {
         let _ = writeln!(
@@ -277,7 +277,7 @@ fn php_socket(stripped: &str, plan: &Plan, methods: &SocketMethods) -> Result<St
     }
     let _ = write!(
         output,
-        "    public function message(SocketSession $session, mixed $value): void {{ $this->target->{}($session, {message}); }}\n}}\n\nclass Handler {{\n    const YON_FRAMES = true;\n\n    public static function GET($__yon_request__) {{\n        $__yon_cache__ = [];\n        YonSocket::run(new __YonSocketEndpoint(__yon_resolve_{controller}__($__yon_cache__)), $__yon_request__);\n    }}\n}}\n",
+        "    public function message(SocketSession $session, mixed $value): void {{ $this->target->{}($session, {message}); }}\n}}\n\nclass Handler {{\n    const KYCKR_FRAMES = true;\n\n    public static function GET($__yon_request__) {{\n        $__yon_cache__ = [];\n        YonSocket::run(new __YonSocketEndpoint(__yon_resolve_{controller}__($__yon_cache__)), $__yon_request__);\n    }}\n}}\n",
         methods.message
     );
     Ok(output)
@@ -472,7 +472,7 @@ fn php(stripped: &str, plan: &Plan) -> Result<String, String> {
     for (index, provider) in plan.providers.iter().enumerate() {
         php_provider(&mut output, plan, provider, index)?;
     }
-    output.push_str("class Handler {\n    const YON_FRAMES = true;\n\n");
+    output.push_str("class Handler {\n    const KYCKR_FRAMES = true;\n\n");
     for route in &plan.routes {
         php_route(&mut output, plan, route, controller);
     }
@@ -545,7 +545,7 @@ impl RubyLowering {
     fn program(stripped: &str, plan: &Plan) -> Result<String, String> {
         let controller = provider_index(plan, &plan.controller)?;
         let mut output = Self::providers(stripped, plan)?;
-        output.push_str("class Handler\n  YON_FRAMES = true\n\n");
+        output.push_str("class Handler\n  KYCKR_FRAMES = true\n\n");
         for route in &plan.routes {
             Self::route(&mut output, plan, route, controller);
         }
@@ -598,7 +598,7 @@ impl RubyLowering {
         }
         let _ = write!(
             output,
-            "\n    def message(session, value)\n      @target.{}(session, {message})\n    end\n  end\nend\n\nclass Handler\n  YON_FRAMES = true\n\n  def self.GET(request)\n    cache = {{}}\n    YonSocket.run(YonGenerated::SocketEndpoint.new(YonGenerated.resolve_{controller}(cache)), request)\n  end\nend\n",
+            "\n    def message(session, value)\n      @target.{}(session, {message})\n    end\n  end\nend\n\nclass Handler\n  KYCKR_FRAMES = true\n\n  def self.GET(request)\n    cache = {{}}\n    YonSocket.run(YonGenerated::SocketEndpoint.new(YonGenerated.resolve_{controller}(cache)), request)\n  end\nend\n",
             methods.message
         );
         Ok(output)
@@ -685,7 +685,7 @@ impl RubyLowering {
     fn gateway(output: &mut String, target: usize, methods: &[String]) {
         let _ = write!(
             output,
-            "class Handler\n  YON_FRAMES = true\n\n  def self.POST(request)\n    cache = {{}}\n    call = JSON.parse(request[\"body\"][\"data\"])\n    target = YonGenerated.resolve_{target}(cache)\n"
+            "class Handler\n  KYCKR_FRAMES = true\n\n  def self.POST(request)\n    cache = {{}}\n    call = JSON.parse(request[\"body\"][\"data\"])\n    target = YonGenerated.resolve_{target}(cache)\n"
         );
         for method in methods {
             let name = quoted(method);

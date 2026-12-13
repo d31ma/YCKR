@@ -75,7 +75,7 @@ fn a_refusal_never_repeats_the_secret() {
 #[test]
 fn ordinary_code_is_not_a_secret() {
     for source in [
-        "const tokenHeader = 'x-tachyon-request-id';\n",
+        "const tokenHeader = 'x-yckr-request-id';\n",
         "password = settings.password\n",
         "const secretName = 'YON_DATABASE_PASSWORD';\n",
         "const tokenUrl = 'https://auth.example.com/oauth/token';\n",

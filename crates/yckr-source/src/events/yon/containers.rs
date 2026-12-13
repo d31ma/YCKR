@@ -276,7 +276,7 @@ fn php(plan: &Plan, events: &EventModule) -> Result<String, String> {
             provider.name
         );
     }
-    out.push_str("}\nclass Handler {\nconst YON_FRAMES = true;\n");
+    out.push_str("}\nclass Handler {\nconst KYCKR_FRAMES = true;\n");
     for route in &plan.routes {
         php_route(&mut out, plan, events, route)?;
     }
@@ -335,7 +335,7 @@ fn php_setup(out: &mut String, plan: &Plan, events: &EventModule) -> Result<(), 
 fn ruby(plan: &Plan, events: &EventModule) -> Result<String, String> {
     let mut out = crate::yon::dynamic::RubyLowering::provider_module(plan)?;
     let _ = writeln!(out, "YonEvents.topics = {}", topic_list(events));
-    out.push_str("class Handler\n  YON_FRAMES = true\n");
+    out.push_str("class Handler\n  KYCKR_FRAMES = true\n");
     for route in &plan.routes {
         ruby_route(&mut out, plan, events, route)?;
     }

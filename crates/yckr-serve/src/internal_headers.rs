@@ -4,12 +4,12 @@ use axum::http::{HeaderMap, HeaderName};
 pub struct InternalHeaders;
 
 impl InternalHeaders {
-    pub const BACKEND_CALL: &'static str = "x-tachyon-backend-call";
-    pub const STATUS: &'static str = "x-tachyon-status";
-    pub const RESPONSE_PREFIX: &'static str = "x-tachyon-response-";
-    pub const SHARED_PATH: &'static str = "x-tachyon-shared-path";
-    pub const HEADER_LIST: &'static str = "x-tachyon-header-list";
-    pub const FRAMING_PREFIX: &'static str = "x-tachyon-framing-";
+    pub const BACKEND_CALL: &'static str = "x-yckr-backend-call";
+    pub const STATUS: &'static str = "x-yckr-status";
+    pub const RESPONSE_PREFIX: &'static str = "x-yckr-response-";
+    pub const SHARED_PATH: &'static str = "x-yckr-shared-path";
+    pub const HEADER_LIST: &'static str = "x-yckr-header-list";
+    pub const FRAMING_PREFIX: &'static str = "x-yckr-framing-";
     const FRAMING: [HeaderName; 2] = [CONTENT_LENGTH, TRANSFER_ENCODING];
     const HOPS: [HeaderName; 2] = [CONNECTION, HeaderName::from_static("keep-alive")];
 
@@ -125,30 +125,30 @@ mod tests {
     fn the_internal_headers_go_and_every_other_header_stays() {
         let mut headers = HeaderMap::new();
         headers.insert(
-            "x-tachyon-backend-call",
+            "x-yckr-backend-call",
             HeaderValue::from_static("middleware-before"),
         );
-        headers.insert("x-tachyon-status", HeaderValue::from_static("204"));
-        headers.insert("x-tachyon-shared-path", HeaderValue::from_static("1"));
-        headers.insert("x-tachyon-header-list", HeaderValue::from_static("[]"));
+        headers.insert("x-yckr-status", HeaderValue::from_static("204"));
+        headers.insert("x-yckr-shared-path", HeaderValue::from_static("1"));
+        headers.insert("x-yckr-header-list", HeaderValue::from_static("[]"));
         headers.insert(
-            "x-tachyon-framing-content-length",
+            "x-yckr-framing-content-length",
             HeaderValue::from_static("5"),
         );
         headers.append(
-            "x-tachyon-response-x-after",
+            "x-yckr-response-x-after",
             HeaderValue::from_static("forged"),
         );
         headers.append(
-            "x-tachyon-response-x-after",
+            "x-yckr-response-x-after",
             HeaderValue::from_static("again"),
         );
-        headers.insert("x-tachyon-request-id", HeaderValue::from_static("kept"));
+        headers.insert("x-yckr-request-id", HeaderValue::from_static("kept"));
         headers.insert("accept", HeaderValue::from_static("application/json"));
         InternalHeaders::remove_from(&mut headers);
         let mut names: Vec<&str> = headers.keys().map(axum::http::HeaderName::as_str).collect();
         names.sort_unstable();
-        assert_eq!(names, ["accept", "x-tachyon-request-id"]);
+        assert_eq!(names, ["accept", "x-yckr-request-id"]);
     }
 
     #[test]
@@ -166,7 +166,7 @@ mod tests {
             arrived.get("content-length"),
             Some(&HeaderValue::from_static("5"))
         );
-        assert_eq!(arrived.get("x-tachyon-framing-content-length"), None);
+        assert_eq!(arrived.get("x-yckr-framing-content-length"), None);
         assert_eq!(arrived.get("transfer-encoding"), None);
         assert_eq!(arrived.len(), 2);
     }
@@ -191,7 +191,7 @@ mod tests {
             arrived.get("keep-alive"),
             Some(&HeaderValue::from_static("timeout=5"))
         );
-        assert_eq!(arrived.get("x-tachyon-framing-connection"), None);
+        assert_eq!(arrived.get("x-yckr-framing-connection"), None);
         assert_eq!(arrived.len(), 3);
     }
 

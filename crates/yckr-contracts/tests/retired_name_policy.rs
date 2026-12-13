@@ -4,7 +4,12 @@ use std::path::{Path, PathBuf};
 struct RetiredNamePolicy;
 
 impl RetiredNamePolicy {
-    const RETIRED_PARTS: [&'static str; 2] = ["d", "yckr"];
+    const RETIRED_PARTS: [[&'static str; 2]; 4] = [
+        ["d", "yckr"],
+        [" yon_", "frames "],
+        ["x-tach", "yon-"],
+        ["tach", "yon-backend-"],
+    ];
     const SKIPPED_FOLDERS: [&'static str; 4] = ["target", "node_modules", "dist", "graphify-out"];
 
     fn repository_root() -> PathBuf {
@@ -17,8 +22,12 @@ impl RetiredNamePolicy {
             )
     }
 
-    fn retired_name() -> String {
-        Self::RETIRED_PARTS.concat()
+    fn retired_names() -> Vec<String> {
+        Self::RETIRED_PARTS.iter().map(|parts| parts.concat()).collect()
+    }
+
+    fn holds_retired_name(text: &str, retired: &[String]) -> bool {
+        retired.iter().any(|name| text.contains(name.as_str()))
     }
 
     fn is_skipped(path: &Path) -> bool {
@@ -50,12 +59,14 @@ impl RetiredNamePolicy {
     }
 
     fn offending_files(root: &Path) -> Result<Vec<String>, std::io::Error> {
-        let retired = Self::retired_name();
+        let retired = Self::retired_names();
         let mut offending = Vec::new();
         for path in Self::files(root)? {
             let lower_path = path.to_string_lossy().to_lowercase();
             let lower_text = fs::read_to_string(&path).unwrap_or_default().to_lowercase();
-            if lower_path.contains(&retired) || lower_text.contains(&retired) {
+            if Self::holds_retired_name(&lower_path, &retired)
+                || Self::holds_retired_name(&lower_text, &retired)
+            {
                 offending.push(path.display().to_string());
             }
         }
@@ -64,7 +75,7 @@ impl RetiredNamePolicy {
 }
 
 #[test]
-fn the_retired_shared_crates_name_does_not_come_back() -> Result<(), Box<dyn std::error::Error>> {
+fn the_retired_shared_names_do_not_come_back() -> Result<(), Box<dyn std::error::Error>> {
     let root = RetiredNamePolicy::repository_root();
     let offending = RetiredNamePolicy::offending_files(&root)?;
     assert!(offending.is_empty(), "retired name found in: {offending:?}");

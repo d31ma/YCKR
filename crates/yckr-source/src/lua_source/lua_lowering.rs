@@ -32,7 +32,7 @@ impl<'p> LuaLowering<'p> {
     pub(super) fn program(&self, authored: &str) -> Result<String, String> {
         let controller = self.provider_index(&self.plan.controller)?;
         Ok(format!(
-            "{authored}\n{}{}{}{}Handler = {{ YON_FRAMES = true }}\n\n{}",
+            "{authored}\n{}{}{}{}Handler = {{ KYCKR_FRAMES = true }}\n\n{}",
             self.built_in_errors(),
             self.providers()?,
             self.route_functions(),
@@ -53,7 +53,7 @@ impl<'p> LuaLowering<'p> {
         let controller = lowering.provider_index(&plan.controller)?;
         let owners = lowering.owner_list(", YonGenerated.resolve_", "(cache)");
         Ok(format!(
-            "{authored}\n{}\n{}{}{}{}Handler = {{ YON_FRAMES = true }}\n\n{}",
+            "{authored}\n{}\n{}{}{}{}Handler = {{ KYCKR_FRAMES = true }}\n\n{}",
             LuaEvents::RUNTIME,
             lowering.built_in_errors(),
             lowering.providers()?,

@@ -10,7 +10,7 @@ pub struct BackendSecret {
 }
 
 impl BackendSecret {
-    pub const HEADER: &'static str = "x-tachyon-backend-secret";
+    pub const HEADER: &'static str = "x-yckr-backend-secret";
     const BYTES: usize = 32;
     const HIDDEN: &'static str = "BackendSecret(<hidden>)";
 
