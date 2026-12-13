@@ -3,7 +3,7 @@ namespace tachyon::yon {
 class YonApplication {
 public:
     static json::JsonNode snapshot() {
-        const char* written = std::getenv("YON_APPLICATION_JSON");
+        const char* written = std::getenv("KYCKR_APPLICATION_JSON");
         if (written == nullptr) {
             throw TacCodedError("The Yon application snapshot is missing.", "configuration");
         }

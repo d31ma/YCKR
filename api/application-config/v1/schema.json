@@ -40,7 +40,7 @@
         "type": "string",
         "pattern": "^(TAC_|YON_)[A-Z0-9_]+$",
         "maxLength": 128,
-        "not": { "const": "YON_APPLICATION_JSON" }
+        "not": { "const": "KYCKR_APPLICATION_JSON" }
       },
       "additionalProperties": { "$ref": "#/$defs/text" }
     }

@@ -173,7 +173,7 @@ fn a_placeholder_inside_longer_text_is_refused() {
         r#"{"label":"prefix-${TOKEN}"}"#,
         r#"{"label":"${TOKEN}-suffix"}"#,
         r#"{"label":"${lower}"}"#,
-        r#"{"label":"${YON_APPLICATION_JSON}"}"#,
+        r#"{"label":"${KYCKR_APPLICATION_JSON}"}"#,
     ] {
         assert!(configured(source, "TOKEN=x").is_err(), "{source}");
     }
@@ -223,7 +223,7 @@ fn parent_environment_never_provides_configuration_or_secrets() {
             ("YON_HOST", "bad"),
             ("YON_PORT", "2"),
             ("YON_DATASOURCE_PASSWORD", "private-canary"),
-            ("YON_APPLICATION_JSON", "untrusted"),
+            ("KYCKR_APPLICATION_JSON", "untrusted"),
         ],
     ));
     assert_eq!(config, ApplicationConfig::default());
@@ -295,7 +295,7 @@ fn malformed_or_reserved_dotenv_names_are_rejected() {
         "TOKEN",
         "TOKEN='unclosed",
         "TOKEN=x\nTOKEN=y",
-        "YON_APPLICATION_JSON=x",
+        "KYCKR_APPLICATION_JSON=x",
         "KYCKR_RESOURCE_ENDPOINT=x",
         "KYCKR_RESOURCE_TOKEN=x",
         "YON_SERVER_PORT=8000",
@@ -304,7 +304,7 @@ fn malformed_or_reserved_dotenv_names_are_rejected() {
         "YON_PORT=x",
         "YON_ISOLATION=process",
         "YON_FIRECRACKER_DRIVER=x",
-        "YON_HANDLER_PROTOCOL=x",
+        "KYCKR_HANDLER_PROTOCOL=x",
         "YON_SKIP_BUNDLE=x",
         "YON_JAVASCRIPT_RUNTIME=x",
         "YON_PYTHON_RUNTIME=x",
