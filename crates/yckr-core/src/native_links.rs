@@ -226,7 +226,7 @@ mod tests {
     }
 
     #[test]
-    fn schemes_tachyon_or_the_web_already_owns_are_refused() {
+    fn reserved_schemes_are_refused() {
         for scheme in [
             "http",
             "https",

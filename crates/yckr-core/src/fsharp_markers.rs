@@ -3,7 +3,7 @@ use std::ops::Range;
 pub const OPEN: &str = "[<";
 pub const CLOSE: &str = ">]";
 
-pub fn is_tachyon_name(item: &str) -> &str {
+pub fn marker_name(item: &str) -> &str {
     item.split(['(', ' ']).next().unwrap_or(item)
 }
 
@@ -56,7 +56,7 @@ impl FsharpMarkers {
         let inside = &group[OPEN.len()..group.len() - CLOSE.len()];
         let kept: Vec<&str> = crate::fsharp_type::FsharpType::split_top_level(inside, ";")
             .into_iter()
-            .filter(|item| !find(is_tachyon_name(item)))
+            .filter(|item| !find(marker_name(item)))
             .collect();
         let written = written(&kept);
         format!("{written:<width$}", width = group.len())

@@ -90,7 +90,7 @@ async function checkLanguage(directory, language, emittedPath) {
 }
 
 async function main() {
-  const directory = await mkdtemp(join(tmpdir(), 'tachyon-behavior-native-'));
+  const directory = await mkdtemp(join(tmpdir(), 'yckr-behavior-native-'));
   const { emittedPath, selected } = parseArguments();
   try {
     for (const language of selected) await checkLanguage(directory, language, emittedPath);

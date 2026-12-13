@@ -86,7 +86,7 @@ fn declared_hosts_and_links_are_allowed() {
         ),
         (
             "client/services/A.js",
-            "link() { return 'https://github.com/d31ma/tachyon' }\n",
+            "link() { return 'https://github.com/d31ma/YCKR' }\n",
         ),
         (
             "client/services/A.rs",

@@ -8,7 +8,7 @@ pub struct ProbeMemory {
 
 impl ProbeMemory {
     const RUN_VARIABLE: &'static str = "NEXTEST_RUN_ID";
-    const FOLDER: &'static str = "tachyon-test-probes";
+    const FOLDER: &'static str = "yckr-test-probes";
     const ANSWERED: &'static str = "answered";
     const OLDEST_RUN: Duration = Duration::from_hours(24);
 

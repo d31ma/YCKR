@@ -89,10 +89,10 @@ mod tests {
 
     #[test]
     fn tool_output_names_its_source_locations_with_forward_slashes() {
-        let output = "# tachyonservices/service0\nservice0\\client\\services\\Broken.go:5: undefined: missing\n.\\server\\models\\Guide.go:3: bad escape \"\\q\"";
+        let output = "# yckrservices/service0\nservice0\\client\\services\\Broken.go:5: undefined: missing\n.\\server\\models\\Guide.go:3: bad escape \"\\q\"";
         assert_eq!(
             PortablePath::tool_output_with(output, '\\'),
-            "# tachyonservices/service0\nservice0/client/services/Broken.go:5: undefined: missing\n./server/models/Guide.go:3: bad escape \"\\q\""
+            "# yckrservices/service0\nservice0/client/services/Broken.go:5: undefined: missing\n./server/models/Guide.go:3: bad escape \"\\q\""
         );
     }
 

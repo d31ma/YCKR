@@ -1165,7 +1165,7 @@ mod tests {
     }
 
     #[test]
-    fn the_old_tachyon_manifest_member_is_refused() {
+    fn the_old_manifest_member_is_refused() {
         let root = tempfile::tempdir().expect("root");
         write_manifest_document(
             root.path(),

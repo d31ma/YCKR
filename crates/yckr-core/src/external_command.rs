@@ -258,11 +258,11 @@ fn run_sync_owned(
     let inner_deadline = deadline.checked_sub(join_reserve).unwrap_or(deadline);
     let owned = std::mem::replace(
         command,
-        std::process::Command::new("__tachyon_consumed_command__"),
+        std::process::Command::new("__yckr_consumed_command__"),
     );
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
     let supervisor = std::thread::Builder::new()
-        .name(String::from("tachyon-tool-supervisor"))
+        .name(String::from("yckr-tool-supervisor"))
         .spawn(move || {
             #[cfg(test)]
             let _active = ActiveGuard::new(tracker.active_sync_supervisors.clone());

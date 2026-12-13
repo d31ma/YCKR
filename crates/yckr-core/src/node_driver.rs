@@ -242,7 +242,7 @@ mod tests {
         let mut command = NodeDriver::async_command();
         command
             .arg("--version")
-            .current_dir("/tachyon-folder-that-does-not-exist");
+            .current_dir("/yckr-folder-that-does-not-exist");
         let failure = NodeDriver::run(&mut command)
             .await
             .expect_err("a missing folder cannot start");
