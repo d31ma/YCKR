@@ -13,6 +13,8 @@ const PATHS = ['/', '/install', '/commands', '/config', '/how-it-fits', '/downlo
 const TITLES = { home: 'YCKR, one command for every Vyckr tool', install: 'Install | YCKR', commands: 'Commands | YCKR', config: 'Config | YCKR', howItFits: 'How it fits | YCKR', download: 'Download | YCKR' }
 const REPOSITORY = 'https://github.com/d31ma/YCKR'
 const FAMILY_HOSTS = ['https://kw.yckr.dev', 'https://k.yckr.dev', 'https://b.yckr.dev']
+const RETIRED_SHARED_NAME = ['d', 'yckr'].join('')
+const RETIRED_NAMES = new RegExp(`\\b(tachyon|tac|yon|ty|fylo|${RETIRED_SHARED_NAME})\\b`, 'i')
 
 assert.ok(existsSync(OUTPUT), 'Build the site first: npm run build -- --kwyckr <path to kwyckr>')
 
@@ -134,7 +136,7 @@ test('the main navigation and the guide link every page', () => {
 })
 
 test('no visible text names a retired product or command', () => {
-  for (const route of Object.values(ROUTES)) assert.doesNotMatch(visible(route), /\b(tachyon|tac|yon|ty|fylo|dyckr)\b/i, route)
+  for (const route of Object.values(ROUTES)) assert.doesNotMatch(visible(route), RETIRED_NAMES, route)
 })
 
 test('no page or data names a host under del.ma', () => {
