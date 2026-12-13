@@ -32,11 +32,8 @@ a:focus-visible {
   text-decoration: none;
 }
 
-.yckr-brand__dot {
-  width: .875rem;
-  height: .875rem;
-  border-radius: 50%;
-  background: var(--site-gradient);
+.yckr-brand__mark {
+  display: block;
 }
 
 .yckr-brand small {

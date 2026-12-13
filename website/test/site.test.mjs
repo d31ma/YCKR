@@ -150,3 +150,21 @@ test('the blue accent meets WCAG AA in the dark theme', () => {
   assert.ok(contrast(tokens.onPrimary[1], tokens.primary[1]) >= 4.5)
   for (const stop of [tokens.from[1], tokens.to[1]]) assert.ok(contrast(stop, DARK.surface) >= 4.5, stop)
 })
+
+test('every manifest icon and the social image exist in the built site', () => {
+  const manifest = json('manifest.json')
+  const files = [...manifest.icons.map((icon) => icon.src), manifest.tac.metadata.defaults.image]
+  for (const file of files) assert.ok(existsSync(path.join(OUTPUT, file)), file)
+})
+
+test('every page links the YCKR favicon and the social image', () => {
+  for (const route of Object.values(ROUTES)) {
+    assert.ok(page(route).includes('<link rel="icon" href="/shared/assets/favicon.svg"'), route)
+    assert.ok(page(route).includes('content="https://yckr.dev/shared/assets/social.png"'), route)
+  }
+})
+
+test('the header shows the YCKR mark', () => {
+  assert.ok(hrefs(ROUTES.home).includes('/'))
+  assert.match(JSON.stringify(plan(ROUTES.home)), /"name":"src","value":"\/shared\/assets\/yckr-mark\.svg"/)
+})
