@@ -612,11 +612,7 @@ fn app_origins_list_the_origins_that_may_call_yon_from_another_origin() {
     let config = loaded(load(root.path()));
 
     assert!(config.app_origins().allows("yckr-app://bundle"));
-    assert!(
-        config
-            .app_origins()
-            .allows("https://appassets.yckr.local")
-    );
+    assert!(config.app_origins().allows("https://appassets.yckr.local"));
     assert!(!config.app_origins().allows("https://yckr.local"));
 }
 
