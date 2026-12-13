@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tachyon.del.ma/schema/view-source-map/v1",
+  "$id": "https://yckr.dev/schema/view-source-map/v1",
   "title": "Tachyon View Source Map v1",
   "type": "object",
   "additionalProperties": false,

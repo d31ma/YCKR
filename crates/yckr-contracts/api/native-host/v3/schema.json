@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tachyon.del.ma/schema/native-host/v3",
+  "$id": "https://yckr.dev/schema/native-host/v3",
   "title": "Tachyon Native Host v3",
   "type": "object",
   "additionalProperties": false,

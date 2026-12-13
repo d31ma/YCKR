@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tachyon.del.ma/schema/launcher-protocol/v1",
+  "$id": "https://yckr.dev/schema/launcher-protocol/v1",
   "title": "Vyckr Launcher Protocol v1",
   "description": "One message of the line protocol between the launcher (yckr) and a product it started (kwyckr, kyckr or byckr), on the product's standard input and standard output. Each message is one JSON object on one line.",
   "oneOf": [

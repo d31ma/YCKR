@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tachyon.del.ma/schema/diagnostics/v1",
+  "$id": "https://yckr.dev/schema/diagnostics/v1",
   "title": "Tachyon Diagnostics v1",
   "type": "object",
   "additionalProperties": false,

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tachyon.del.ma/schema/route-manifest/v1",
+  "$id": "https://yckr.dev/schema/route-manifest/v1",
   "title": "Tachyon Route Manifest v1",
   "type": "object",
   "additionalProperties": false,

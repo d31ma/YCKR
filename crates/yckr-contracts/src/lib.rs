@@ -148,7 +148,7 @@ macro_rules! contract {
     ($name:literal, $version:literal) => {
         Contract {
             name: $name,
-            id: concat!("https://tachyon.del.ma/schema/", $name, "/v", $version),
+            id: concat!("https://yckr.dev/schema/", $name, "/v", $version),
             major_version: $version,
             schema: include_str!(concat!("../api/", $name, "/v", $version, "/schema.json")),
             valid_example: include_str!(concat!(

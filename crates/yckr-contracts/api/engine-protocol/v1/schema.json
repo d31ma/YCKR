@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tachyon.del.ma/schema/engine-protocol/v1",
+  "$id": "https://yckr.dev/schema/engine-protocol/v1",
   "title": "Vyckr Engine Protocol v1",
   "description": "One message of the line protocol between a host (KWYCKR, KYCKR or BYCKR) and a YCKR engine helper process. Each message is one JSON object on one line.",
   "oneOf": [

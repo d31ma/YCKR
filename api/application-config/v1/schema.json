@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tachyon.del.ma/schema/application-config/v1",
+  "$id": "https://yckr.dev/schema/application-config/v1",
   "title": "Tachyon Application Configuration v1",
   "description": "Authoring structure. Runtime additionally rejects duplicate keys, enforces UTF-8 byte limits, expands environment placeholders and validates resolved endpoints.",
   "type": "object",

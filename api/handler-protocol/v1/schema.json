@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tachyon.del.ma/schema/handler-protocol/v1",
+  "$id": "https://yckr.dev/schema/handler-protocol/v1",
   "title": "Tachyon Handler Protocol v1",
   "oneOf": [
     {

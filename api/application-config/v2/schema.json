@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tachyon.del.ma/schema/application-config/v2",
+  "$id": "https://yckr.dev/schema/application-config/v2",
   "title": "Tachyon Namespaced Application Configuration v2",
   "description": "Non-secret authoring only. Runtime additionally rejects duplicate keys, credential-bearing URLs, nested private/signing/api/access.key credentials, more than 128 total keys, depth over 16 and byte-limit violations. Secrets are literal project-root .env YON_ entries, never JSON placeholders.",
   "type": "object",
