@@ -13,11 +13,12 @@ impl CombinedForm {
     const PRODUCTION_MODE: &'static str = "production";
 
     pub fn requested(args: &[String]) -> bool {
+        let args = LaunchArguments::for_launcher(args);
         Self::has(args, LauncherFlags::FRONTEND) && Self::has(args, LauncherFlags::BACKEND)
     }
 
     pub fn bare_doctor(args: &[String], product_flags: &[&str]) -> bool {
-        let named = Self::names_a_product(args, product_flags);
+        let named = Self::names_a_product(LaunchArguments::for_launcher(args), product_flags);
         let command = Self::first_command(args, product_flags);
         Self::is_bare(named, command.as_deref())
     }
@@ -110,6 +111,7 @@ mod tests {
         assert!(CombinedForm::requested(&words("--kw --k serve .")));
         assert!(!CombinedForm::requested(&words("--kw serve .")));
         assert!(!CombinedForm::requested(&words("--k serve .")));
+        assert!(!CombinedForm::requested(&words("--kw build -- --k")));
     }
 
     #[test]
@@ -124,6 +126,7 @@ mod tests {
         assert!(!CombinedForm::bare_doctor(&words("--b doctor ."), &flags));
         assert!(!CombinedForm::bare_doctor(&words("--kw doctor ."), &flags));
         assert!(!CombinedForm::bare_doctor(&words(". doctor"), &flags));
+        assert!(CombinedForm::bare_doctor(&words("doctor . -- --b"), &flags));
     }
 
     #[test]

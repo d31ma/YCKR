@@ -187,6 +187,7 @@ mod tests {
         assert_eq!(parsed("KY2205"), Some((Product::Kyckr, 2205)));
         assert_eq!(parsed("YC0042"), Some((Product::Yckr, 42)));
         assert_eq!(parsed("BY0001"), Some((Product::Byckr, 1)));
+        assert_eq!(parsed("HY0001"), Some((Product::Hyckr, 1)));
     }
 
     #[test]
@@ -206,6 +207,10 @@ mod tests {
         assert_eq!(
             Product::Byckr.code(1302).map(String::from).as_deref(),
             Some("BY1302")
+        );
+        assert_eq!(
+            Product::Hyckr.code(1302).map(String::from).as_deref(),
+            Some("HY1302")
         );
     }
 

@@ -1,9 +1,10 @@
 //! yckr — the Vyckr bootstrap dispatcher.
 //!
-//! `yckr --kw|--k|--b [--<flag>-version <v>] [--quiet] <args…>` picks a product engine
-//! version (from the flag or the project's yckr.lock), downloads and
+//! `yckr --kw|--k|--b|--h [--<flag>-version <v>] [--quiet] <args…>` picks a product engine
+//! version (from the flag or the project's yckr.lock; for `--h` ~/.yckr/yckr.lock), downloads and
 //! SHA-256-verifies it from its GitHub release when it is not cached, then runs it
-//! with the remaining arguments. `--<flag>-path <file>` runs a local build instead: no
+//! with the remaining arguments. The launcher reads no argument after the first `--`: those
+//! belong to the engine. `--<flag>-path <file>` runs a local build instead: no
 //! version, no pin, no download; the file must exist and be executable. Long-running commands (`--kw serve|dev|preview|start`,
 //! `--k serve`) stay supervised by yckr through api/launcher-protocol/v1; every other
 //! command replaces yckr with the engine. `yckr --kw --k start|serve|dev|preview <root>`
@@ -13,6 +14,7 @@
 
 mod combined_form;
 mod combined_supervisor;
+mod computer_pin;
 mod control_connection;
 mod control_message;
 mod control_token;
@@ -53,6 +55,7 @@ use yckr_core::machine_config::MachineConfig;
 
 use combined_form::CombinedForm;
 use combined_supervisor::CombinedSupervisor;
+use computer_pin::ComputerPin;
 use engine_checksum::EngineChecksum;
 use engine_download::EngineDownload;
 use engine_lock::EngineLock;
@@ -61,7 +64,7 @@ use engine_start::EngineStart;
 use engine_version::EngineVersion;
 use launch_arguments::LaunchArguments;
 use local_build::LocalBuild;
-use pin_file::PinFile;
+use pin_file::{PinFile, PinSearch};
 use sequential_run::SequentialRun;
 use supervised_product::SupervisedProduct;
 use supervision::Supervision;
@@ -82,7 +85,7 @@ struct Choice {
 const FRONTEND: &Product = &PRODUCTS[0];
 const BACKEND: &Product = &PRODUCTS[1];
 
-const PRODUCTS: [Product; 3] = [
+const PRODUCTS: [Product; 4] = [
     Product {
         flag: "kw",
         repo: "KWYCKR",
@@ -97,6 +100,11 @@ const PRODUCTS: [Product; 3] = [
         flag: "b",
         repo: "BYCKR",
         engine: "byckr",
+    },
+    Product {
+        flag: ComputerPin::FLAG,
+        repo: "HYCKR",
+        engine: "hyckr",
     },
 ];
 
@@ -113,9 +121,10 @@ fn main() -> ExitCode {
     if CombinedForm::requested(&args) || CombinedForm::bare_doctor(&args, &product_flags()) {
         return combined(&args);
     }
+    let for_launcher = LaunchArguments::for_launcher(&args);
     let Some(product) = PRODUCTS
         .iter()
-        .find(|p| args.iter().any(|a| a == &format!("--{}", p.flag)))
+        .find(|p| for_launcher.iter().any(|a| a == &format!("--{}", p.flag)))
     else {
         return launcher_only(&args);
     };
@@ -226,6 +235,29 @@ fn product_flags() -> Vec<&'static str> {
     PRODUCTS.iter().map(|product| product.flag).collect()
 }
 
+fn pin_flags(product: &Product) -> Vec<&'static str> {
+    let of_the_computer = ComputerPin::owns(product.flag);
+    product_flags()
+        .into_iter()
+        .filter(|flag| ComputerPin::owns(flag) == of_the_computer)
+        .collect()
+}
+
+fn pin_search(product: &Product) -> Result<PinSearch, String> {
+    if ComputerPin::owns(product.flag) {
+        return Ok(ComputerPin::search());
+    }
+    let start = env::current_dir().map_err(|e| format!("cannot read the current folder: {e}"))?;
+    Ok(PinFile::search(&start))
+}
+
+fn pin_name(product: &Product) -> &'static str {
+    if ComputerPin::owns(product.flag) {
+        return ComputerPin::SHOWN_PATH;
+    }
+    PinFile::FILE_NAME
+}
+
 fn prepare(product: &Product, prepared: Prepared) -> Result<SupervisedProduct, (u8, String)> {
     LocalBuild::refuse_both(
         product.flag,
@@ -280,9 +312,9 @@ fn launcher_only(args: &[String]) -> ExitCode {
         println!("yckr {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
-    eprintln!("usage: yckr --kw|--k|--b [--<flag>-version <version>] [--quiet] <args…>");
+    eprintln!("usage: yckr --kw|--k|--b|--h [--<flag>-version <version>] [--quiet] <args…>");
     eprintln!(
-        "       yckr --kw|--k|--b --<flag>-path <file> [--quiet] <args…>   (a local build; never downloads)"
+        "       yckr --kw|--k|--b|--h --<flag>-path <file> [--quiet] <args…>   (a local build; never downloads)"
     );
     eprintln!("       yckr doctor [root] [flags]");
     eprintln!("       yckr --version");
@@ -296,12 +328,11 @@ fn choose_version(product: &Product, from_flag: Option<&str>) -> Result<Choice, 
             pinned_checksum: None,
         });
     }
-    let start = env::current_dir().map_err(|e| format!("cannot read the current folder: {e}"))?;
-    let search = PinFile::search(&start);
+    let search = pin_search(product)?;
     let Some(path) = search.file else {
         return Err(missing_version(product, None, &search.looked_in));
     };
-    let pin = PinFile::read(&path, &product_flags())?;
+    let pin = PinFile::read(&path, &pin_flags(product))?;
     let Some(version) = pin.version_for(product.flag) else {
         return Err(missing_version(product, Some(&pin.path), &search.looked_in));
     };
@@ -334,7 +365,7 @@ fn missing_version(product: &Product, pin: Option<&Path>, looked_in: &[PathBuf])
         "no {} engine version for this start. Give one with --{}-version <version>, or pin it in {} ([engines] {} = \"<version>\"). {found}",
         product.repo,
         product.flag,
-        PinFile::FILE_NAME,
+        pin_name(product),
         product.flag
     )
 }

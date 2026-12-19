@@ -14,6 +14,12 @@ struct LaunchKeys {
 }
 
 impl LaunchArguments {
+    const SEPARATOR: &'static str = "--";
+
+    pub fn for_launcher(args: &[String]) -> &[String] {
+        Self::split(args).0
+    }
+
     pub fn parse(args: &[String], flag: &str) -> Result<Self, String> {
         let keys = LaunchKeys {
             product: format!("--{flag}"),
@@ -26,15 +32,25 @@ impl LaunchArguments {
             quiet: false,
             rest: Vec::new(),
         };
-        let mut iter = args.iter();
+        let (for_launcher, for_product) = Self::split(args);
+        let mut iter = for_launcher.iter();
         while let Some(arg) = iter.next() {
             parsed.take(arg, &keys, &mut iter)?;
         }
+        parsed.rest.extend_from_slice(for_product);
         Ok(parsed)
     }
 
     pub fn command(&self) -> Option<&str> {
         self.rest.first().map(String::as_str)
+    }
+
+    fn split(args: &[String]) -> (&[String], &[String]) {
+        let end = args
+            .iter()
+            .position(|arg| arg == Self::SEPARATOR)
+            .unwrap_or(args.len());
+        args.split_at(end)
     }
 
     fn take<'a>(

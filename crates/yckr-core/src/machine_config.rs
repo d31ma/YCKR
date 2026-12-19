@@ -81,6 +81,11 @@ impl MachineConfig {
     }
 
     #[must_use]
+    pub fn folder() -> Option<PathBuf> {
+        Self::home_folder().map(|home| Path::new(&home).join(Self::FOLDER_NAME))
+    }
+
+    #[must_use]
     pub fn file_path(home: &Path) -> PathBuf {
         home.join(Self::FOLDER_NAME).join(Self::FILE_NAME)
     }

@@ -1055,3 +1055,195 @@ fn both_tools_run_from_local_builds_in_the_combined_form() {
     assert_eq!(frontend_ran.trim(), "local doctor");
     assert_eq!(backend_ran.trim(), "local doctor");
 }
+
+fn hyckr_sandbox(name: &str) -> Sandbox {
+    let sandbox = Sandbox::new(name, "record ran kwyckr $*");
+    sandbox.add_product_version("h", "hyckr", Sandbox::VERSION, "record ran hyckr $*");
+    sandbox.add_product_version("k", "kyckr", Sandbox::VERSION, "record ran kyckr $*");
+    sandbox
+}
+
+fn write_computer_pin(sandbox: &Sandbox, text: &str) {
+    sandbox.write_pin(&sandbox.root.join("home/.yckr"), text);
+}
+
+fn hyckr_pin() -> String {
+    format!("format = \"1\"\n[engines]\nh = \"{}\"\n", Sandbox::VERSION)
+}
+
+#[test]
+fn hyckr_starts_from_a_local_build_in_a_folder_without_a_pin_file() {
+    let sandbox = local_sandbox("hyckr-local");
+    let engine = local_build(&sandbox, "dev builds", "record ran local $*");
+    let path = engine.to_string_lossy().into_owned();
+    let output = sandbox.run_in(
+        &sandbox.root.join("any folder"),
+        &["--h", "--h-path", &path, "--version"],
+    );
+    let message = text(&output.stderr);
+    assert!(output.status.success(), "{message}");
+    assert!(
+        message.starts_with("yckr: running hyckr LOCAL build (sha256 "),
+        "{message}"
+    );
+    assert_eq!(sandbox.ran(), "local --version");
+}
+
+#[test]
+fn arguments_after_the_separator_reach_hyckr_unchanged() {
+    let sandbox = hyckr_sandbox("hyckr-separator");
+    let arguments = [
+        "--h",
+        "--h-version",
+        Sandbox::VERSION,
+        "run",
+        "claude",
+        "--",
+        "--quiet",
+        "--k",
+        "--kw",
+        "--h",
+        "--h-version",
+        "1",
+        "--",
+    ];
+    let output = sandbox.run_in(&sandbox.root, &arguments);
+    let message = text(&output.stderr);
+    assert!(output.status.success(), "{message}");
+    assert!(message.contains("yckr: running hyckr"), "{message}");
+    assert_eq!(
+        sandbox.ran(),
+        "hyckr run claude -- --quiet --k --kw --h --h-version 1 --"
+    );
+}
+
+#[test]
+fn arguments_after_the_separator_reach_another_product_unchanged() {
+    let sandbox = hyckr_sandbox("separator-other-product");
+    let arguments = [
+        "--kw",
+        "--kw-version",
+        Sandbox::VERSION,
+        "build",
+        "--",
+        "--quiet",
+        "--k",
+    ];
+    let output = sandbox.run_in(&sandbox.root, &arguments);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(sandbox.ran(), "kwyckr build -- --quiet --k");
+}
+
+#[test]
+fn a_product_flag_only_after_the_separator_starts_nothing() {
+    let sandbox = hyckr_sandbox("separator-no-product");
+    let output = sandbox.run_in(&sandbox.root, &["run", "--", "--h"]);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(message.contains("usage: yckr"), "{message}");
+    assert_eq!(sandbox.ran(), "");
+}
+
+#[test]
+fn the_separator_is_not_the_value_of_a_launcher_flag() {
+    let sandbox = hyckr_sandbox("separator-value");
+    let output = sandbox.run_in(&sandbox.root, &["--h", "--h-version", "--", "run"]);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(message.contains("--h-version needs a value"), "{message}");
+}
+
+#[test]
+fn the_hyckr_version_comes_from_the_pin_file_of_the_computer() {
+    let sandbox = hyckr_sandbox("hyckr-computer-pin");
+    write_computer_pin(&sandbox, &hyckr_pin());
+    let output = sandbox.run_in(&sandbox.root.join("any/folder"), &["--h", "status"]);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(sandbox.ran(), "hyckr status");
+}
+
+#[test]
+fn the_checksum_in_the_pin_file_of_the_computer_is_checked() {
+    let sandbox = hyckr_sandbox("hyckr-computer-checksum");
+    let pin = format!(
+        "{}[sha256.h]\n{} = \"{}\"\n",
+        hyckr_pin(),
+        EngineCache::platform(),
+        "0".repeat(64)
+    );
+    write_computer_pin(&sandbox, &pin);
+    let output = sandbox.run_in(&sandbox.root, &["--h", "status"]);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        message.contains("does not match the SHA-256 in yckr.lock"),
+        "{message}"
+    );
+    assert_eq!(sandbox.ran(), "");
+}
+
+#[test]
+fn hyckr_does_not_read_the_pin_file_of_a_project() {
+    let sandbox = hyckr_sandbox("hyckr-project-unread");
+    write_computer_pin(&sandbox, &hyckr_pin());
+    sandbox.write_pin(&sandbox.root, "not a pin file\n");
+    let output = sandbox.run_in(&sandbox.root, &["--h", "status"]);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(sandbox.ran(), "hyckr status");
+}
+
+#[test]
+fn hyckr_without_a_version_says_how_to_set_one() {
+    let sandbox = hyckr_sandbox("hyckr-no-version");
+    let output = sandbox.run_in(&sandbox.root, &["--h", "status"]);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        message.contains("no HYCKR engine version for this start"),
+        "{message}"
+    );
+    assert!(message.contains("--h-version <version>"), "{message}");
+    assert!(
+        message.contains("~/.yckr/yckr.lock ([engines] h = \"<version>\")"),
+        "{message}"
+    );
+    let folder = sandbox.root.join("home").join(".yckr");
+    assert!(message.contains(&folder.display().to_string()), "{message}");
+    assert_eq!(sandbox.ran(), "");
+}
+
+#[test]
+fn the_hyckr_version_in_a_project_pin_file_is_refused() {
+    let sandbox = hyckr_sandbox("hyckr-project-engine");
+    sandbox.write_pin(
+        &sandbox.root,
+        "format = \"1\"\n[engines]\nkw = \"0.0.0-test\"\nh = \"0.0.0-test\"\n",
+    );
+    let output = sandbox.run_in(&sandbox.root, &["--kw", "build"]);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(message.contains("yckr.lock:4: "), "{message}");
+    assert!(message.contains("~/.yckr/yckr.lock"), "{message}");
+    assert_eq!(sandbox.ran(), "");
+}
+
+#[test]
+fn the_hyckr_checksums_in_a_project_pin_file_are_refused() {
+    let sandbox = hyckr_sandbox("hyckr-project-checksum");
+    sandbox.write_pin(
+        &sandbox.root,
+        "format = \"1\"\n[engines]\nkw = \"0.0.0-test\"\n[sha256.h]\n",
+    );
+    let output = sandbox.run_in(&sandbox.root, &["--kw", "build"]);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(message.contains("yckr.lock:4: "), "{message}");
+    assert!(message.contains("~/.yckr/yckr.lock"), "{message}");
+}
+
+#[test]
+fn the_usage_names_the_hyckr_flag() {
+    let sandbox = hyckr_sandbox("hyckr-usage");
+    let output = sandbox.run_in(&sandbox.root, &["something"]);
+    assert!(text(&output.stderr).contains("--kw|--k|--b|--h"));
+}

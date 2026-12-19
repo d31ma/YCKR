@@ -6,11 +6,18 @@ pub enum Product {
     Kyckr,
     Yckr,
     Byckr,
+    Hyckr,
 }
 
 impl Product {
-    pub const ALL: [Self; 4] = [Self::Kwyckr, Self::Kyckr, Self::Yckr, Self::Byckr];
-    const PREFIXES: [&'static str; 4] = ["KW", "KY", "YC", "BY"];
+    pub const ALL: [Self; 5] = [
+        Self::Kwyckr,
+        Self::Kyckr,
+        Self::Yckr,
+        Self::Byckr,
+        Self::Hyckr,
+    ];
+    const PREFIXES: [&'static str; 5] = ["KW", "KY", "YC", "BY", "HY"];
 
     #[must_use]
     pub const fn prefix(self) -> &'static str {

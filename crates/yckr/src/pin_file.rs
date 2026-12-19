@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::computer_pin::ComputerPin;
 use crate::engine_version::EngineVersion;
 
 pub struct PinFile {
@@ -13,6 +14,15 @@ pub struct PinFile {
 pub struct PinSearch {
     pub file: Option<PathBuf>,
     pub looked_in: Vec<PathBuf>,
+}
+
+impl PinSearch {
+    pub const fn nowhere() -> Self {
+        Self {
+            file: None,
+            looked_in: Vec::new(),
+        }
+    }
 }
 
 impl PinFile {
@@ -123,9 +133,7 @@ impl<'a> PinReader<'a> {
             ));
         }
         if !self.is_known_section(name) {
-            return Err(format!(
-                "unknown section [{name}]; use [engines] or [sha256.<product flag>]"
-            ));
+            return Err(Self::unknown_section(name));
         }
         if self.sections_seen.iter().any(|seen| seen == name) {
             return Err(format!("section [{name}] appears twice"));
@@ -138,6 +146,24 @@ impl<'a> PinReader<'a> {
     fn is_known_section(&self, name: &str) -> bool {
         let checksum_flag = name.strip_prefix(PinFile::CHECKSUM_PREFIX);
         name == PinFile::ENGINES || checksum_flag.is_some_and(|flag| self.flags.contains(&flag))
+    }
+
+    fn unknown_section(name: &str) -> String {
+        let checksum_flag = name.strip_prefix(PinFile::CHECKSUM_PREFIX);
+        if checksum_flag.is_some_and(ComputerPin::owns) {
+            return ComputerPin::project_refusal();
+        }
+        format!("unknown section [{name}]; use [engines] or [sha256.<product flag>]")
+    }
+
+    fn unknown_product(&self, key: &str) -> String {
+        if ComputerPin::owns(key) {
+            return ComputerPin::project_refusal();
+        }
+        format!(
+            "unknown product \"{key}\" in [engines]; use one of: {}",
+            self.flags.join(", ")
+        )
     }
 
     fn setting(line: &str) -> Result<(&str, &str), String> {
@@ -182,10 +208,7 @@ impl<'a> PinReader<'a> {
 
     fn store_engine(&self, pin: &mut PinFile, key: &str, value: &str) -> Result<(), String> {
         if !self.flags.contains(&key) {
-            return Err(format!(
-                "unknown product \"{key}\" in [engines]; use one of: {}",
-                self.flags.join(", ")
-            ));
+            return Err(self.unknown_product(key));
         }
         let version = EngineVersion::normalize(value)?;
         Self::insert_once(&mut pin.engines, key.to_owned(), version, key)
