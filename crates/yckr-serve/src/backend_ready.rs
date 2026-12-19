@@ -98,10 +98,7 @@ mod tests {
     #[test]
     fn the_ready_line_carries_the_port_and_nothing_else_reads_as_one() {
         assert_eq!(BackendReady::line(4321), "yckr-backend-ready 4321");
-        assert_eq!(
-            BackendReady::port(b"yckr-backend-ready 4321\n"),
-            Some(4321)
-        );
+        assert_eq!(BackendReady::port(b"yckr-backend-ready 4321\n"), Some(4321));
         assert_eq!(BackendReady::port(b"yckr-backend-ready 0\n"), None);
         assert_eq!(BackendReady::port(b"yckr-backend-ready soon\n"), None);
         assert_eq!(

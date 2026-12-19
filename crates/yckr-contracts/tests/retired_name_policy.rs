@@ -23,7 +23,10 @@ impl RetiredNamePolicy {
     }
 
     fn retired_names() -> Vec<String> {
-        Self::RETIRED_PARTS.iter().map(|parts| parts.concat()).collect()
+        Self::RETIRED_PARTS
+            .iter()
+            .map(|parts| parts.concat())
+            .collect()
     }
 
     fn holds_retired_name(text: &str, retired: &[String]) -> bool {

@@ -139,10 +139,7 @@ mod tests {
             "x-yckr-response-x-after",
             HeaderValue::from_static("forged"),
         );
-        headers.append(
-            "x-yckr-response-x-after",
-            HeaderValue::from_static("again"),
-        );
+        headers.append("x-yckr-response-x-after", HeaderValue::from_static("again"));
         headers.insert("x-yckr-request-id", HeaderValue::from_static("kept"));
         headers.insert("accept", HeaderValue::from_static("application/json"));
         InternalHeaders::remove_from(&mut headers);
