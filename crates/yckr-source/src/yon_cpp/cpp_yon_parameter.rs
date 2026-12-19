@@ -147,11 +147,10 @@ impl CppYonParameter {
         pattern: &str,
         parameters: &[RouteParameter],
     ) -> Result<(), Failure> {
-        let segments: Vec<String> = pattern.split('/').map(str::to_owned).collect();
         let missing = parameters
             .iter()
             .filter(|parameter| parameter.source == ParameterSource::Path)
-            .find(|parameter| !segments.contains(&format!("_{}", parameter.name)));
+            .find(|parameter| !RoutePath::has_parameter(pattern, &parameter.name));
         missing.map_or(Ok(()), |parameter| {
             Err(route.failure(&format!(
                 "[[FromPath]] means the value comes from the route path, but '{}' has no {{{}}} part. Add {{{}}} to the path or use another marker",

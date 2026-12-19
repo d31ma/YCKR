@@ -2,6 +2,7 @@ pub struct RoutePath;
 
 impl RoutePath {
     const MAX_PATH_BYTES: usize = 1_024;
+    const REST_MARK: &'static str = "...";
 
     pub fn pattern(base: &str, path: &str) -> Result<String, String> {
         Self::check_start(base)?;
@@ -14,6 +15,26 @@ impl RoutePath {
     pub fn template(pattern: &str) -> String {
         let segments: Vec<String> = pattern.split('/').map(Self::template_segment).collect();
         segments.join("/")
+    }
+
+    pub fn parameter_names(pattern: &str) -> Vec<String> {
+        pattern
+            .split('/')
+            .filter_map(|segment| segment.strip_prefix('_'))
+            .map(|name| String::from(Self::without_rest_mark(name)))
+            .collect()
+    }
+
+    pub fn has_parameter(pattern: &str, name: &str) -> bool {
+        Self::parameter_names(pattern)
+            .iter()
+            .any(|parameter| parameter == name)
+    }
+
+    pub(super) fn rest_parameter(pattern: &str) -> Option<(&str, &str)> {
+        let (before, last) = pattern.rsplit_once('/')?;
+        let name = last.strip_prefix('_')?.strip_suffix(Self::REST_MARK)?;
+        Some((before, name))
     }
 
     pub fn valid_parameter_name(value: &str) -> bool {
@@ -34,6 +55,10 @@ impl RoutePath {
             segment.bytes().all(Self::static_byte),
         ];
         checks.iter().all(|passed| *passed)
+    }
+
+    fn without_rest_mark(name: &str) -> &str {
+        name.strip_suffix(Self::REST_MARK).unwrap_or(name)
     }
 
     fn template_segment(segment: &str) -> String {
@@ -82,12 +107,29 @@ impl RoutePath {
     }
 
     fn internal_pattern(joined: &str) -> Result<String, String> {
+        Self::check_rest_is_last(joined)?;
         let mut names = Vec::new();
         let segments = joined[1..]
             .split('/')
             .map(|segment| Self::internal_segment(segment, joined, &mut names))
             .collect::<Result<Vec<String>, String>>()?;
         Ok(format!("/{}", segments.join("/")))
+    }
+
+    fn check_rest_is_last(joined: &str) -> Result<(), String> {
+        let earlier = joined
+            .rsplit('/')
+            .skip(1)
+            .find(|segment| Self::is_rest_part(segment));
+        earlier.map_or(Ok(()), |segment| {
+            Err(format!(
+                "The path variable '{segment}' takes the rest of the path, so it must be the last part of '{joined}'."
+            ))
+        })
+    }
+
+    fn is_rest_part(segment: &str) -> bool {
+        Self::braced_name(segment).is_some_and(|name| name.ends_with(Self::REST_MARK))
     }
 
     fn internal_segment(
@@ -132,9 +174,10 @@ impl RoutePath {
         path: &str,
         names: &mut Vec<String>,
     ) -> Result<String, String> {
-        Self::check_parameter_name(name, segment, path)?;
-        Self::check_unique_name(name, path, names)?;
-        names.push(name.to_owned());
+        let plain_name = Self::without_rest_mark(name);
+        Self::check_parameter_name(plain_name, segment, path)?;
+        Self::check_unique_name(plain_name, path, names)?;
+        names.push(plain_name.to_owned());
         Ok(format!("_{name}"))
     }
 

@@ -213,6 +213,18 @@ fn a_route_takes_a_response_status_and_the_whole_request() {
 }
 
 #[test]
+fn a_variable_that_takes_the_rest_of_the_path_is_the_last_part() {
+    let source = Sample::CONTROLLER.replace("/{id}", "/{id...}");
+    let controller = Sample::read(&source).expect("controller");
+    let route = &controller.routes[0];
+    assert_eq!(route.pattern.as_deref(), Some("/orders/_id..."));
+    assert_eq!(route.parameters[0].source, ParameterSource::Path);
+    assert_eq!(route.parameters[0].name, "id");
+    let refusal = Sample::refusal("/{id}", "/{id...}/lines");
+    assert!(refusal.contains("must be the last part"), "{refusal}");
+}
+
+#[test]
 fn an_identity_provider_answers_the_identity_route() {
     let source = "#pragma once\n\nclass [[IdentityProvider]] AppIdentityProvider {\npublic:\n    std::optional<Identity> identify([[FromHeader(\"authorization\")]] std::optional<std::string> token) {\n        return std::nullopt;\n    }\n};\n";
     let path = Path::new("server/controllers/AppIdentityProvider.hpp");

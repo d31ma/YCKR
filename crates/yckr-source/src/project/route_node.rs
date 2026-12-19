@@ -56,11 +56,7 @@ impl RouteNode {
 
     #[must_use]
     pub fn parameters(&self) -> Vec<String> {
-        self.route
-            .split('/')
-            .filter_map(|segment| segment.strip_prefix('_'))
-            .map(String::from)
-            .collect()
+        RoutePath::parameter_names(&self.route)
     }
 
     #[must_use]

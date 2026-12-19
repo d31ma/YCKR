@@ -402,6 +402,7 @@ fn invalid_dynamic_segments_fail_closed() {
         "client/pages/_1id/tac.html",
         "client/pages/_Id/tac.html",
         "client/pages/_id/_id/tac.html",
+        "client/pages/_path.../tac.html",
     ] {
         let root = tempfile::tempdir().expect("project");
         write_file(root.path(), path, "<main>x</main>");
@@ -522,6 +523,21 @@ fn controller_routes_and_pages_are_manifested_canonically() {
     assert_eq!(manifest.routes[1].kind, yckr_contracts::RouteKind::Page);
     assert_eq!(manifest.routes[1].methods.len(), 4);
     assert_eq!(manifest.routes[1].handlers[0].runtime, "python.v1");
+}
+
+#[test]
+fn a_rest_variable_is_listed_by_its_plain_name() {
+    let root = tempfile::tempdir().expect("project");
+    write_file(
+        root.path(),
+        "server/controllers/FilesController.py",
+        "from typing import Annotated\n\n@request_route(\"/files\")\n@public\nclass FilesController:\n    @get_route(\"/{path...}\")\n    def get_file(self, path: Annotated[str, from_path]):\n        return {}\n",
+    );
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    let route = &project.route_graph().routes()[0];
+    assert_eq!(route.route(), "/files/_path...");
+    assert_eq!(route.parameters(), ["path"]);
+    assert!(route.is_dynamic());
 }
 
 #[cfg(unix)]

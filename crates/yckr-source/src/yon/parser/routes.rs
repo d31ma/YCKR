@@ -920,8 +920,7 @@ impl MethodMarkers {
         parameter: &RouteParameter,
         pattern: &str,
     ) -> Result<(), Failure> {
-        let wanted = format!("_{}", parameter.name);
-        let in_path = pattern.split('/').any(|segment| segment == wanted);
+        let in_path = RoutePath::has_parameter(pattern, &parameter.name);
         RouteMarker::require(in_path, || {
             input.failure(
                 start,
@@ -1262,6 +1261,46 @@ mod tests {
                 "get_route",
             ] {
                 assert!(!stripped.contains(marker), "{extension}: {stripped}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_yon_language_reads_a_variable_that_takes_the_rest_of_the_path() {
+        for (extension, source) in Sample::CONTROLLERS {
+            let rest_source = source.replace("/{id}", "/{id...}");
+            assert_ne!(rest_source, source, "{extension}");
+            let (routes, _) = Sample::routes(extension, &rest_source);
+            let route = &routes[0];
+            assert_eq!(
+                route.pattern.as_deref(),
+                Some("/orders/_id..."),
+                "{extension}"
+            );
+            assert_eq!(
+                route.parameters[0].source,
+                ParameterSource::Path,
+                "{extension}"
+            );
+            assert_eq!(route.parameters[0].name, "id", "{extension}");
+        }
+    }
+
+    #[test]
+    fn every_yon_language_refuses_a_rest_variable_before_the_last_part() {
+        for (extension, source) in Sample::CONTROLLERS {
+            for path in ["/{id...}/lines", "/{id...}/{other...}"] {
+                let refused_source = source.replace("/{id}", path);
+                let file = format!("server/controllers/OrdersController.{extension}");
+                let failure = super::super::parse(Path::new(&file), &refused_source)
+                    .err()
+                    .unwrap_or_else(|| panic!("{extension}: {path} was accepted"))
+                    .to_string();
+                assert!(
+                    failure.contains("must be the last part"),
+                    "{extension}: {failure}"
+                );
+                assert!(failure.contains("YC"), "{extension}: {failure}");
             }
         }
     }
