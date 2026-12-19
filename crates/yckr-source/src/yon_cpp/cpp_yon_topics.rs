@@ -4,12 +4,12 @@ use crate::events::TopicUse;
 pub struct CppYonTopics;
 
 impl CppYonTopics {
-    const START: &'static str = "#line 1 \"tachyon-yon-topics.cpp\"\n";
+    const START: &'static str = "#line 1 \"yckr-topics.cpp\"\n";
 
     pub fn source(topics: &[String]) -> String {
         let names: Vec<String> = topics.iter().map(|topic| format!("\"{topic}\"")).collect();
         format!(
-            "{}inline const std::vector<std::string>& tachyon::yon::YonTopics::names() {{\n    static const std::vector<std::string> names{{{}}};\n    return names;\n}}\n",
+            "{}inline const std::vector<std::string>& yckr::yon::YonTopics::names() {{\n    static const std::vector<std::string> names{{{}}};\n    return names;\n}}\n",
             Self::START,
             names.join(", ")
         )

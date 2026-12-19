@@ -223,7 +223,7 @@ fn a_cpp_shared_file_name_with_a_quote_is_refused_with_ty1310() {
 }
 
 #[test]
-fn a_cpp_shared_class_with_a_tachyon_marker_is_refused_with_ty1310() {
+fn a_cpp_shared_class_with_a_yckr_marker_is_refused_with_ty1310() {
     let root = Shared::project(&[(
         Shared::PRICE_TEXT_PATH,
         &Shared::PRICE_TEXT.replace("class PriceText", "class [[Service]] PriceText"),

@@ -148,7 +148,7 @@ impl<'a> CppMarkerCheck<'a> {
         target: Target,
     ) -> Result<(), Failure> {
         let marker = &markers[index];
-        let tachyon = self.is_tachyon_marker(marker)?;
+        let yckr = self.is_yckr_marker(marker)?;
         let neighbours: Vec<String> = markers
             .iter()
             .enumerate()
@@ -162,7 +162,7 @@ impl<'a> CppMarkerCheck<'a> {
             neighbours: &neighbours,
             class_markers: &self.class_markers,
         };
-        let problem = tachyon
+        let problem = yckr
             .then(|| placed.problem(CppSource::EXTENSION, self.realm))
             .flatten();
         problem.map_or(Ok(()), |(code, message)| {
@@ -175,7 +175,7 @@ impl<'a> CppMarkerCheck<'a> {
         })
     }
 
-    fn is_tachyon_marker(&self, marker: &CppAttribute) -> Result<bool, Failure> {
+    fn is_yckr_marker(&self, marker: &CppAttribute) -> Result<bool, Failure> {
         match CppSpelling::of(&marker.name) {
             CppSpelling::Exact => Ok(true),
             CppSpelling::Vendor | CppSpelling::Standard => Ok(false),

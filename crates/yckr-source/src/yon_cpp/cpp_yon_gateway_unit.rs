@@ -10,7 +10,7 @@ use std::path::Path;
 pub struct CppYonGatewayUnit;
 
 impl CppYonGatewayUnit {
-    const START: &'static str = "#line 1 \"tachyon-yon-gateway.cpp\"\n";
+    const START: &'static str = "#line 1 \"yckr-gateway.cpp\"\n";
 
     pub fn lower(
         root: &Path,
@@ -74,7 +74,7 @@ impl CppYonGatewayUnit {
             .map(|(method, arity)| Self::branch(method, *arity))
             .collect();
         format!(
-            "{start}class TachyonYonRoutes {{\npublic:\n    static tachyon::yon::YonAnswer answer(const tachyon::yon::YonFrame& frame) {{\n        tachyon::yon::YonGatewayCall call(frame);\n        tachyon::yon::YonInvocation invocation;\n        {target}& target = tachyon::yon::YonNeeds::of<{target}>();\n        invocation.start();\n        std::string method = call.method();\n{branches}        return tachyon::yon::YonAnswer::empty(400);\n    }}\n}};\n\nint main() {{\n    return tachyon::yon::YonMain::run<TachyonYonRoutes>();\n}}\n",
+            "{start}class YckrRoutes {{\npublic:\n    static yckr::yon::YonAnswer answer(const yckr::yon::YonFrame& frame) {{\n        yckr::yon::YonGatewayCall call(frame);\n        yckr::yon::YonInvocation invocation;\n        {target}& target = yckr::yon::YonNeeds::of<{target}>();\n        invocation.start();\n        std::string method = call.method();\n{branches}        return yckr::yon::YonAnswer::empty(400);\n    }}\n}};\n\nint main() {{\n    return yckr::yon::YonMain::run<YckrRoutes>();\n}}\n",
             start = Self::START,
         )
     }
@@ -84,7 +84,7 @@ impl CppYonGatewayUnit {
             .map(|index| format!("call.argument({index})"))
             .collect();
         format!(
-            "        if (method == \"{method}\") {{\n            tachyon::json::JsonNode result = target.{method}({});\n            invocation.drain();\n            return tachyon::yon::YonGatewayCall::answer(result);\n        }}\n",
+            "        if (method == \"{method}\") {{\n            yckr::json::JsonNode result = target.{method}({});\n            invocation.drain();\n            return yckr::yon::YonGatewayCall::answer(result);\n        }}\n",
             arguments.join(", ")
         )
     }

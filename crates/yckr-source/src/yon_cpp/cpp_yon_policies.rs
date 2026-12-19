@@ -8,11 +8,11 @@ pub struct CppYonPolicies;
 
 impl CppYonPolicies {
     const FIELD: &'static str = "behaviors";
-    const SCOPE: &'static str = " ::tachyon::yon::YonStorage tachyonStorage(behaviors);";
+    const SCOPE: &'static str = " ::yckr::yon::YonStorage yckrStorage(behaviors);";
     const CONTEXT_TYPES: [&'static str; 3] = [
         "BehaviorContext",
-        "tachyon::BehaviorContext",
-        "::tachyon::BehaviorContext",
+        "yckr::BehaviorContext",
+        "::yckr::BehaviorContext",
     ];
     const STORED: [&'static str; 2] = ["cache", "transactional"];
     const NEEDS_CONTEXT: &'static str = "A Yon C++ class whose methods carry [[Cached]], [[UpdateCache]], [[ClearCache]] or [[AllOrNothing]] keeps its adapters in a `BehaviorContext behaviors;` field and opens it from a Setup, for example in an [[OnStart]] method: `behaviors = Behaviors::create<CatalogSetup>(options);`";

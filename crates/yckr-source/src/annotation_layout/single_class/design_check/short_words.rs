@@ -138,7 +138,7 @@ impl ShortWords {
         "unicode",
     ];
     const FRAMEWORK: [&'static str; 14] = [
-        "tachyon",
+        "yckr",
         "js",
         "ts",
         "tac",

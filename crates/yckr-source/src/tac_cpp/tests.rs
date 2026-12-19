@@ -69,8 +69,7 @@ private:
 
 #[test]
 fn a_partitioned_store_cannot_extend_repository() {
-    let Err(failure) =
-        Sources::partitioned_store("tachyon::Repository<MessageEntity, std::string>")
+    let Err(failure) = Sources::partitioned_store("yckr::Repository<MessageEntity, std::string>")
     else {
         panic!("a partitioned Store extended Repository");
     };
@@ -82,7 +81,7 @@ fn a_partitioned_store_cannot_extend_repository() {
 
 #[test]
 fn a_partitioned_store_extends_entity_repository_and_names_its_partition() {
-    let program = Sources::partitioned_store("tachyon::EntityRepository<MessageEntity>")
+    let program = Sources::partitioned_store("yckr::EntityRepository<MessageEntity>")
         .expect("program")
         .web_source();
     assert!(
@@ -139,11 +138,11 @@ fn lowering_removes_markers_and_fills_needs_fields() {
     assert!(!lowered.contains("CounterService.hpp"), "{lowered}");
     assert!(lowered.contains("#include <string>"), "{lowered}");
     assert!(
-        lowered.contains("CounterService& counter = ::tachyon::TacNeeds::of<CounterService>();"),
+        lowered.contains("CounterService& counter = ::yckr::TacNeeds::of<CounterService>();"),
         "{lowered}"
     );
     assert!(
-        lowered.contains("{ friend class TachyonBindingTallyService;"),
+        lowered.contains("{ friend class YckrBindingTallyService;"),
         "{lowered}"
     );
     assert_eq!(lowered.lines().count(), Sources::TALLY.lines().count());
@@ -184,7 +183,7 @@ fn lowercase_namespaced_and_unknown_markers_are_refused() {
     );
     let spaced = Sources::refusal(
         "client/services/TallyService.hpp",
-        "class [[tachyon::Service]] TallyService {};\n",
+        "class [[yckr::Service]] TallyService {};\n",
     );
     assert!(spaced.contains("no namespace"), "{spaced}");
     let typo = Sources::refusal(
@@ -330,24 +329,24 @@ fn an_http_client_gets_its_request_methods_written() {
         lowered.contains("inline Task<Order> OrderClient::find(int id, int page) const {"),
         "{lowered}"
     );
-    assert!(lowered.contains("tachyon::http::HttpMethod::Get, std::string() + \"/api/orders/\" + tachyon::http::TacBrowserRequest::segment(id) + \"\""), "{lowered}");
+    assert!(lowered.contains("yckr::http::HttpMethod::Get, std::string() + \"/api/orders/\" + yckr::http::TacBrowserRequest::segment(id) + \"\""), "{lowered}");
     assert!(
-        lowered.contains("tachyon::http::TacBrowserRequest::addQuery(request, \"page\", page);"),
+        lowered.contains("yckr::http::TacBrowserRequest::addQuery(request, \"page\", page);"),
         "{lowered}"
     );
     assert!(
         lowered.contains(
-            "co_return co_await tachyon::http::TacRemoteCall::answer<Order>(tachyonBehaviors.get(), \"order\", std::move(request), ::tachyon::TacCall());"
+            "co_return co_await yckr::http::TacRemoteCall::answer<Order>(yckrBehaviors.get(), \"order\", std::move(request), ::yckr::TacCall());"
         ),
         "{lowered}"
     );
     assert!(
-        lowered.contains("request.content = tachyon::http::JsonContent::create(order);"),
+        lowered.contains("request.content = yckr::http::JsonContent::create(order);"),
         "{lowered}"
     );
     assert!(
         lowered.contains(
-            "request.headers.add(\"X-Trace\", tachyon::http::TacBrowserRequest::text(trace));"
+            "request.headers.add(\"X-Trace\", yckr::http::TacBrowserRequest::text(trace));"
         ),
         "{lowered}"
     );
@@ -741,7 +740,7 @@ fn behavior_markers_wrap_cpp_methods_with_a_body() {
 }
 
 #[test]
-fn a_store_and_its_entity_are_checked_when_tachyon_writes_the_queries() {
+fn a_store_and_its_entity_are_checked_when_yckr_writes_the_queries() {
     let entity = "struct [[Entity({\"adapter\":\"indexeddb\"}), Table(\"notes\")]] NoteEntity {\n    [[Id]] std::string id;\n    std::string text;\n};\n";
     let options = "{\"fields\":[\"id\",\"text\"],\"defaultSize\":20,\"maxSize\":100}";
     for (entity, store, expected) in [
@@ -788,7 +787,7 @@ fn a_store_and_its_entity_are_checked_when_tachyon_writes_the_queries() {
     ] {
         let root = tempfile::tempdir().expect("project");
         let store = format!(
-            "class [[Store(NoteEntity, {options})]] NoteStore : public tachyon::Repository<NoteEntity, std::string> {{\npublic:\n    {store}\n}};\n"
+            "class [[Store(NoteEntity, {options})]] NoteStore : public yckr::Repository<NoteEntity, std::string> {{\npublic:\n    {store}\n}};\n"
         );
         for (relative, source) in [
             ("client/entities/NoteEntity.hpp", entity.as_str()),
@@ -927,7 +926,7 @@ fn a_service_describes_the_streams_of_the_clients_it_needs() {
         "\"path\":\"/chat\",\"socket\":true},{\"client\":\"TicksClient\",\"event\":\"Tick\",\"models\":{\"Tick\":",
         "\"path\":\"/ticks/live\",\"socket\":false}]",
         "\"streams\":[]",
-        "tachyon::http::TacSocket::send(\"ChatClient\", std::move(message));",
+        "yckr::http::TacSocket::send(\"ChatClient\", std::move(message));",
     ] {
         assert!(program.contains(expected), "{expected}: {program}");
     }
@@ -1034,13 +1033,10 @@ fn an_http_client_method_carries_only_the_cache_markers() {
     );
     let service = CppService::read(Path::new("client/remotes/GreetingClient.hpp"), &accepted)
         .expect("a cached client read");
-    let lowered = super::CppLowering::service(
-        &service,
-        &[],
-        " ::tachyon::TacLazyContext tachyonBehaviors;",
-    );
+    let lowered =
+        super::CppLowering::service(&service, &[], " ::yckr::TacLazyContext yckrBehaviors;");
     assert!(
-        lowered.contains("::tachyon::TacTaskBehaviors::run<Greeting>(tachyonPolicy"),
+        lowered.contains("::yckr::TacTaskBehaviors::run<Greeting>(yckrPolicy"),
         "{lowered}"
     );
     assert!(lowered.contains("\\\"publicRead\\\":true"), "{lowered}");

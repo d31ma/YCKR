@@ -17,9 +17,9 @@ impl CppYonMiddleware {
     const ANSWERS: [&'static str; 2] = ["HttpResponseMessage", "HttpResponseMessage>"];
     const OPTIONAL: &'static str = "std::optional<";
     const VOID: &'static str = "void";
-    const SHAPE: &'static str = "C++ root middleware is one `class Middleware` in middleware.hpp with a `before(const tachyon::http::HttpRequestMessage& request)` method, an `after(const tachyon::http::HttpRequestMessage& request)` method, or both. The request parameter may be left out";
+    const SHAPE: &'static str = "C++ root middleware is one `class Middleware` in middleware.hpp with a `before(const yckr::http::HttpRequestMessage& request)` method, an `after(const yckr::http::HttpRequestMessage& request)` method, or both. The request parameter may be left out";
     const MARKED: &'static str = "C++ root middleware takes no markers: yckr calls before(request) before every route and after(request) after it. Who may call a route is decided by the route's access marker and the one [[IdentityProvider]]";
-    const PHASE: &'static str = "A C++ middleware phase returns `std::optional<tachyon::http::HttpResponseMessage>`, `tachyon::http::HttpResponseMessage` or `void`, and declares one method of its name. Returning nothing, or a 204, lets the request pass and adds its headers; any other status answers instead of the route";
+    const PHASE: &'static str = "A C++ middleware phase returns `std::optional<yckr::http::HttpResponseMessage>`, `yckr::http::HttpResponseMessage` or `void`, and declares one method of its name. Returning nothing, or a 204, lets the request pass and adds its headers; any other status answers instead of the route";
 
     pub fn is_middleware(path: &Path) -> bool {
         path == Path::new(Self::FILE)
@@ -31,8 +31,8 @@ impl CppYonMiddleware {
 
     pub fn unrouted(path: &Path) -> &'static str {
         [
-            "tachyon::yon::YonDelivery::unrouted()",
-            "tachyon::yon::YonAnswer::empty(204)",
+            "yckr::yon::YonDelivery::unrouted()",
+            "yckr::yon::YonAnswer::empty(204)",
         ][usize::from(Self::is_middleware(path))]
     }
 

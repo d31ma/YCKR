@@ -210,7 +210,7 @@ impl CppModel {
             );
         }
         format!(
-            "namespace tachyon::json {{\ntemplate <>\nstruct JsonCodec<::{name}> {{\n    static constexpr std::string_view NAME = \"{name}\";\n    static JsonNode toJson(const ::{name}& value) {{\n        JsonObject object;\n{writes}        return object;\n    }}\n    static ::{name} fromJson(const JsonNode& node) {{\n        JsonModelFields::requireObject(node, NAME);\n        ::{name} value{{}};\n{reads}        return value;\n    }}\n}};\n}}\n"
+            "namespace yckr::json {{\ntemplate <>\nstruct JsonCodec<::{name}> {{\n    static constexpr std::string_view NAME = \"{name}\";\n    static JsonNode toJson(const ::{name}& value) {{\n        JsonObject object;\n{writes}        return object;\n    }}\n    static ::{name} fromJson(const JsonNode& node) {{\n        JsonModelFields::requireObject(node, NAME);\n        ::{name} value{{}};\n{reads}        return value;\n    }}\n}};\n}}\n"
         )
     }
 
@@ -229,7 +229,7 @@ impl CppModel {
             );
         }
         format!(
-            "namespace tachyon::json {{\ntemplate <>\nstruct JsonCodec<::{name}> {{\n    static constexpr std::string_view NAME = \"{name}\";\n    static JsonNode toJson(const ::{name}& value) {{\n{writes}        JsonModelFields::unknownName(NAME);\n    }}\n    static ::{name} fromJson(const JsonNode& node) {{\n        std::string written = JsonModelFields::enumName(node, NAME);\n{reads}        JsonModelFields::unknownName(NAME);\n    }}\n}};\n}}\n"
+            "namespace yckr::json {{\ntemplate <>\nstruct JsonCodec<::{name}> {{\n    static constexpr std::string_view NAME = \"{name}\";\n    static JsonNode toJson(const ::{name}& value) {{\n{writes}        JsonModelFields::unknownName(NAME);\n    }}\n    static ::{name} fromJson(const JsonNode& node) {{\n        std::string written = JsonModelFields::enumName(node, NAME);\n{reads}        JsonModelFields::unknownName(NAME);\n    }}\n}};\n}}\n"
         )
     }
 }

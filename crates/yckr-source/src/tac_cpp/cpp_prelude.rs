@@ -1,36 +1,36 @@
 pub struct CppPrelude;
 
 impl CppPrelude {
-    const INCLUDES: &'static str = include_str!("tachyon/includes.hpp");
-    const JSON: &'static str = include_str!("tachyon/json.hpp");
-    const TASK: &'static str = include_str!("tachyon/task.hpp");
-    const CHECKS: &'static str = include_str!("tachyon/checks.hpp");
-    const CONVERT: &'static str = include_str!("tachyon/convert.hpp");
-    const BEHAVIORS: &'static str = include_str!("tachyon/behaviors.hpp");
-    const STORE: &'static str = include_str!("tachyon/store.hpp");
-    const SETTINGS: &'static str = include_str!("tachyon/settings.hpp");
-    pub const MEMORY_ENTITIES: &'static str = include_str!("tachyon/memory_entities.hpp");
-    const PAGE: &'static str = include_str!("tachyon/page.hpp");
-    const TICKETS: &'static str = include_str!("tachyon/tickets.hpp");
-    const PAGE_TASKS: &'static str = include_str!("tachyon/page_tasks.hpp");
-    const TEST_HOST: &'static str = include_str!("tachyon/test_host.hpp");
-    const TEST_EVENTS: &'static str = include_str!("tachyon/test_events.hpp");
+    const INCLUDES: &'static str = include_str!("yckr/includes.hpp");
+    const JSON: &'static str = include_str!("yckr/json.hpp");
+    const TASK: &'static str = include_str!("yckr/task.hpp");
+    const CHECKS: &'static str = include_str!("yckr/checks.hpp");
+    const CONVERT: &'static str = include_str!("yckr/convert.hpp");
+    const BEHAVIORS: &'static str = include_str!("yckr/behaviors.hpp");
+    const STORE: &'static str = include_str!("yckr/store.hpp");
+    const SETTINGS: &'static str = include_str!("yckr/settings.hpp");
+    pub const MEMORY_ENTITIES: &'static str = include_str!("yckr/memory_entities.hpp");
+    const PAGE: &'static str = include_str!("yckr/page.hpp");
+    const TICKETS: &'static str = include_str!("yckr/tickets.hpp");
+    const PAGE_TASKS: &'static str = include_str!("yckr/page_tasks.hpp");
+    const TEST_HOST: &'static str = include_str!("yckr/test_host.hpp");
+    const TEST_EVENTS: &'static str = include_str!("yckr/test_events.hpp");
     const HTTP_AND_SETUP: &'static str = concat!(
-        include_str!("tachyon/http.hpp"),
-        include_str!("tachyon/setup.hpp"),
-        include_str!("tachyon/adapters.hpp")
+        include_str!("yckr/http.hpp"),
+        include_str!("yckr/setup.hpp"),
+        include_str!("yckr/adapters.hpp")
     );
-    const TRANSPORT: &'static str = include_str!("tachyon/transport.hpp");
-    const TEST_TRANSPORT: &'static str = include_str!("tachyon/test_transport.hpp");
+    const TRANSPORT: &'static str = include_str!("yckr/transport.hpp");
+    const TEST_TRANSPORT: &'static str = include_str!("yckr/test_transport.hpp");
     const CLIENTS: &'static str = concat!(
-        include_str!("tachyon/http_client.hpp"),
-        include_str!("tachyon/web_apis.hpp")
+        include_str!("yckr/http_client.hpp"),
+        include_str!("yckr/web_apis.hpp")
     );
-    const NEEDS: &'static str = include_str!("tachyon/needs.hpp");
-    const TEST_NEEDS: &'static str = include_str!("tachyon/test_needs.hpp");
-    const SERVICES: &'static str = include_str!("tachyon/services.hpp");
-    const TEST: &'static str = include_str!("tachyon/test.hpp");
-    pub const EXPORTS: &'static str = include_str!("tachyon/exports.hpp");
+    const NEEDS: &'static str = include_str!("yckr/needs.hpp");
+    const TEST_NEEDS: &'static str = include_str!("yckr/test_needs.hpp");
+    const SERVICES: &'static str = include_str!("yckr/services.hpp");
+    const TEST: &'static str = include_str!("yckr/test.hpp");
+    pub const EXPORTS: &'static str = include_str!("yckr/exports.hpp");
 
     pub fn yon() -> String {
         [

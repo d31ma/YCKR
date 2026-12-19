@@ -16,12 +16,12 @@ impl CppYonErrors {
     const FOLDER: &'static str = "server/controllers";
     const MARKER: &'static str = "ErrorHandler";
     const BUILT_IN_ERRORS: &'static str = concat!(
-        "#line 1 \"tachyon-built-in-errors.hpp\"\n",
-        include_str!("tachyon/yon_built_in_errors.hpp")
+        "#line 1 \"yckr-built-in-errors.hpp\"\n",
+        include_str!("yckr/yon_built_in_errors.hpp")
     );
     const ROOT_ERROR: &'static str = "std::exception";
     const CHECK_GUARD: &'static str =
-        " catch (const tachyon::TacValidationError&) {\n            throw;\n        }";
+        " catch (const yckr::TacValidationError&) {\n            throw;\n        }";
     const NO_METHOD: &'static str = "A C++ [[ErrorHandler]] class needs at least one [[HandlesError]] instance method, for example `[[HandlesError]] [[ResponseStatus(404)]] Problem missing(const OrderNotFound& error)`";
 
     pub fn read(root: &Path, controller: &CppYonController) -> Result<Self, Failure> {
@@ -82,7 +82,7 @@ impl CppYonErrors {
             .map(|(method, _)| Self::caught(method))
             .collect();
         format!(
-            "    static tachyon::yon::YonAnswer handled(std::exception_ptr thrown, const tachyon::yon::YonFrame& frame) {{\n        (void)frame;\n        try {{\n            std::rethrow_exception(thrown);\n        }} catch (const tachyon::yon::YonArgumentException&) {{\n            throw;\n        }}{caught}\n        return tachyon::yon::YonAnswer::empty(500);\n    }}\n"
+            "    static yckr::yon::YonAnswer handled(std::exception_ptr thrown, const yckr::yon::YonFrame& frame) {{\n        (void)frame;\n        try {{\n            std::rethrow_exception(thrown);\n        }} catch (const yckr::yon::YonArgumentException&) {{\n            throw;\n        }}{caught}\n        return yckr::yon::YonAnswer::empty(500);\n    }}\n"
         )
     }
 
@@ -90,11 +90,11 @@ impl CppYonErrors {
         let guard = ["", Self::CHECK_GUARD][usize::from(method.error_type == Self::ROOT_ERROR)];
         let request = [
             String::new(),
-            String::from(", tachyon::yon::YonRequest::of(frame)"),
+            String::from(", yckr::yon::YonRequest::of(frame)"),
         ][usize::from(method.takes_request)]
         .clone();
         format!(
-            "{guard} catch (::{kind}& error) {{\n            return tachyon::yon::YonAnswer::handled(tachyon::yon::YonNeeds::of<::{owner}>().{name}(error{request}), {status});\n        }}",
+            "{guard} catch (::{kind}& error) {{\n            return yckr::yon::YonAnswer::handled(yckr::yon::YonNeeds::of<::{owner}>().{name}(error{request}), {status});\n        }}",
             kind = method.error_type,
             owner = method.owner,
             name = method.method,

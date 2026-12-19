@@ -66,7 +66,7 @@ impl CppYonStores {
             .then_some(())
             .ok_or_else(|| Self::no_setup(path, at, &class.name, &setup))?;
         Ok(format!(
-            " ::tachyon::yon::YonStore<::{setup}> tachyonStore{{\"{}\", \"{}\"}};",
+            " ::yckr::yon::YonStore<::{setup}> yckrStore{{\"{}\", \"{}\"}};",
             store["entity"].as_str().unwrap_or_default(),
             partition
         ))

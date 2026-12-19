@@ -23,7 +23,7 @@ impl CppSpelling {
         "no_unique_address",
         "assume",
     ];
-    const OWN_NAMESPACES: [&'static str; 3] = ["tachyon", "tac", "yon"];
+    const OWN_NAMESPACES: [&'static str; 3] = ["yckr", "tac", "yon"];
 
     pub fn of(name: &str) -> Self {
         let namespace = name.rsplit_once("::").map(|(namespace, _)| namespace);

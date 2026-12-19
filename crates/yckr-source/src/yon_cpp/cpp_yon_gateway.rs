@@ -8,7 +8,7 @@ pub struct CppYonGateway;
 
 impl CppYonGateway {
     const MARKER: &'static str = "Gateway";
-    const OUTSIDE: &'static str = "A Yon C++ [[Gateway]] method goes in an [[HTTPClient]] class in server/remotes, as a signature without a body, for example `[[Gateway({\"class\":\"server/services/ReportService.py\"})]] tachyon::json::JsonNode summarize(tachyon::json::JsonNode period) const;`";
+    const OUTSIDE: &'static str = "A Yon C++ [[Gateway]] method goes in an [[HTTPClient]] class in server/remotes, as a signature without a body, for example `[[Gateway({\"class\":\"server/services/ReportService.py\"})]] yckr::json::JsonNode summarize(yckr::json::JsonNode period) const;`";
     const COMBINED: &'static str = "Gateway cannot be combined with another method annotation";
 
     pub fn declarations(service: &CppService) -> Result<Vec<GatewayDeclaration>, Failure> {
@@ -91,7 +91,7 @@ impl CppYonGateway {
             .collect();
         let constant = [" ", " const "][usize::from(member.is_const)];
         format!(
-            "inline {} {class}::{name}({parameters}){constant}{{\n    return ::tachyon::yon::YonGateway::call(\"{class}.{name}\", {{{arguments}}});\n}}\n",
+            "inline {} {class}::{name}({parameters}){constant}{{\n    return ::yckr::yon::YonGateway::call(\"{class}.{name}\", {{{arguments}}});\n}}\n",
             member.type_text,
             class = class.name,
             name = member.name,

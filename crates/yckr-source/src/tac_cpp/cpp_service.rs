@@ -140,7 +140,7 @@ impl CppService {
     }
 
     pub fn binding_name(&self) -> String {
-        format!("TachyonBinding{}", self.class().name)
+        format!("YckrBinding{}", self.class().name)
     }
 
     pub fn metadata(&self) -> Value {
@@ -202,7 +202,7 @@ impl CppService {
         let hooks = self.hook_bindings();
         let create = self.creation();
         format!(
-            "class {binding} {{\npublic:\n    static tachyon::TacServiceType type() {{\n        tachyon::TacServiceType type;\n        type.metadata = tachyon::json::JsonNode::parse(R\"tachyon({metadata})tachyon\");\n        type.create = [] {{ {create} }};\n        type.fields = {{ {fields}}};\n        type.props = {{ {props}}};\n        type.methods = {{ {methods}}};\n        type.hooks = {{ {hooks}}};\n        return type;\n    }}\n}};\n"
+            "class {binding} {{\npublic:\n    static yckr::TacServiceType type() {{\n        yckr::TacServiceType type;\n        type.metadata = yckr::json::JsonNode::parse(R\"yckr({metadata})yckr\");\n        type.create = [] {{ {create} }};\n        type.fields = {{ {fields}}};\n        type.props = {{ {props}}};\n        type.methods = {{ {methods}}};\n        type.hooks = {{ {hooks}}};\n        return type;\n    }}\n}};\n"
         )
     }
 
@@ -211,7 +211,7 @@ impl CppService {
         if self.is_prototype() {
             return format!("return std::shared_ptr<void>(std::make_shared<{class}>());");
         }
-        format!("return std::shared_ptr<void>(&tachyon::TacNeeds::of<{class}>(), [](void*) {{}});")
+        format!("return std::shared_ptr<void>(&yckr::TacNeeds::of<{class}>(), [](void*) {{}});")
     }
 
     fn prop_bindings(&self) -> String {
@@ -221,7 +221,7 @@ impl CppService {
             let page = Self::page_name(&member.name);
             let _ = write!(
                 text,
-                "tachyon::TacBind::field(\"{page}\", &{class}::{}), ",
+                "yckr::TacBind::field(\"{page}\", &{class}::{}), ",
                 member.name
             );
         }
@@ -374,7 +374,7 @@ impl CppService {
             let page = Self::page_name(&member.name);
             let _ = write!(
                 text,
-                "tachyon::TacBind::field(\"{page}\", &{class}::{}), ",
+                "yckr::TacBind::field(\"{page}\", &{class}::{}), ",
                 member.name
             );
         }
@@ -388,7 +388,7 @@ impl CppService {
             let page = Self::page_name(&member.name);
             let _ = write!(
                 text,
-                "tachyon::TacBind::method(\"{page}\", &{class}::{}), ",
+                "yckr::TacBind::method(\"{page}\", &{class}::{}), ",
                 member.name
             );
         }
@@ -408,7 +408,7 @@ impl CppService {
         for name in hooked {
             let _ = write!(
                 text,
-                "tachyon::TacBind::method(\"{name}\", &{class}::{name}), "
+                "yckr::TacBind::method(\"{name}\", &{class}::{name}), "
             );
         }
         text

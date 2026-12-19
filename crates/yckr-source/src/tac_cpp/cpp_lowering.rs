@@ -13,8 +13,7 @@ pub struct CppLowering {
 }
 
 impl CppLowering {
-    const REMOVED_DIRECTIVES: [&'static str; 3] =
-        ["pragma once", "include \"", "include <tachyon/"];
+    const REMOVED_DIRECTIVES: [&'static str; 3] = ["pragma once", "include \"", "include <yckr/"];
 
     pub fn model(file: &CppFile, source: &str) -> String {
         Self::blanked(file, source).finished()
@@ -61,7 +60,7 @@ impl CppLowering {
 
     fn fill_yon_needs(&mut self, class: &CppClass) {
         for injection in CppLifetime::injections(class) {
-            let filled = format!(" = ::tachyon::yon::YonNeeds::of<{}>()", injection.provider);
+            let filled = format!(" = ::yckr::yon::YonNeeds::of<{}>()", injection.provider);
             self.insertions.push((injection.terminator, filled));
         }
     }
@@ -83,7 +82,7 @@ impl CppLowering {
         for fake in fakes {
             let _ = write!(
                 provided,
-                " tachyon::TacFake<{}> {}Fake({});",
+                " yckr::TacFake<{}> {}Fake({});",
                 fake.plain_type(),
                 fake.name,
                 fake.name
@@ -190,13 +189,13 @@ impl CppLowering {
     fn fill_need(&mut self, class: &CppClass, prototypes: &[String], injection: &CppInjection) {
         let provider = &injection.provider;
         if !prototypes.contains(provider) {
-            let shared = format!(" = ::tachyon::TacNeeds::of<{provider}>()");
+            let shared = format!(" = ::yckr::TacNeeds::of<{provider}>()");
             self.insertions.push((injection.terminator, shared));
             return;
         }
-        let owned = format!("tachyonOwned{}", Self::capitalized(&injection.field));
+        let owned = format!("yckrOwned{}", Self::capitalized(&injection.field));
         let holder = format!(
-            " std::shared_ptr<{provider}> {owned} = ::tachyon::TacNeeds::fresh<{provider}>();"
+            " std::shared_ptr<{provider}> {owned} = ::yckr::TacNeeds::fresh<{provider}>();"
         );
         self.insertions.push((class.body.start + 1, holder));
         self.insertions
@@ -234,7 +233,7 @@ impl CppLowering {
         let markers = class
             .every_marker()
             .into_iter()
-            .filter(|marker| Self::is_tachyon(marker));
+            .filter(|marker| Self::is_yckr(marker));
         for marker in markers {
             Self::blank(text, &marker.specifier);
         }
@@ -251,7 +250,7 @@ impl CppLowering {
             .any(|removed| squeezed.contains(removed))
     }
 
-    pub fn is_tachyon(marker: &CppAttribute) -> bool {
+    pub fn is_yckr(marker: &CppAttribute) -> bool {
         let standard = CppMarkerCheck::is_standard(&marker.name);
         let known = yckr_core::annotation_rule::AnnotationRules::find(&marker.name).is_some();
         [standard, known] == [false, true]

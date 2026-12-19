@@ -12,7 +12,7 @@ pub struct CppYonTestUnit;
 
 impl CppYonTestUnit {
     const FOLDER: &'static str = "server/tests";
-    const START: &'static str = "#line 1 \"tachyon-yon-tests.cpp\"\n";
+    const START: &'static str = "#line 1 \"yckr-tests.cpp\"\n";
 
     pub fn is_test(path: &Path) -> bool {
         path.starts_with(Self::FOLDER)
@@ -63,12 +63,12 @@ impl CppYonTestUnit {
         for case in &unit.cases {
             let _ = writeln!(
                 cases,
-                "        runner.run(\"{}\", [] {{ {opened}tachyon::yon::YonRemote::answering() = &answers.context(); tachyon::yon::YonInvocation invocation; {} unit; tachyon::TacTestCase::attach(unit, answers.context()); invocation.start(); tachyon::TacTestCase::finish([&unit] {{ return unit.{}; }}); invocation.drain(); tachyon::yon::YonRemote::answering() = nullptr; }});",
+                "        runner.run(\"{}\", [] {{ {opened}yckr::yon::YonRemote::answering() = &answers.context(); yckr::yon::YonInvocation invocation; {} unit; yckr::TacTestCase::attach(unit, answers.context()); invocation.start(); yckr::TacTestCase::finish([&unit] {{ return unit.{}; }}); invocation.drain(); yckr::yon::YonRemote::answering() = nullptr; }});",
                 case.name, unit.name, case.call
             );
         }
         format!(
-            "{start}class TachyonYonRoutes {{\npublic:\n    static tachyon::yon::YonAnswer answer(const tachyon::yon::YonFrame&) {{\n        tachyon::TacTestRunner runner(\"{name}\");\n{cases}        return tachyon::yon::YonAnswer::json(200, runner.text());\n    }}\n}};\n\nint main() {{\n    return tachyon::yon::YonMain::run<TachyonYonRoutes>();\n}}\n",
+            "{start}class YckrRoutes {{\npublic:\n    static yckr::yon::YonAnswer answer(const yckr::yon::YonFrame&) {{\n        yckr::TacTestRunner runner(\"{name}\");\n{cases}        return yckr::yon::YonAnswer::json(200, runner.text());\n    }}\n}};\n\nint main() {{\n    return yckr::yon::YonMain::run<YckrRoutes>();\n}}\n",
             start = Self::START,
             name = unit.name,
         )

@@ -9,31 +9,31 @@ pub(super) struct PageProject;
 impl PageProject {
     const OWNER: &'static str = "00000000-0000-4000-8000-00000000000";
     const HOST: &'static str = r#"
-#line 1 "tachyon-page-host.cpp"
-tachyon::json::JsonNode& tachyonPageNotes() {
-    static tachyon::json::JsonNode notes = tachyon::json::JsonArray();
+#line 1 "yckr-page-host.cpp"
+yckr::json::JsonNode& yckrPageNotes() {
+    static yckr::json::JsonNode notes = yckr::json::JsonArray();
     return notes;
 }
 extern "C" {
 void tac_host_emit(const char* text, int length) { std::fprintf(stderr, "event %.*s\n", length, text); }
 double tac_host_monotonic_ms() { static double ticks = 0; ticks += 1; return ticks; }
 char* tac_host_storage(const char* text, int length) {
-    static std::map<std::string, tachyon::json::JsonNode> entries;
-    tachyon::json::JsonNode request = tachyon::json::JsonNode::parse(std::string_view(text, length));
+    static std::map<std::string, yckr::json::JsonNode> entries;
+    yckr::json::JsonNode request = yckr::json::JsonNode::parse(std::string_view(text, length));
     std::fprintf(stderr, "storage %s\n", request.toJsonString().c_str());
     std::string operation = request["op"].getValue<std::string>();
     if (operation == "entity") {
-        tachyon::json::JsonObject answer;
-        answer["value"] = tachyon::TacMemoryEntities::execute(request["command"]);
+        yckr::json::JsonObject answer;
+        answer["value"] = yckr::TacMemoryEntities::execute(request["command"]);
         std::string written = answer.toJsonString();
         char* copied = static_cast<char*>(std::malloc(written.size() + 1));
         std::memcpy(copied, written.c_str(), written.size() + 1);
         return copied;
     }
     std::string key = request["cache"].toJsonString() + request["key"].toJsonString();
-    tachyon::json::JsonObject answer;
+    yckr::json::JsonObject answer;
     if (operation == "cache.get") {
-        tachyon::json::JsonObject entry;
+        yckr::json::JsonObject entry;
         auto found = entries.find(key);
         entry["hit"] = found != entries.end();
         if (found != entries.end()) {
@@ -56,23 +56,23 @@ char* tac_host_storage(const char* text, int length) {
     return copied;
 }
 char* tac_host_web(const char*, int) { return nullptr; }
-double tac_host_epoch_ms() { return tachyonPageClock; }
+double tac_host_epoch_ms() { return yckrPageClock; }
 void tac_host_http_start(std::uint32_t ticket, const char* text, int length) {
-    tachyonPageNotes().add(tachyon::json::JsonNode("http " + std::to_string(ticket) + " " + std::string(text, length)));
+    yckrPageNotes().add(yckr::json::JsonNode("http " + std::to_string(ticket) + " " + std::string(text, length)));
 }
 void tac_host_task_done(std::uint32_t task, const char* text, int length) {
-    tachyonPageNotes().add(tachyon::json::JsonNode("done " + std::to_string(task) + " " + std::string(text, length)));
+    yckrPageNotes().add(yckr::json::JsonNode("done " + std::to_string(task) + " " + std::string(text, length)));
 }
 void tac_host_http_cancel(std::uint32_t) {}
 void tac_host_socket_start(std::uint32_t ticket, const char* owner, int ownerLength, const char* text, int length) {
-    tachyonPageNotes().add(tachyon::json::JsonNode("socket " + std::to_string(ticket) + " " + std::string(owner, ownerLength) + " " + std::string(text, length)));
+    yckrPageNotes().add(yckr::json::JsonNode("socket " + std::to_string(ticket) + " " + std::string(owner, ownerLength) + " " + std::string(text, length)));
 }
 }
 int main() {
     std::string line;
     while (std::getline(std::cin, line)) {
         if (line.rfind("clock ", 0) == 0) {
-            tachyonPageClock = std::stod(line.substr(6));
+            yckrPageClock = std::stod(line.substr(6));
             continue;
         }
         if (line.rfind("settle ", 0) == 0) {
@@ -82,12 +82,12 @@ int main() {
             continue;
         }
         if (line.rfind("describe ", 0) == 0) {
-            std::printf("%s\n", tachyon::TacProgram::services()[line.substr(9)].metadata.toJsonString().c_str());
+            std::printf("%s\n", yckr::TacProgram::services()[line.substr(9)].metadata.toJsonString().c_str());
             continue;
         }
         if (line == "notes") {
-            std::printf("%s\n", tachyonPageNotes().toJsonString().c_str());
-            tachyonPageNotes() = tachyon::json::JsonArray();
+            std::printf("%s\n", yckrPageNotes().toJsonString().c_str());
+            yckrPageNotes() = yckr::json::JsonArray();
             continue;
         }
         char* answer = tac_native_invoke(line.c_str());
@@ -157,7 +157,7 @@ int main() {
         lines: &[String],
     ) -> Vec<Value> {
         let source = format!(
-            "#include <iostream>\nstatic double tachyonPageClock = 0;\n{}{}{}",
+            "#include <iostream>\nstatic double yckrPageClock = 0;\n{}{}{}",
             Self::program(root, services),
             super::CppPrelude::MEMORY_ENTITIES,
             Self::HOST
@@ -464,11 +464,11 @@ fn a_converter_fills_a_model_and_a_json_value_from_its_plan() {
             ),
             (
                 "client/converters/ProductConverter.hpp",
-                "class [[Converter]] ProductConverter {\npublic:\n    [[Convert({\"fields\":[{\"source\":\"detail.id\",\"target\":\"productId\"},{\"target\":\"kind\",\"constant\":\"product\"}]})]]\n    Summary toSummary(const Product& product);\n    [[Convert({\"fields\":[{\"source\":\"a.b\",\"target\":\"value\"},{\"source\":\"a.missing\",\"target\":\"gone\"},{\"target\":\"fixed\",\"constant\":3}]})]]\n    tachyon::json::JsonNode reshape(const tachyon::json::JsonNode& input);\n};\n",
+                "class [[Converter]] ProductConverter {\npublic:\n    [[Convert({\"fields\":[{\"source\":\"detail.id\",\"target\":\"productId\"},{\"target\":\"kind\",\"constant\":\"product\"}]})]]\n    Summary toSummary(const Product& product);\n    [[Convert({\"fields\":[{\"source\":\"a.b\",\"target\":\"value\"},{\"source\":\"a.missing\",\"target\":\"gone\"},{\"target\":\"fixed\",\"constant\":3}]})]]\n    yckr::json::JsonNode reshape(const yckr::json::JsonNode& input);\n};\n",
             ),
             (
                 "client/services/ShopService.hpp",
-                "class [[Service]] ShopService {\npublic:\n    [[Needs]] ProductConverter& converter;\n    std::string summary() {\n        Product product{\"Lamp\", 12, Detail{\"p-7\"}, std::nullopt, {Label{\"new\", 2}}};\n        return tachyon::json::JsonSerializer::serialize(converter.toSummary(product));\n    }\n    std::string reshaped() {\n        return converter.reshape(tachyon::json::JsonNode::parse(R\"({\"a\":{\"b\":[1,2]}})\")).toJsonString();\n    }\n};\n",
+                "class [[Service]] ShopService {\npublic:\n    [[Needs]] ProductConverter& converter;\n    std::string summary() {\n        Product product{\"Lamp\", 12, Detail{\"p-7\"}, std::nullopt, {Label{\"new\", 2}}};\n        return yckr::json::JsonSerializer::serialize(converter.toSummary(product));\n    }\n    std::string reshaped() {\n        return converter.reshape(yckr::json::JsonNode::parse(R\"({\"a\":{\"b\":[1,2]}})\")).toJsonString();\n    }\n};\n",
             ),
         ],
     );
@@ -645,11 +645,11 @@ fn a_store_saves_and_finds_entities_and_all_or_nothing_rolls_back() {
             ),
             (
                 "client/stores/NoteStore.hpp",
-                "class [[Store(NoteEntity, {\"fields\":[\"id\",\"text\",\"stars\"],\"defaultSize\":2,\"maxSize\":10})]] NoteStore : public tachyon::Repository<NoteEntity, std::string> {\npublic:\n    std::vector<NoteEntity> findByText(const std::string& text);\n    long long countByStarsGreaterThan(int stars);\n    bool existsByText(const std::string& text);\n    [[Query({\"operation\":\"find\",\"where\":[{\"field\":\"stars\",\"operator\":\"gte\",\"argument\":0}],\"orderBy\":[{\"field\":\"stars\",\"direction\":\"desc\"}]})]] std::vector<NoteEntity> starred(int least, [[PageDefaults]] tachyon::json::JsonNode page);\n};\n",
+                "class [[Store(NoteEntity, {\"fields\":[\"id\",\"text\",\"stars\"],\"defaultSize\":2,\"maxSize\":10})]] NoteStore : public yckr::Repository<NoteEntity, std::string> {\npublic:\n    std::vector<NoteEntity> findByText(const std::string& text);\n    long long countByStarsGreaterThan(int stars);\n    bool existsByText(const std::string& text);\n    [[Query({\"operation\":\"find\",\"where\":[{\"field\":\"stars\",\"operator\":\"gte\",\"argument\":0}],\"orderBy\":[{\"field\":\"stars\",\"direction\":\"desc\"}]})]] std::vector<NoteEntity> starred(int least, [[PageDefaults]] yckr::json::JsonNode page);\n};\n",
             ),
             (
                 "client/services/NotesService.hpp",
-                "class [[Service]] NotesService {\npublic:\n    [[Needs]] NoteStore& notes;\n    std::string save(std::string id, std::string text, int stars) { return notes.save(NoteEntity{id, text, stars}).text; }\n    std::string one(std::string id) { auto found = notes.findById(id); return found ? found->text : std::string(\"none\"); }\n    int listed() { return static_cast<int>(notes.findAll().size()); }\n    int byText(std::string text) { return static_cast<int>(notes.findByText(text).size()); }\n    long long starredOver(int stars) { return notes.countByStarsGreaterThan(stars); }\n    std::string best(int least) { auto rows = notes.starred(least, tachyon::json::JsonObject()); return rows.empty() ? std::string() : rows.front().id; }\n    long long forget(std::string id) { return notes.deleteById(id); }\n    [[AllOrNothing({\"adapter\":\"indexeddb\"})]] int refuse(std::string id) { notes.save(NoteEntity{id, \"draft\", 0}); throw std::runtime_error(\"refused\"); }\n    bool drafted() { return notes.existsByText(\"draft\"); }\n};\n",
+                "class [[Service]] NotesService {\npublic:\n    [[Needs]] NoteStore& notes;\n    std::string save(std::string id, std::string text, int stars) { return notes.save(NoteEntity{id, text, stars}).text; }\n    std::string one(std::string id) { auto found = notes.findById(id); return found ? found->text : std::string(\"none\"); }\n    int listed() { return static_cast<int>(notes.findAll().size()); }\n    int byText(std::string text) { return static_cast<int>(notes.findByText(text).size()); }\n    long long starredOver(int stars) { return notes.countByStarsGreaterThan(stars); }\n    std::string best(int least) { auto rows = notes.starred(least, yckr::json::JsonObject()); return rows.empty() ? std::string() : rows.front().id; }\n    long long forget(std::string id) { return notes.deleteById(id); }\n    [[AllOrNothing({\"adapter\":\"indexeddb\"})]] int refuse(std::string id) { notes.save(NoteEntity{id, \"draft\", 0}); throw std::runtime_error(\"refused\"); }\n    bool drafted() { return notes.existsByText(\"draft\"); }\n};\n",
             ),
         ],
     );
@@ -718,7 +718,7 @@ fn settings_and_setting_bind_an_explicit_snapshot() {
             ),
             (
                 "client/services/ShopService.hpp",
-                "class [[Service]] ShopService {\npublic:\n    int size(tachyon::json::JsonNode application) { return tachyon::Behaviors::properties<ShopSettings>(application).pageSize; }\n    std::string title(std::string size) { return tachyon::Behaviors::properties<ShopSettings>(std::map<std::string, std::string>{{\"shop.size\", size}}).title; }\n    std::string endpoint(tachyon::json::JsonNode application) { Endpoint bound = tachyon::Behaviors::values<Endpoint>(application); return bound.host + \":\" + std::to_string(bound.retries) + \":\" + bound.untouched; }\n};\n",
+                "class [[Service]] ShopService {\npublic:\n    int size(yckr::json::JsonNode application) { return yckr::Behaviors::properties<ShopSettings>(application).pageSize; }\n    std::string title(std::string size) { return yckr::Behaviors::properties<ShopSettings>(std::map<std::string, std::string>{{\"shop.size\", size}}).title; }\n    std::string endpoint(yckr::json::JsonNode application) { Endpoint bound = yckr::Behaviors::values<Endpoint>(application); return bound.host + \":\" + std::to_string(bound.retries) + \":\" + bound.untouched; }\n};\n",
             ),
         ],
     );
@@ -774,7 +774,7 @@ fn a_page_service_opens_one_setup_for_its_selection() {
         return;
     }
     let root = tempfile::tempdir().expect("project");
-    let opening = "    std::string open(std::vector<std::string> profiles, std::string enabled) {\n        BehaviorOptions options;\n        options.partition = \"catalog\";\n        options.profiles = profiles;\n        options.properties[\"cache.enabled\"] = enabled;\n        options.properties[\"catalog.size\"] = \"7\";\n        try {\n            behaviors = Behaviors::create<CatalogSetup>(options);\n            return \"open\";\n        } catch (const tachyon::TacCodedError& problem) {\n            return problem.code();\n        }\n    }\n";
+    let opening = "    std::string open(std::vector<std::string> profiles, std::string enabled) {\n        BehaviorOptions options;\n        options.partition = \"catalog\";\n        options.profiles = profiles;\n        options.properties[\"cache.enabled\"] = enabled;\n        options.properties[\"catalog.size\"] = \"7\";\n        try {\n            behaviors = Behaviors::create<CatalogSetup>(options);\n            return \"open\";\n        } catch (const yckr::TacCodedError& problem) {\n            return problem.code();\n        }\n    }\n";
     let catalog = format!(
         "class [[Service]] CatalogService {{\npublic:\n    BehaviorContext behaviors;\n{opening}    int size() {{ return behaviors.properties<CatalogSettings>().size; }}\n    int configured() {{ return CatalogSetup::configured(); }}\n}};\n"
     );
@@ -923,7 +923,7 @@ fn a_client_uses_its_setup_adapter_and_cached_tasks_ask_the_page_once() {
             ),
             (
                 "client/setups/OverrideSetup.hpp",
-                "class [[Setup]] OverrideSetup {\npublic:\n    static BehaviorAdapters configure(const BehaviorExecution& execution) {\n        BehaviorAdapters adapters;\n        std::string partition = execution.partition;\n        adapters.http[\"override\"] = [partition](const tachyon::http::HttpRequestMessage& request) {\n            tachyon::json::JsonObject answer;\n            answer[\"message\"] = \"Custom adapter wins for \" + request.requestUri + \" in \" + partition;\n            return tachyon::json::JsonNode(answer);\n        };\n        return adapters;\n    }\n};\n",
+                "class [[Setup]] OverrideSetup {\npublic:\n    static BehaviorAdapters configure(const BehaviorExecution& execution) {\n        BehaviorAdapters adapters;\n        std::string partition = execution.partition;\n        adapters.http[\"override\"] = [partition](const yckr::http::HttpRequestMessage& request) {\n            yckr::json::JsonObject answer;\n            answer[\"message\"] = \"Custom adapter wins for \" + request.requestUri + \" in \" + partition;\n            return yckr::json::JsonNode(answer);\n        };\n        return adapters;\n    }\n};\n",
             ),
             (
                 "client/services/GreetingService.hpp",
@@ -1002,11 +1002,11 @@ fn a_store_uses_the_entity_adapter_of_its_setup() {
             ),
             (
                 "client/stores/LedgerStore.hpp",
-                "class [[Store(LedgerEntity, {\"fields\":[\"id\",\"amount\"],\"defaultSize\":5,\"maxSize\":10})]] LedgerStore : public tachyon::Repository<LedgerEntity, std::string> {\npublic:\n    std::vector<LedgerEntity> findByAmount(int amount);\n};\n",
+                "class [[Store(LedgerEntity, {\"fields\":[\"id\",\"amount\"],\"defaultSize\":5,\"maxSize\":10})]] LedgerStore : public yckr::Repository<LedgerEntity, std::string> {\npublic:\n    std::vector<LedgerEntity> findByAmount(int amount);\n};\n",
             ),
             (
                 "client/setups/LedgerSetup.hpp",
-                "class [[Setup]] LedgerSetup {\npublic:\n    static std::string& log() {\n        static std::string text;\n        return text;\n    }\n\n    static bool& refusing() {\n        static bool refused = false;\n        return refused;\n    }\n\n    static BehaviorAdapters configure(const BehaviorExecution&) {\n        BehaviorAdapters adapters;\n        adapters.entities[\"ledger\"] = [](const tachyon::json::JsonNode& command, const BehaviorExecution& execution) -> tachyon::json::JsonNode {\n            static std::map<std::string, tachyon::json::JsonNode> rows;\n            std::string operation = command[\"operation\"].getValue<std::string>();\n            log() += operation + \"@\" + execution.partition + \";\";\n            if (operation == \"transaction\") {\n                log() += command[\"action\"].getValue<std::string>() + \";\";\n                return tachyon::json::JsonNode(std::string(\"t1\"));\n            }\n            if (operation == \"save\") {\n                rows[command[\"value\"][\"id\"].getValue<std::string>()] = command[\"value\"];\n                return command[\"value\"];\n            }\n            tachyon::json::JsonArray found;\n            std::string wanted = command[\"query\"][\"where\"][std::size_t{0}][\"value\"].toJsonString();\n            for (const auto& [id, row] : rows) {\n                if (row[\"amount\"].toJsonString() == wanted) {\n                    found.add(row);\n                }\n            }\n            return found;\n        };\n        adapters.authorizeEntity = [](const tachyon::json::JsonNode&, const BehaviorExecution&) {\n            return !refusing();\n        };\n        return adapters;\n    }\n};\n",
+                "class [[Setup]] LedgerSetup {\npublic:\n    static std::string& log() {\n        static std::string text;\n        return text;\n    }\n\n    static bool& refusing() {\n        static bool refused = false;\n        return refused;\n    }\n\n    static BehaviorAdapters configure(const BehaviorExecution&) {\n        BehaviorAdapters adapters;\n        adapters.entities[\"ledger\"] = [](const yckr::json::JsonNode& command, const BehaviorExecution& execution) -> yckr::json::JsonNode {\n            static std::map<std::string, yckr::json::JsonNode> rows;\n            std::string operation = command[\"operation\"].getValue<std::string>();\n            log() += operation + \"@\" + execution.partition + \";\";\n            if (operation == \"transaction\") {\n                log() += command[\"action\"].getValue<std::string>() + \";\";\n                return yckr::json::JsonNode(std::string(\"t1\"));\n            }\n            if (operation == \"save\") {\n                rows[command[\"value\"][\"id\"].getValue<std::string>()] = command[\"value\"];\n                return command[\"value\"];\n            }\n            yckr::json::JsonArray found;\n            std::string wanted = command[\"query\"][\"where\"][std::size_t{0}][\"value\"].toJsonString();\n            for (const auto& [id, row] : rows) {\n                if (row[\"amount\"].toJsonString() == wanted) {\n                    found.add(row);\n                }\n            }\n            return found;\n        };\n        adapters.authorizeEntity = [](const yckr::json::JsonNode&, const BehaviorExecution&) {\n            return !refusing();\n        };\n        return adapters;\n    }\n};\n",
             ),
             (
                 "client/services/LedgerService.hpp",

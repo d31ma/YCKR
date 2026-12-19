@@ -140,7 +140,7 @@ impl CppSetup {
         let other = class
             .markers
             .iter()
-            .filter(|marker| Self::is_tachyon(marker))
+            .filter(|marker| Self::is_yckr(marker))
             .find(|marker| !Self::CLASS_MARKERS.contains(&marker.name.as_str()));
         other.map_or(Ok(()), |marker| {
             Err(CppFailure::unreadable(path, marker.at, Self::OTHER_MARKER))
@@ -149,13 +149,13 @@ impl CppSetup {
             .members
             .iter()
             .flat_map(|member| member.markers.iter())
-            .find(|marker| Self::is_tachyon(marker));
+            .find(|marker| Self::is_yckr(marker));
         marked.map_or(Ok(()), |marker| {
             Err(CppFailure::unreadable(path, marker.at, Self::MEMBER_MARKER))
         })
     }
 
-    fn is_tachyon(marker: &CppAttribute) -> bool {
+    fn is_yckr(marker: &CppAttribute) -> bool {
         CppSpelling::of(&marker.name) == CppSpelling::Exact
     }
 

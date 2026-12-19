@@ -74,22 +74,19 @@ fn the_program_dispatches_each_route_and_lets_it_reach_private_methods() {
     let lowered =
         CppYon::lower(Path::new(Sample::PATH), Sample::CONTROLLER, root.path()).expect("lowered");
     let program = lowered.source;
-    assert!(
-        program.contains("friend class ::tachyon::yon::YonNeeds; friend class TachyonYonRoutes;")
-    );
+    assert!(program.contains("friend class ::yckr::yon::YonNeeds; friend class YckrRoutes;"));
     assert!(program.contains("#line 1 \"server/controllers/OrderController.hpp\""));
     assert!(program.contains(
-        "if (verb == \"GET\" && route == \"/orders/_id\") {\n            auto result = controller.getOrder(frame.argument<int>(0), frame.argument<std::string>(1));\n            invocation.drain();\n            return tachyon::yon::YonAnswer::of(result);"
+        "if (verb == \"GET\" && route == \"/orders/_id\") {\n            auto result = controller.getOrder(frame.argument<int>(0), frame.argument<std::string>(1));\n            invocation.drain();\n            return yckr::yon::YonAnswer::of(result);"
     ));
     assert!(program.contains(
-        "controller.postOrder(frame.argument<Order>(0), frame.argument<std::string>(1));\n            invocation.drain();\n            return tachyon::yon::YonAnswer::empty(204);"
+        "controller.postOrder(frame.argument<Order>(0), frame.argument<std::string>(1));\n            invocation.drain();\n            return yckr::yon::YonAnswer::empty(204);"
     ));
     assert!(
-        program.contains(
-            "OrderController& controller = tachyon::yon::YonNeeds::of<OrderController>();"
-        )
+        program
+            .contains("OrderController& controller = yckr::yon::YonNeeds::of<OrderController>();")
     );
-    assert!(program.contains("return tachyon::yon::YonMain::run<TachyonYonRoutes>();"));
+    assert!(program.contains("return yckr::yon::YonMain::run<YckrRoutes>();"));
     assert!(!program.contains("[[GetRoute"));
     assert!(!program.contains("#pragma once"));
     assert_eq!(lowered.routes.len(), 3);
@@ -185,7 +182,7 @@ fn a_browser_only_marker_is_refused_in_yon_code() {
 fn a_route_takes_a_response_status_and_the_whole_request() {
     let source = Sample::CONTROLLER.replace(
         "[[PostRoute]] [[Allow(Admin, Editor)]]\n    void postOrder(",
-        "[[PostRoute]] [[Allow(Admin, Editor)]] [[ResponseStatus(201)]]\n    void postOrder(const tachyon::http::HttpRequestMessage& request, ",
+        "[[PostRoute]] [[Allow(Admin, Editor)]] [[ResponseStatus(201)]]\n    void postOrder(const yckr::http::HttpRequestMessage& request, ",
     );
     let controller = Sample::read(&source).expect("controller");
     let posted = &controller.routes[1];
@@ -200,8 +197,8 @@ fn a_route_takes_a_response_status_and_the_whole_request() {
             "from 200 to 299",
         ),
         (
-            "const tachyon::http::HttpRequestMessage& request, ",
-            "const tachyon::http::HttpRequestMessage& request, tachyon::http::HttpRequestMessage again, ",
+            "const yckr::http::HttpRequestMessage& request, ",
+            "const yckr::http::HttpRequestMessage& request, yckr::http::HttpRequestMessage again, ",
             "Only one parameter may be left unmarked",
         ),
     ];
@@ -290,7 +287,7 @@ fn cpp_type_names_have_route_shapes() {
         ("bool", Shape::Boolean),
         ("std::string", Shape::Text),
         ("void", Shape::Any),
-        ("tachyon::json::JsonNode", Shape::Any),
+        ("yckr::json::JsonNode", Shape::Any),
         ("std::map<std::string, int>", Shape::Any),
         (
             "std::optional<int>",
@@ -314,7 +311,7 @@ fn cpp_types_without_a_json_codec_have_no_route_shape() {
         "std::list<int>",
         "std::string_view",
         "std::unordered_map<std::string, int>",
-        "tachyon::json::JsonObject",
+        "yckr::json::JsonObject",
     ] {
         let shape = TypeText::shape("hpp", text);
         assert!(

@@ -107,7 +107,7 @@ impl JsonValueType {
             "rs" => Some(("BehaviorValue", "BehaviorResult<BehaviorValue>", true)),
             "go" => Some(("BehaviorValue", "(BehaviorValue, error)", true)),
             "dart" => Some(("Object?", "Future<Object?>", true)),
-            "hpp" => Some(("tachyon::json::JsonNode", "tachyon::json::JsonNode", true)),
+            "hpp" => Some(("yckr::json::JsonNode", "yckr::json::JsonNode", true)),
             _ => None,
         }
     }

@@ -26,14 +26,14 @@ public:
         rates.value = 5;
         PriceController controller = construct<PriceController>();
         Assert::equals(20, controller.getPrice(10));
-        Assert::equals(1, tachyon::yon::YonNeeds::of<PriceService>().calls);
+        Assert::equals(1, yckr::yon::YonNeeds::of<PriceService>().calls);
     }
 
     void testStartsEachCaseWithNewObjects() {
         PriceController controller = construct<PriceController>();
         Assert::equals(4, controller.getPrice(2));
-        Assert::equals(1, tachyon::yon::YonNeeds::of<PriceService>().calls);
-        Assert::equals(std::vector<std::string>{"started"}, tachyon::yon::YonNeeds::of<PriceService>().log);
+        Assert::equals(1, yckr::yon::YonNeeds::of<PriceService>().calls);
+        Assert::equals(std::vector<std::string>{"started"}, yckr::yon::YonNeeds::of<PriceService>().log);
     }
 
     void testSeesItsContext() {
@@ -124,7 +124,7 @@ public:
         ),
         (
             "server/setups/StockSetup.hpp",
-            "#pragma once\n\nclass [[Setup]] StockSetup {\npublic:\n    static BehaviorAdapters configure(const BehaviorExecution&) {\n        BehaviorAdapters adapters;\n        adapters.http[\"stock\"] = [](const tachyon::http::HttpRequestMessage&) {\n            return tachyon::json::JsonNode::parse(\"{\\\"sku\\\":\\\"real\\\",\\\"level\\\":1}\");\n        };\n        return adapters;\n    }\n};\n",
+            "#pragma once\n\nclass [[Setup]] StockSetup {\npublic:\n    static BehaviorAdapters configure(const BehaviorExecution&) {\n        BehaviorAdapters adapters;\n        adapters.http[\"stock\"] = [](const yckr::http::HttpRequestMessage&) {\n            return yckr::json::JsonNode::parse(\"{\\\"sku\\\":\\\"real\\\",\\\"level\\\":1}\");\n        };\n        return adapters;\n    }\n};\n",
         ),
         (
             "server/tests/CatalogTestSetup.hpp",
@@ -134,11 +134,11 @@ class [[TestSetup]] CatalogTestSetup {
 public:
     static BehaviorAdapters configure() {
         BehaviorAdapters adapters;
-        adapters.http["stock"] = [](const tachyon::http::HttpRequestMessage& request) {
-            tachyon::json::JsonObject answer;
+        adapters.http["stock"] = [](const yckr::http::HttpRequestMessage& request) {
+            yckr::json::JsonObject answer;
             answer["sku"] = request.requestUri;
             answer["level"] = 7;
-            return tachyon::json::JsonNode(answer);
+            return yckr::json::JsonNode(answer);
         };
         return adapters;
     }
@@ -152,22 +152,22 @@ public:
 class [[Test(CatalogTestSetup)]] CatalogServiceTest {
 public:
     void testCachesAndStoresWithTheAdaptersOfTheSetup() {
-        CatalogService& catalog = tachyon::yon::YonNeeds::of<CatalogService>();
+        CatalogService& catalog = yckr::yon::YonNeeds::of<CatalogService>();
         Assert::equals(31, catalog.price("tea", "a"));
         Assert::equals(31, catalog.price("tea", "b"));
         Assert::equals(1, catalog.reads);
         catalog.add(ProductEntity{"one", "active", 3});
-        ProductStore& products = tachyon::yon::YonNeeds::of<ProductStore>();
+        ProductStore& products = yckr::yon::YonNeeds::of<ProductStore>();
         Assert::equals(1, static_cast<int>(products.findByStatus("active").size()));
     }
 
     void testStartsWithAnEmptyCacheAndNoRows() {
-        Assert::equals(31, tachyon::yon::YonNeeds::of<CatalogService>().price("tea", "c"));
-        Assert::equals(0, static_cast<int>(tachyon::yon::YonNeeds::of<ProductStore>().findAll().size()));
+        Assert::equals(31, yckr::yon::YonNeeds::of<CatalogService>().price("tea", "c"));
+        Assert::equals(0, static_cast<int>(yckr::yon::YonNeeds::of<ProductStore>().findAll().size()));
     }
 
     void testAnswersHttpClientsWithTheTestSetup() {
-        StockLevel level = tachyon::yon::YonNeeds::of<StockClient>().level("tea");
+        StockLevel level = yckr::yon::YonNeeds::of<StockClient>().level("tea");
         Assert::equals(7, level.level);
         Assert::equals("/stock/tea", level.sku);
     }

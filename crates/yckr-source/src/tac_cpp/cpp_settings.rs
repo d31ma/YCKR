@@ -198,7 +198,7 @@ impl CppSettings {
     pub fn specialization(plan_type: &str, name: &str, plan: &Value) -> String {
         let literal = Value::String(SortedJson::text(plan)).to_string();
         format!(
-            "namespace tachyon {{\ntemplate <>\nstruct {plan_type}<::{name}> {{\n    static const json::JsonNode& plan() {{\n        static const json::JsonNode written = json::JsonNode::parse({literal});\n        return written;\n    }}\n}};\n}}\n"
+            "namespace yckr {{\ntemplate <>\nstruct {plan_type}<::{name}> {{\n    static const json::JsonNode& plan() {{\n        static const json::JsonNode written = json::JsonNode::parse({literal});\n        return written;\n    }}\n}};\n}}\n"
         )
     }
 

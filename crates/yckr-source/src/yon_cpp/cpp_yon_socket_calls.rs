@@ -13,7 +13,7 @@ impl CppYonSocketCalls {
             .map(|parameter| parameter.type_text.as_str())
             .unwrap_or_default();
         format!(
-            "        tachyon::yon::SocketSession session(frame.text(\"request_id\"));\n        return tachyon::yon::YonSocket::run(session, invocation,\n            [&]() {{ {open} }},\n            [&](const tachyon::json::JsonNode& value) {{ controller.{method}(session, tachyon::yon::YonSocket::message<{message}>(value)); }},\n            [&]() {{ {close} }},\n            [&](const std::string& error) {{ (void)error; {error} }});\n",
+            "        yckr::yon::SocketSession session(frame.text(\"request_id\"));\n        return yckr::yon::YonSocket::run(session, invocation,\n            [&]() {{ {open} }},\n            [&](const yckr::json::JsonNode& value) {{ controller.{method}(session, yckr::yon::YonSocket::message<{message}>(value)); }},\n            [&]() {{ {close} }},\n            [&](const std::string& error) {{ (void)error; {error} }});\n",
             open = Self::call(methods.open.as_ref()),
             method = methods.message,
             close = Self::call(methods.close.as_ref()),

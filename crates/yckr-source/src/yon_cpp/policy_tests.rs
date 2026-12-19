@@ -26,7 +26,7 @@ public:
         report.kept = catalog.price("tea", "d");
         report.steady = catalog.steady();
         report.once = catalog.once(true);
-        report.page = catalog.paged(tachyon::json::JsonNode::parse("{\"page\":2}")).getValue<double>();
+        report.page = catalog.paged(yckr::json::JsonNode::parse("{\"page\":2}")).getValue<double>();
         catalog.add(ProductEntity{"one", "active", 3});
         catalog.add(ProductEntity{"two", "active", 5});
         catalog.add(ProductEntity{"three", "hidden", 7});
@@ -58,7 +58,7 @@ public:
             r#"#pragma once
 #include <vector>
 
-class [[Store(ProductEntity, {"fields":["id","status","price"],"defaultSize":20,"maxSize":100,"setup":"CatalogSetup"})]] ProductStore : public tachyon::Repository<ProductEntity, std::string> {
+class [[Store(ProductEntity, {"fields":["id","status","price"],"defaultSize":20,"maxSize":100,"setup":"CatalogSetup"})]] ProductStore : public yckr::Repository<ProductEntity, std::string> {
 public:
     std::vector<ProductEntity> findByStatus(const std::string& status);
     long long countByStatus(const std::string& status);
@@ -80,7 +80,7 @@ public:
         adapters.authorize = [](const BehaviorCacheCall& call, const BehaviorExecution& execution) {
             return call.owner == "CatalogService" && execution.partition == "catalog";
         };
-        adapters.authorizeEntity = [](const tachyon::json::JsonNode& command, const BehaviorExecution&) {
+        adapters.authorizeEntity = [](const yckr::json::JsonNode& command, const BehaviorExecution&) {
             return command["table"].getValue<std::string>() == "products";
         };
         return adapters;
@@ -132,12 +132,12 @@ public:
         }
         try {
             return once(false);
-        } catch (const tachyon::TacCodedError& refused) {
+        } catch (const yckr::TacCodedError& refused) {
             return refused.code();
         }
     }
 
-    tachyon::json::JsonNode paged([[PageDefaults({"defaultSize":5,"maxSize":10,"sort":["id"]})]] tachyon::json::JsonNode page) {
+    yckr::json::JsonNode paged([[PageDefaults({"defaultSize":5,"maxSize":10,"sort":["id"]})]] yckr::json::JsonNode page) {
         return page["offset"];
     }
 

@@ -4,11 +4,17 @@ use std::path::{Path, PathBuf};
 struct RetiredNamePolicy;
 
 impl RetiredNamePolicy {
-    const RETIRED_PARTS: [[&'static str; 2]; 4] = [
+    const RETIRED_PARTS: [[&'static str; 2]; 10] = [
         ["d", "yckr"],
         [" yon_", "frames "],
         ["x-tach", "yon-"],
         ["tach", "yon-backend-"],
+        ["tach", "yon::"],
+        ["namespace tach", "yon"],
+        ["_cpp/tach", "yon"],
+        ["<tach", "yon/"],
+        ["tach", "yonyonroutes"],
+        ["tach", "yonbinding"],
     ];
     const SKIPPED_FOLDERS: [&'static str; 4] = ["target", "node_modules", "dist", "graphify-out"];
 

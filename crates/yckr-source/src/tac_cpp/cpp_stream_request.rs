@@ -17,7 +17,7 @@ impl CppStreamRequest {
     const PATH_FORM: &'static str = "[[StreamRequest]] and [[SocketRequest]] take an optional path in quotes that starts with /, for example [[StreamRequest(\"/ticks\")]], or an object with \"path\", \"reconnect\" and (for a stream) \"event\", for example [[SocketRequest({\"path\": \"/chat\", \"reconnect\": {\"maxTries\": 0}})]]. The path is added to the [[HTTPClient]] path";
     const ONE_SOCKET: &'static str = "A C++ [[HTTPClient]] class has at most one [[SocketRequest]] method, because its send(message) method writes to that one socket";
     const SEND_NAME: &'static str = "A C++ [[HTTPClient]] class with a [[SocketRequest]] method gets a send(message) method from yckr, so none of its own methods may be named send";
-    const SEND: &'static str = " public: template <typename Message> tachyon::Task<void> send(Message message) const { return tachyon::http::TacSocket::send(\"{client}\", std::move(message)); }";
+    const SEND: &'static str = " public: template <typename Message> yckr::Task<void> send(Message message) const { return yckr::http::TacSocket::send(\"{client}\", std::move(message)); }";
 
     pub fn is_stream(member: &CppMember) -> bool {
         Self::MARKERS.iter().any(|marker| member.marked(marker))

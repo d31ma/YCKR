@@ -23,8 +23,7 @@ pub struct CppYonProvider {
 }
 
 impl CppYonProvider {
-    const FRIENDS: &'static str =
-        " friend class ::tachyon::yon::YonNeeds; friend class TachyonYonRoutes;";
+    const FRIENDS: &'static str = " friend class ::yckr::yon::YonNeeds; friend class YckrRoutes;";
 
     pub fn service(
         service: &CppService,

@@ -150,7 +150,7 @@ impl CppChecks {
             })
             .map(|parameter| {
                 format!(
-                    " ::tachyon::TacCheckReport::check<{}>({});",
+                    " ::yckr::TacCheckReport::check<{}>({});",
                     CppTypeText::plain(&parameter.type_text),
                     parameter.name
                 )
@@ -170,7 +170,7 @@ impl CppChecks {
         let name = &class.name;
         let statements: String = class.members.iter().map(Self::field_statements).collect();
         format!(
-            "namespace tachyon {{\ntemplate <>\nclass TacChecks<::{name}> {{\npublic:\n    static void check(const ::{name}& value) {{\n{statements}    }}\n}};\n}}\n"
+            "namespace yckr {{\ntemplate <>\nclass TacChecks<::{name}> {{\npublic:\n    static void check(const ::{name}& value) {{\n{statements}    }}\n}};\n}}\n"
         )
     }
 

@@ -22,8 +22,8 @@ impl<'a> CppConverter<'a> {
     const JSON: [&'static str; 4] = [
         "JsonNode",
         "json::JsonNode",
-        "tachyon::json::JsonNode",
-        "::tachyon::json::JsonNode",
+        "yckr::json::JsonNode",
+        "::yckr::json::JsonNode",
     ];
     const TEXT: [&'static str; 2] = ["std::string", "string"];
     const FRACTIONS: [&'static str; 2] = ["float", "double"];
@@ -34,7 +34,7 @@ impl<'a> CppConverter<'a> {
         (&CppChecks::NUMBERS, "whole"),
     ];
     const ENTRY_KEYS: [&'static str; 3] = ["target", "source", "constant"];
-    const SOURCE: &'static str = "tachyonSource";
+    const SOURCE: &'static str = "yckrSource";
     const NO_IMPLEMENTATION: &'static str = "A Converter has no implementation: yckr generates each mapping. A C++ [[Converter]] class declares only methods without a body, for example `Summary toSummary(const Product& product);`";
     const ONE_PARAMETER: &'static str = "A C++ [[Convert]] method takes exactly one named parameter, the value it converts, and returns the new value, not a Task";
     const PLACE: &'static str =
@@ -590,7 +590,7 @@ impl<'a> CppConverter<'a> {
         let read: String = nested
             .then(|| {
                 format!(
-                    "    const ::tachyon::json::JsonNode {} = ::tachyon::json::JsonCodec<{source}>::toJson({value});\n",
+                    "    const ::yckr::json::JsonNode {} = ::yckr::json::JsonCodec<{source}>::toJson({value});\n",
                     Self::SOURCE
                 )
             })
@@ -601,7 +601,7 @@ impl<'a> CppConverter<'a> {
             .iter()
             .map(|(field, fill)| {
                 format!(
-                    "    result.{field} = ::tachyon::TacConvert::{};\n",
+                    "    result.{field} = ::yckr::TacConvert::{};\n",
                     Self::typed_fill(field, value, fill)
                 )
             })
@@ -651,20 +651,20 @@ impl<'a> CppConverter<'a> {
             })
             .collect::<Vec<_>>()
             .concat();
-        format!("    ::tachyon::json::JsonObject result;\n{fields}")
+        format!("    ::yckr::json::JsonObject result;\n{fields}")
     }
 
     fn json_fill(value: &str, fill: &CppFill) -> String {
         fill.constant.as_ref().map_or_else(
             || {
                 format!(
-                    "::tachyon::TacConvert::at({value}, {})",
+                    "::yckr::TacConvert::at({value}, {})",
                     Self::names(&fill.path)
                 )
             },
             |constant| {
                 format!(
-                    "::tachyon::json::JsonNode::parse({})",
+                    "::yckr::json::JsonNode::parse({})",
                     Self::literal(&SortedJson::text(constant))
                 )
             },

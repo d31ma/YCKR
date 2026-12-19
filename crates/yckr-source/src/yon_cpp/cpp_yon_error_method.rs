@@ -19,12 +19,12 @@ pub struct CppYonErrorMethod {
 impl CppYonErrorMethod {
     const MARKER: &'static str = "HandlesError";
     const DEFAULT_STATUS: u16 = 500;
-    const BUILT_IN_NAMESPACE: &'static str = "tachyon::";
+    const BUILT_IN_NAMESPACE: &'static str = "yckr::";
     const ERROR_STATUSES: std::ops::RangeInclusive<u16> = 400..=599;
     const STATUS: &'static str = "[[ResponseStatus]] on a [[HandlesError]] method takes an error status from 400 to 599, for example [[ResponseStatus(404)]]";
-    const SHAPE: &'static str = "A [[HandlesError]] method is an instance method that takes the error and, optionally, the request: `Problem missing(const OrderNotFound& error)` or `Problem missing(const OrderNotFound& error, const tachyon::http::HttpRequestMessage& request)`. The type of its first parameter is the error that it handles";
+    const SHAPE: &'static str = "A [[HandlesError]] method is an instance method that takes the error and, optionally, the request: `Problem missing(const OrderNotFound& error)` or `Problem missing(const OrderNotFound& error, const yckr::http::HttpRequestMessage& request)`. The type of its first parameter is the error that it handles";
     const RETURNS: &'static str =
-        "A [[HandlesError]] method returns a model or a tachyon::http::HttpResponseMessage";
+        "A [[HandlesError]] method returns a model or a yckr::http::HttpResponseMessage";
 
     pub fn all(path: &Path, owner: &str, members: &[CppMember]) -> Result<Vec<Self>, Failure> {
         members

@@ -5,9 +5,9 @@ use yckr_core::plan::{ParameterSource, Route};
 pub struct CppYonDispatcher;
 
 impl CppYonDispatcher {
-    const ROUTES: &'static str = "TachyonYonRoutes";
+    const ROUTES: &'static str = "YckrRoutes";
     const VOID: &'static str = "void";
-    const START: &'static str = "#line 1 \"tachyon-yon-routes.cpp\"\n";
+    const START: &'static str = "#line 1 \"yckr-routes.cpp\"\n";
 
     pub fn source(controller: &CppYonController, errors: &CppYonErrors) -> String {
         let socket = controller
@@ -19,7 +19,7 @@ impl CppYonDispatcher {
             |(route, methods)| CppYonSocketCalls::body(route, methods),
         );
         format!(
-            "{start}class {routes} {{\npublic:\n    static tachyon::yon::YonAnswer answer(const tachyon::yon::YonFrame& frame) {{\n        tachyon::yon::YonInvocation invocation;\n        {class}& controller = tachyon::yon::YonNeeds::of<{class}>();\n        invocation.start();\n{body}    }}\n\nprivate:\n{handling}}};\n\nint main() {{\n    return tachyon::yon::YonMain::run<{routes}>();\n}}\n",
+            "{start}class {routes} {{\npublic:\n    static yckr::yon::YonAnswer answer(const yckr::yon::YonFrame& frame) {{\n        yckr::yon::YonInvocation invocation;\n        {class}& controller = yckr::yon::YonNeeds::of<{class}>();\n        invocation.start();\n{body}    }}\n\nprivate:\n{handling}}};\n\nint main() {{\n    return yckr::yon::YonMain::run<{routes}>();\n}}\n",
             start = Self::START,
             routes = Self::ROUTES,
             class = controller.file.class.name,
@@ -39,7 +39,7 @@ impl CppYonDispatcher {
 
     fn built_in_case(errors: &CppYonErrors) -> String {
         let case = format!(
-            "        if (route == \"{}\") {{\n            return handled(tachyon::YonBuiltInErrors::thrown(frame), frame);\n        }}\n",
+            "        if (route == \"{}\") {{\n            return handled(yckr::YonBuiltInErrors::thrown(frame), frame);\n        }}\n",
             BuiltInError::ROUTE
         );
         [String::new(), case][usize::from(errors.uses_built_ins())].clone()
@@ -62,14 +62,14 @@ impl CppYonDispatcher {
     fn answer(route: &Route, call: &str) -> String {
         if route.streaming {
             return format!(
-                "            return tachyon::yon::YonStream::send(frame, invocation, [&]() {{ return {call}; }});\n"
+                "            return yckr::yon::YonStream::send(frame, invocation, [&]() {{ return {call}; }});\n"
             );
         }
         let empty = format!(
-            "            {call};\n            invocation.drain();\n            return tachyon::yon::YonAnswer::empty(204);\n"
+            "            {call};\n            invocation.drain();\n            return yckr::yon::YonAnswer::empty(204);\n"
         );
         let valued = format!(
-            "            auto result = {call};\n            invocation.drain();\n            return tachyon::yon::YonAnswer::of(result);\n"
+            "            auto result = {call};\n            invocation.drain();\n            return yckr::yon::YonAnswer::of(result);\n"
         );
         [valued, empty][usize::from(route.returns == Self::VOID)].clone()
     }
@@ -86,7 +86,7 @@ impl CppYonDispatcher {
 
     fn argument(index: usize, parameter: &yckr_core::plan::RouteParameter) -> String {
         let read = format!("frame.argument<{}>({index})", parameter.type_text);
-        let request = String::from("tachyon::yon::YonRequest::of(frame)");
+        let request = String::from("yckr::yon::YonRequest::of(frame)");
         [read, request][usize::from(parameter.source == ParameterSource::Request)].clone()
     }
 }

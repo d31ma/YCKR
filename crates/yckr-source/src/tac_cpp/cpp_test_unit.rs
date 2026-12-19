@@ -71,7 +71,7 @@ impl CppTestUnit {
 
     pub fn opened(&self) -> String {
         format!(
-            "tachyon::TacHost::reset(); tachyon::TacBehaviors::reset(); tachyon::TacTestAnswers answers(tachyon::Behaviors::create<{}>(tachyonTestOptions())); ",
+            "yckr::TacHost::reset(); yckr::TacBehaviors::reset(); yckr::TacTestAnswers answers(yckr::Behaviors::create<{}>(yckrTestOptions())); ",
             self.setup
         )
     }
@@ -249,7 +249,7 @@ impl CppTestUnit {
             })
             .collect();
         format!(
-            "#line 1 \"tachyon-test-main.cpp\"\nstatic tachyon::BehaviorOptions tachyonTestOptions() {{\n    tachyon::BehaviorOptions options;\n    options.partition = {};\n    options.profiles = {{{}}};\n    options.properties = {{{}}};\n    return options;\n}}\n",
+            "#line 1 \"yckr-test-main.cpp\"\nstatic yckr::BehaviorOptions yckrTestOptions() {{\n    yckr::BehaviorOptions options;\n    options.partition = {};\n    options.profiles = {{{}}};\n    options.properties = {{{}}};\n    return options;\n}}\n",
             Value::String(self.partition.clone()),
             listed.join(", "),
             pairs.join(", ")

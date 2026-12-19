@@ -11,7 +11,7 @@ impl CppYonIdentity {
     const MARKER: &'static str = "IdentityProvider";
     const ROUTE: &'static str = "/.tachyon/identity";
     const METHOD: &'static str = "identify";
-    const ONE_METHOD: &'static str = "A C++ [[IdentityProvider]] class has exactly one method named identify. It takes the request, `const tachyon::http::HttpRequestMessage& request`, or one [[FromHeader]], [[FromCookie]] or [[FromQuery]] value, and returns the signed-in user with a list of role names, such as std::optional<Identity>, or no value when nobody is signed in";
+    const ONE_METHOD: &'static str = "A C++ [[IdentityProvider]] class has exactly one method named identify. It takes the request, `const yckr::http::HttpRequestMessage& request`, or one [[FromHeader]], [[FromCookie]] or [[FromQuery]] value, and returns the signed-in user with a list of role names, such as std::optional<Identity>, or no value when nobody is signed in";
 
     pub fn marker(class: &CppClass) -> Option<&CppAttribute> {
         class

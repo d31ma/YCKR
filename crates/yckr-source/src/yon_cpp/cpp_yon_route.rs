@@ -24,10 +24,10 @@ impl<'a> CppYonRoute<'a> {
         ("StreamRoute", "GET", "stream"),
     ];
     const STREAM_MARKER: &'static str = "StreamRoute";
-    const GENERATOR: &'static str = "tachyon::Generator<";
+    const GENERATOR: &'static str = "yckr::Generator<";
     const SHAPES: [&'static str; 2] = [
-        "A C++ route method that returns tachyon::Generator<Model> sends a stream, so mark it [[StreamRoute]] and start its name with 'stream'",
-        "A C++ [[StreamRoute]] method returns tachyon::Generator<Model> and sends each item with co_yield, for example `tachyon::Generator<Tick> streamTicks() { co_yield Tick{}; }`. A thrown exception ends the stream with an error event",
+        "A C++ route method that returns yckr::Generator<Model> sends a stream, so mark it [[StreamRoute]] and start its name with 'stream'",
+        "A C++ [[StreamRoute]] method returns yckr::Generator<Model> and sends each item with co_yield, for example `yckr::Generator<Tick> streamTicks() { co_yield Tick{}; }`. A thrown exception ends the stream with an error event",
     ];
     const SUCCESS: std::ops::RangeInclusive<u16> = 200..=299;
     const STATUS: &'static str = "[[ResponseStatus]] takes one success status from 200 to 299, for example [[ResponseStatus(201)]]. It sets the status of a normal answer";

@@ -121,7 +121,7 @@ impl CppYonShared {
             .class
             .every_marker()
             .into_iter()
-            .find(|marker| CppLowering::is_tachyon(marker));
+            .find(|marker| CppLowering::is_yckr(marker));
         marked.map_or(Ok(()), |marker| {
             Err(CppFailure::coded(
                 Failure::yckr_code(Self::CODE),

@@ -25,18 +25,18 @@ impl<'a> CppRemote<'a> {
         ("PatchRequest", "Patch"),
         ("DeleteRequest", "Delete"),
     ];
-    const TASK_PREFIXES: [&'static str; 2] = ["tachyon::Task<", "Task<"];
-    const SEGMENT: &'static str = "tachyon::http::TacBrowserRequest::segment";
+    const TASK_PREFIXES: [&'static str; 2] = ["yckr::Task<", "Task<"];
+    const SEGMENT: &'static str = "yckr::http::TacBrowserRequest::segment";
     const GATEWAY: &'static str = "Gateway";
     const ONE_REQUEST: [&'static str; 2] = [
         "Each method of a C++ [[HTTPClient]] class has one request marker ([[GetRequest(\"/path\")]], [[PostRequest]], [[PutRequest]], [[PatchRequest]] or [[DeleteRequest]]), returns Task<Answer> and has no body: yckr writes it. A [[StreamRequest]] or [[SocketRequest]] method returns void instead",
         "Each method of a Yon C++ [[HTTPClient]] class has one request marker ([[GetRequest(\"/path\")]], [[PostRequest]], [[PutRequest]], [[PatchRequest]] or [[DeleteRequest]]) or a [[Gateway({...})]] marker, returns its answer and has no body: yckr writes it. Yon C++ runs synchronously, so the answer is not a Task, for example `Order find([[PathVariable]] int id) const;`",
     ];
     const CALLS: [&'static str; 2] = [
-        "    co_return co_await tachyon::http::TacRemoteCall::answer<{answer}>(tachyonBehaviors.get(), {adapter}, std::move(request), ::tachyon::TacCall());\n",
-        "    return ::tachyon::yon::YonRemote::answer<{answer}>(tachyonBehaviors, {adapter}, std::move(request));\n",
+        "    co_return co_await yckr::http::TacRemoteCall::answer<{answer}>(yckrBehaviors.get(), {adapter}, std::move(request), ::yckr::TacCall());\n",
+        "    return ::yckr::yon::YonRemote::answer<{answer}>(yckrBehaviors, {adapter}, std::move(request));\n",
     ];
-    const POLICY_CALL: &'static str = "    static const ::tachyon::json::JsonNode tachyonPolicy = ::tachyon::json::JsonNode::parse({policy});\n    co_return co_await ::tachyon::TacTaskBehaviors::run<{answer}>(tachyonPolicy, std::vector<::tachyon::json::JsonNode>{{encoded}}, tachyonBehaviors.get(), [&](const std::vector<::tachyon::json::JsonNode>&, ::tachyon::TacCall tachyonCall) -> ::tachyon::Task<{answer}> { return tachyon::http::TacRemoteCall::answer<{answer}>(tachyonBehaviors.get(), {adapter}, request, tachyonCall); });\n";
+    const POLICY_CALL: &'static str = "    static const ::yckr::json::JsonNode yckrPolicy = ::yckr::json::JsonNode::parse({policy});\n    co_return co_await ::yckr::TacTaskBehaviors::run<{answer}>(yckrPolicy, std::vector<::yckr::json::JsonNode>{{encoded}}, yckrBehaviors.get(), [&](const std::vector<::yckr::json::JsonNode>&, ::yckr::TacCall tachyonCall) -> ::yckr::Task<{answer}> { return yckr::http::TacRemoteCall::answer<{answer}>(yckrBehaviors.get(), {adapter}, request, tachyonCall); });\n";
     const CLIENT: &'static str = "HTTPClient";
     const CLIENT_SUFFIX: &'static str = "Client";
     const SETUP_SUFFIX: &'static str = "Setup";
@@ -237,7 +237,7 @@ impl<'a> CppRemote<'a> {
             .replace("{answer}", &answer)
             .replace("{adapter}", &adapter);
         format!(
-            "inline {} {}::{}({parameters}){constant}{{{guards}\n    tachyon::http::HttpRequestMessage request(tachyon::http::HttpMethod::{verb}, {target});\n{parts}{call}}}\n",
+            "inline {} {}::{}({parameters}){constant}{{{guards}\n    yckr::http::HttpRequestMessage request(yckr::http::HttpMethod::{verb}, {target});\n{parts}{call}}}\n",
             member.type_text, self.class.name, member.name
         )
     }
@@ -323,7 +323,7 @@ impl<'a> CppRemote<'a> {
     fn body_part(parameter: &CppParameter) -> String {
         Self::marker(parameter, "RequestBody").map_or_else(String::new, |_| {
             format!(
-                "    request.content = tachyon::http::JsonContent::create({});\n",
+                "    request.content = yckr::http::JsonContent::create({});\n",
                 parameter.name
             )
         })
@@ -333,7 +333,7 @@ impl<'a> CppRemote<'a> {
         Self::marker(parameter, "RequestParam").map_or_else(String::new, |marker| {
             let key = Self::literal(&Self::named(marker, &parameter.name));
             format!(
-                "    tachyon::http::TacBrowserRequest::addQuery(request, {key}, {});\n",
+                "    yckr::http::TacBrowserRequest::addQuery(request, {key}, {});\n",
                 parameter.name
             )
         })
@@ -343,7 +343,7 @@ impl<'a> CppRemote<'a> {
         Self::marker(parameter, "RequestHeader").map_or_else(String::new, |marker| {
             let key = Self::literal(&Self::named(marker, &parameter.name));
             format!(
-                "    request.headers.add({key}, tachyon::http::TacBrowserRequest::text({}));\n",
+                "    request.headers.add({key}, yckr::http::TacBrowserRequest::text({}));\n",
                 parameter.name
             )
         })

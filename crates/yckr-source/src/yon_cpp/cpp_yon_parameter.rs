@@ -19,7 +19,7 @@ impl CppYonParameter {
     const IDENTITY_PROVIDER: &'static str = "IdentityProvider";
     const IDENTITY: &'static str = "A C++ route method takes at most one [[FromIdentity]] parameter, which receives the identity of the signed-in caller, and an [[IdentityProvider]] method takes none: it is the code that finds that identity";
     const MAX_NAME_BYTES: usize = 256;
-    const UNMARKED: &'static str = "Mark each parameter of a C++ route method with [[FromPath]], [[FromQuery]], [[FromBody]], [[FromHeader]], [[FromCookie]] or [[FromIdentity]] and give it a name. Only one parameter may be left unmarked, `const tachyon::http::HttpRequestMessage& request`, and it receives the whole request";
+    const UNMARKED: &'static str = "Mark each parameter of a C++ route method with [[FromPath]], [[FromQuery]], [[FromBody]], [[FromHeader]], [[FromCookie]] or [[FromIdentity]] and give it a name. Only one parameter may be left unmarked, `const yckr::http::HttpRequestMessage& request`, and it receives the whole request";
     const REQUEST: &'static str = "HttpRequestMessage";
     const DEFAULT: &'static str = "A C++ route parameter cannot have a default value, because the server checks every argument before the method runs and does not see the default. Write std::optional<T> and choose the value in the method, for example page.value_or(1)";
     const BODY: &'static str = "A request has one body, so one parameter at most uses [[FromBody]], and a GET request has no body: use [[PostRoute]] for a method that reads a body";

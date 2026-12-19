@@ -14,7 +14,7 @@ impl CppYonRemote {
         Self::sends(service)
             .then(|| {
                 format!(
-                    " ::tachyon::BehaviorContext tachyonBehaviors = ::tachyon::yon::YonRemote::open<{}>({});",
+                    " ::yckr::BehaviorContext yckrBehaviors = ::yckr::yon::YonRemote::open<{}>({});",
                     Self::setup(service),
                     CppRemote::literal(&CppRemote::adapter(service.class()))
                 )

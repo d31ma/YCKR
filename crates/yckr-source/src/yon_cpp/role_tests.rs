@@ -190,13 +190,9 @@ fn a_controller_receives_its_services_and_helpers_in_dependency_order() {
     .collect();
     assert!(order.is_sorted(), "{order:?}");
     assert!(program.contains("template <>\n::AuditService& YonNeeds::of<::AuditService>();"));
-    assert!(
-        program.contains("AuditService& audit = ::tachyon::yon::YonNeeds::of<AuditService>();")
-    );
-    assert!(
-        program.contains("RateDelegate& rates = ::tachyon::yon::YonNeeds::of<RateDelegate>();")
-    );
-    assert!(program.contains("FeeDelegate& fees = ::tachyon::yon::YonNeeds::of<FeeDelegate>();"));
+    assert!(program.contains("AuditService& audit = ::yckr::yon::YonNeeds::of<AuditService>();"));
+    assert!(program.contains("RateDelegate& rates = ::yckr::yon::YonNeeds::of<RateDelegate>();"));
+    assert!(program.contains("FeeDelegate& fees = ::yckr::yon::YonNeeds::of<FeeDelegate>();"));
     assert!(program.contains("made.start = [&owner] { owner.start(); };"));
     assert!(program.contains("made.stop = [&owner] { owner.stop(); };"));
     assert!(program.contains(r#""events":["PlacedOrder"]"#));

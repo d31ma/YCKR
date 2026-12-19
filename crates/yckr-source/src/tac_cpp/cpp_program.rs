@@ -24,7 +24,7 @@ impl CppProgram {
     const SHARED_ENTITY: &'static str =
         "One C++ [[Store]] keeps each [[Entity]]; another Store already names this one";
     const SERVER_MODELS: [&'static str; 2] = ["server/models", "server/entities"];
-    pub const GENERATED: &'static str = "#line 1 \"tachyon-generated.cpp\"\n";
+    pub const GENERATED: &'static str = "#line 1 \"yckr-generated.cpp\"\n";
 
     pub fn read(root: &Path, chosen: &[(String, String, PathBuf)]) -> Result<Self, Failure> {
         let mut graph = CppServiceGraph::new(root)?;
@@ -366,11 +366,11 @@ impl CppProgram {
         for (instance, class) in &self.registered {
             let _ = writeln!(
                 entries,
-                "    services[\"{instance}\"] = TachyonBinding{class}::type();"
+                "    services[\"{instance}\"] = YckrBinding{class}::type();"
             );
         }
         format!(
-            "std::map<std::string, tachyon::TacServiceType> tachyon::TacProgram::services() {{\n    std::map<std::string, tachyon::TacServiceType> services;\n{entries}    return services;\n}}\n"
+            "std::map<std::string, yckr::TacServiceType> yckr::TacProgram::services() {{\n    std::map<std::string, yckr::TacServiceType> services;\n{entries}    return services;\n}}\n"
         )
     }
 

@@ -319,7 +319,7 @@ impl CppStore {
         }
         let name = entity["name"].as_str().unwrap_or_default();
         Ok(format!(
-            "namespace tachyon {{\ntemplate <>\nstruct TacStorePlan<::{name}> {{\n{functions}}};\n}}\n"
+            "namespace yckr {{\ntemplate <>\nstruct TacStorePlan<::{name}> {{\n{functions}}};\n}}\n"
         ))
     }
 
@@ -378,7 +378,7 @@ impl CppStore {
             .iter()
             .map(|parameter| {
                 format!(
-                    "::tachyon::json::JsonCodec<std::decay_t<decltype({0})>>::toJson({0})",
+                    "::yckr::json::JsonCodec<std::decay_t<decltype({0})>>::toJson({0})",
                     parameter.name
                 )
             })
@@ -387,7 +387,7 @@ impl CppStore {
         let constant = [" ", " const "][usize::from(member.is_const)];
         let literal = Value::String(SortedJson::text(plan)).to_string();
         format!(
-            "inline {} {class}::{}({parameters}){constant}{{\n    static const ::tachyon::json::JsonNode tachyonQuery = ::tachyon::json::JsonNode::parse({literal});\n    return ::tachyon::TacStore::query<{}>(tachyonQuery, {{{encoded}}});\n}}\n",
+            "inline {} {class}::{}({parameters}){constant}{{\n    static const ::yckr::json::JsonNode yckrQuery = ::yckr::json::JsonNode::parse({literal});\n    return ::yckr::TacStore::query<{}>(yckrQuery, {{{encoded}}});\n}}\n",
             member.type_text,
             member.name,
             member.plain_type()

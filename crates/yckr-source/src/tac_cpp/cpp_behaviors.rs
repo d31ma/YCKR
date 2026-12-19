@@ -19,8 +19,8 @@ impl CppBehaviors {
         "A C++ [[HTTPClient]] method takes only [[Cached]], [[UpdateCache]] or [[ClearCache]] and [[CacheKey]] parameters next to its request marker; [[Retry]], [[MaxAtOnce]], [[AllOrNothing]] and [[PageDefaults]] belong on a service method",
     ];
     const OPENINGS: [&'static str; 2] = [
-        " static const ::tachyon::json::JsonNode tachyonPolicy = ::tachyon::json::JsonNode::parse({literal}); return ::tachyon::TacBehaviors::run<{result}>(tachyonPolicy, [&]() { return std::vector<::tachyon::json::JsonNode>{{encoded}}; }, [&](const std::vector<::tachyon::json::JsonNode>& tachyonArguments) -> {result} { (void)tachyonArguments;{page}",
-        " static const ::tachyon::json::JsonNode tachyonPolicy = ::tachyon::json::JsonNode::parse({literal}); co_return co_await ::tachyon::TacTaskBehaviors::run<{answer}>(tachyonPolicy, std::vector<::tachyon::json::JsonNode>{{encoded}}, nullptr, [&](const std::vector<::tachyon::json::JsonNode>& tachyonArguments, ::tachyon::TacCall) -> {result} { (void)tachyonArguments;{page}",
+        " static const ::yckr::json::JsonNode yckrPolicy = ::yckr::json::JsonNode::parse({literal}); return ::yckr::TacBehaviors::run<{result}>(yckrPolicy, [&]() { return std::vector<::yckr::json::JsonNode>{{encoded}}; }, [&](const std::vector<::yckr::json::JsonNode>& yckrArguments) -> {result} { (void)yckrArguments;{page}",
+        " static const ::yckr::json::JsonNode yckrPolicy = ::yckr::json::JsonNode::parse({literal}); co_return co_await ::yckr::TacTaskBehaviors::run<{answer}>(yckrPolicy, std::vector<::yckr::json::JsonNode>{{encoded}}, nullptr, [&](const std::vector<::yckr::json::JsonNode>& yckrArguments, ::yckr::TacCall) -> {result} { (void)yckrArguments;{page}",
     ];
     const CLIENT_MARKERS: [&'static str; 3] = ["Cached", "ClearCache", "UpdateCache"];
     const TRANSACTION: &'static str = "AllOrNothing";
@@ -98,7 +98,7 @@ impl CppBehaviors {
             .iter()
             .map(|parameter| {
                 format!(
-                    "::tachyon::json::JsonCodec<std::decay_t<decltype({0})>>::toJson({0})",
+                    "::yckr::json::JsonCodec<std::decay_t<decltype({0})>>::toJson({0})",
                     parameter.name
                 )
             })
@@ -121,7 +121,7 @@ impl CppBehaviors {
         };
         let name = &parameter.name;
         format!(
-            " using TachyonPage = std::decay_t<decltype({name})>; const TachyonPage {name} = ::tachyon::json::JsonCodec<TachyonPage>::fromJson(tachyonArguments[{}]);",
+            " using YckrPage = std::decay_t<decltype({name})>; const YckrPage {name} = ::yckr::json::JsonCodec<YckrPage>::fromJson(yckrArguments[{}]);",
             index.unwrap_or_default()
         )
     }

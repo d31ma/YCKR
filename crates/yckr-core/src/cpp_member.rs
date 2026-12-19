@@ -40,11 +40,7 @@ impl CppMember {
 
     pub fn is_task(&self) -> bool {
         let plain = self.plain_type();
-        [
-            plain.starts_with("Task<"),
-            plain.starts_with("tachyon::Task<"),
-        ]
-        .contains(&true)
+        [plain.starts_with("Task<"), plain.starts_with("yckr::Task<")].contains(&true)
     }
 
     pub fn is_public_instance(&self, kind: CppMemberKind) -> bool {

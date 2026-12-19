@@ -13,7 +13,7 @@ impl Samples {
 class [[RequestRoute("/ticks")]] [[Public]] TicksController {
 public:
     [[StreamRoute]]
-    tachyon::Generator<Tick> streamTicks([[FromQuery]] std::optional<int> count) {
+    yckr::Generator<Tick> streamTicks([[FromQuery]] std::optional<int> count) {
         co_yield Tick{};
     }
 
@@ -76,18 +76,18 @@ fn a_stream_route_is_a_get_route_that_streams() {
 fn a_stream_route_names_its_shape_when_it_is_wrong() {
     let cases = [
         (
-            "tachyon::Generator<Tick> streamTicks(",
+            "yckr::Generator<Tick> streamTicks(",
             "std::vector<Tick> streamTicks(",
-            "returns tachyon::Generator<Model>",
+            "returns yckr::Generator<Model>",
         ),
         (
-            "tachyon::Generator<Tick> streamTicks(",
-            "tachyon::Generator<Tick> ticks(",
+            "yckr::Generator<Tick> streamTicks(",
+            "yckr::Generator<Tick> ticks(",
             "starts with 'stream'",
         ),
         (
             "Tick getLast()",
-            "tachyon::Generator<Tick> getLast()",
+            "yckr::Generator<Tick> getLast()",
             "mark it [[StreamRoute]]",
         ),
     ];
@@ -172,16 +172,16 @@ fn the_programs_stream_items_and_run_socket_events() {
     let ticks =
         CppYon::lower(Path::new(Samples::TICKS_PATH), Samples::TICKS, root.path()).expect("ticks");
     assert!(ticks.source.contains(
-        "return tachyon::yon::YonStream::send(frame, invocation, [&]() { return controller.streamTicks(frame.argument<std::optional<int>>(0)); });"
+        "return yckr::yon::YonStream::send(frame, invocation, [&]() { return controller.streamTicks(frame.argument<std::optional<int>>(0)); });"
     ));
     let chat =
         CppYon::lower(Path::new(Samples::CHAT_PATH), Samples::CHAT, root.path()).expect("chat");
     assert!(
         chat.source
-            .contains("tachyon::yon::SocketSession session(frame.text(\"request_id\"));")
+            .contains("yckr::yon::SocketSession session(frame.text(\"request_id\"));")
     );
     assert!(chat.source.contains(
-        "controller.onMessage(session, tachyon::yon::YonSocket::message<ChatMessage>(value));"
+        "controller.onMessage(session, yckr::yon::YonSocket::message<ChatMessage>(value));"
     ));
     assert!(
         chat.source

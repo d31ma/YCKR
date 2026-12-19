@@ -9,7 +9,7 @@ pub struct CppContexts {
 
 impl CppContexts {
     const SETUPS: &'static str = "client/setups";
-    const NO_CONTEXT: &'static str = " ::tachyon::TacLazyContext tachyonBehaviors;";
+    const NO_CONTEXT: &'static str = " ::yckr::TacLazyContext yckrBehaviors;";
 
     pub fn read(root: &Path) -> Result<Self, Failure> {
         let setups = CppFolder::files(root, Self::SETUPS)?
@@ -41,7 +41,7 @@ impl CppContexts {
             .then_some(())
             .ok_or_else(|| Self::no_setup(service, "HTTPClient", &setup))?;
         let opened = format!(
-            " ::tachyon::TacLazyContext tachyonBehaviors = ::tachyon::TacLazyContext::of<::{setup}>({});",
+            " ::yckr::TacLazyContext yckrBehaviors = ::yckr::TacLazyContext::of<::{setup}>({});",
             CppRemote::literal(&CppRemote::adapter(class))
         );
         Ok([Self::NO_CONTEXT.to_owned(), opened][usize::from(found)].clone())
@@ -62,7 +62,7 @@ impl CppContexts {
             .then_some(())
             .ok_or_else(|| Self::no_setup(service, "Store", &setup))?;
         let opened = format!(
-            " ::tachyon::TacStoreContext tachyonStore{{{}, ::tachyon::TacLazyContext::of<::{setup}>({})}};",
+            " ::yckr::TacStoreContext yckrStore{{{}, ::yckr::TacLazyContext::of<::{setup}>({})}};",
             CppRemote::literal(entity["name"].as_str().unwrap_or_default()),
             CppRemote::literal(&partition)
         );

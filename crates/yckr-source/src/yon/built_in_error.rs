@@ -95,7 +95,7 @@ mod tests {
             "&NotSignedIn",
             "const NotSignedIn&",
             "\\NotSignedIn",
-            "tachyon::NotSignedIn",
+            "yckr::NotSignedIn",
             " NotSignedIn ",
         ];
         for spelling in spellings {

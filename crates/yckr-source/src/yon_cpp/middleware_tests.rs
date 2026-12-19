@@ -10,7 +10,7 @@ impl Sample {
 
 class Middleware {
 public:
-    std::optional<tachyon::http::HttpResponseMessage> before(const tachyon::http::HttpRequestMessage& request) {
+    std::optional<yckr::http::HttpResponseMessage> before(const yckr::http::HttpRequestMessage& request) {
         return std::nullopt;
     }
 };
@@ -35,10 +35,10 @@ fn root_middleware_dispatches_its_phases_by_operation_and_passes_a_missing_one()
     let program = lowered.source;
     assert!(program.contains("std::string verb = frame.text(\"operation\");"));
     assert!(program.contains(
-        "if (verb == \"middleware.before\") {\n            auto result = controller.before(tachyon::yon::YonRequest::of(frame));"
+        "if (verb == \"middleware.before\") {\n            auto result = controller.before(yckr::yon::YonRequest::of(frame));"
     ));
     assert!(!program.contains("middleware.after"));
-    assert!(program.contains("return tachyon::yon::YonAnswer::empty(204);\n    }"));
+    assert!(program.contains("return yckr::yon::YonAnswer::empty(204);\n    }"));
     assert!(lowered.routes.is_empty());
 }
 
@@ -56,12 +56,12 @@ fn root_middleware_is_one_plain_class_with_answering_phases() {
             "takes no markers",
         ),
         (
-            "std::optional<tachyon::http::HttpResponseMessage> before",
+            "std::optional<yckr::http::HttpResponseMessage> before",
             "std::optional<int> before",
-            "returns `std::optional<tachyon::http::HttpResponseMessage>`",
+            "returns `std::optional<yckr::http::HttpResponseMessage>`",
         ),
         (
-            "before(const tachyon::http::HttpRequestMessage& request)",
+            "before(const yckr::http::HttpRequestMessage& request)",
             "before(int count)",
             "The request parameter may be left out",
         ),

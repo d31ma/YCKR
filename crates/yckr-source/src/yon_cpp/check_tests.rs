@@ -21,7 +21,7 @@ public:
     OrderInput postDirect([[FromBody]] [[Check]] const OrderInput& order) { return order; }
 
     [[PostRoute("/product")]]
-    tachyon::json::JsonNode postProduct([[FromBody]] const tachyon::json::JsonNode& value) {
+    yckr::json::JsonNode postProduct([[FromBody]] const yckr::json::JsonNode& value) {
         return converter.toProduct(value);
     }
 };
@@ -55,7 +55,7 @@ public:
     OrderSummary toSummary(const OrderInput& order) const;
 
     [[Convert({"fields":[{"source":"detail.id","target":"productId"},{"target":"kind","constant":"product"}]})]]
-    tachyon::json::JsonNode toProduct(const tachyon::json::JsonNode& value) const;
+    yckr::json::JsonNode toProduct(const yckr::json::JsonNode& value) const;
 };
 "#,
         ),
@@ -119,9 +119,9 @@ public:
 fn checked_models_converters_and_check_guards_are_composed() {
     let program = Checks::program(Checks::CONTROLLER);
     assert!(program.contains("class TacChecks<::OrderInput>"));
-    assert!(program.contains("::tachyon::TacCheckReport::check<OrderInput>(order);"));
+    assert!(program.contains("::yckr::TacCheckReport::check<OrderInput>(order);"));
     assert!(program.contains("inline OrderSummary OrderConverter::toSummary("));
-    assert!(program.contains("inline tachyon::json::JsonNode OrderConverter::toProduct("));
+    assert!(program.contains("inline yckr::json::JsonNode OrderConverter::toProduct("));
     assert!(!program.contains("[[Check]]"));
     assert!(!program.contains("[[Converter]]"));
 }
