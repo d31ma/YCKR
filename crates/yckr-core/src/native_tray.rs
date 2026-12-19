@@ -1,6 +1,7 @@
 use crate::failure::Failure;
 use crate::native_menu_config::NativeMenuConfig;
 use crate::native_menu_entry::NativeMenuEntry;
+use crate::native_tray_window::NativeTrayWindow;
 use serde::Deserialize;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
@@ -17,6 +18,8 @@ pub struct NativeTray {
     pub close_hides_window: bool,
     #[serde(default)]
     pub dock: Option<bool>,
+    #[serde(default)]
+    pub window: Option<NativeTrayWindow>,
 }
 
 impl NativeTray {
@@ -29,7 +32,14 @@ impl NativeTray {
         self.require_count()?;
         self.items.iter().try_for_each(NativeMenuEntry::validate)?;
         self.items.iter().try_for_each(Self::require_no_shortcut)?;
+        self.require_window()?;
         self.require_ids(menus)
+    }
+
+    fn require_window(&self) -> Result<(), Failure> {
+        self.window
+            .as_ref()
+            .map_or(Ok(()), NativeTrayWindow::validate)
     }
 
     pub fn shows_dock_icon(&self) -> bool {

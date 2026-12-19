@@ -210,6 +210,9 @@ pub mod native_title_bar;
 pub mod native_title_bar_button_inset;
 pub mod native_tool_failure;
 pub mod native_tray;
+pub mod native_tray_window;
+#[cfg(test)]
+mod native_tray_window_tests;
 pub mod parameter_markers;
 pub mod parameter_text;
 pub mod peers_member;
