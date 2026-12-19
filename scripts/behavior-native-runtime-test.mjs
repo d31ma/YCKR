@@ -66,13 +66,13 @@ async function checkCSharp(directory, code, fixtures, emittedPath) {
   const version = spawnSync('dotnet', ['--version'], { encoding: 'utf8', timeout: 30000 });
   assert.equal(version.status, 0, version.stderr); const major = Number(version.stdout.trim().split('.')[0]);
   assert.ok(major >= 8, 'A supported .NET SDK is required');
-  await writeFile(join(directory, 'Behavior.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net${major}.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>${emittedPath ? '<StartupObject>TachyonRoute0.EmittedBehaviorTests</StartupObject>' : ''}</PropertyGroup></Project>`);
-  await writeFile(join(directory, 'Program.cs'), `namespace TachyonRoute0 {\n${code}\n${fixtures}\n}`);
+  await writeFile(join(directory, 'Behavior.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net${major}.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>${emittedPath ? '<StartupObject>YckrRoute0.EmittedBehaviorTests</StartupObject>' : ''}</PropertyGroup></Project>`);
+  await writeFile(join(directory, 'Program.cs'), `namespace YckrRoute0 {\n${code}\n${fixtures}\n}`);
   run(directory, 'dotnet', ['run', '--project', 'Behavior.csproj', '--nologo', '--disable-build-servers']);
 }
 
 async function checkSwift(directory, code, fixtures, emittedPath) {
-  await writeFile(join(directory, 'Behavior.swift'), `import Foundation\nprivate enum TachyonRoute0 {\n${code}\n${fixtures}\n}\n@main struct Main { static func main() async throws { try await TachyonRoute0.${emittedPath ? 'EmittedBehaviorTests' : 'NativeBehaviorTests'}.run() } }`);
+  await writeFile(join(directory, 'Behavior.swift'), `import Foundation\nprivate enum YckrRoute0 {\n${code}\n${fixtures}\n}\n@main struct Main { static func main() async throws { try await YckrRoute0.${emittedPath ? 'EmittedBehaviorTests' : 'NativeBehaviorTests'}.run() } }`);
   run(directory, 'swiftc', ['-parse-as-library', '-warnings-as-errors', join(directory, 'Behavior.swift'), '-o', join(directory, 'behavior-swift')]);
   run(directory, join(directory, 'behavior-swift'), []);
 }
