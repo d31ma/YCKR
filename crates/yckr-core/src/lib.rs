@@ -191,6 +191,9 @@ pub mod modifiers;
 pub mod module_failure;
 pub mod module_id;
 pub mod native_application_lifetime;
+pub mod native_capability_grants;
+#[cfg(test)]
+mod native_capability_grants_tests;
 pub mod native_companion;
 pub mod native_config;
 pub mod native_display;

@@ -239,16 +239,10 @@ fn validate_manifest(manifest: &WebAppManifest) -> Result<(), Failure> {
             ));
         }
     }
-    if let Some(tac) = &manifest.tac
-        && (tac.native_capabilities.len() > 1
-            || tac
-                .native_capabilities
-                .iter()
-                .any(|grant| grant != "filePicker"))
-    {
-        return Err(config_failure(
-            "Manifest tac.nativeCapabilities accepts filePicker once.",
-        ));
+    if let Some(tac) = &manifest.tac {
+        crate::native_capability_grants::NativeCapabilityGrants::validate(
+            &tac.native_capabilities,
+        )?;
     }
     manifest.browser_api_permissions().validate()?;
     if let Some(tac) = &manifest.tac
