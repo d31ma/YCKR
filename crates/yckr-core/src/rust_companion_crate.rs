@@ -43,11 +43,12 @@ impl RustCompanionCrate {
     }
 
     pub fn has_dependencies(&self) -> bool {
-        let platform = self
-            .platform_dependencies
-            .values()
-            .any(|dependencies| !dependencies.is_empty());
-        !self.dependencies.is_empty() | platform
+        self.all_dependencies().next().is_some()
+    }
+
+    pub fn has_vendored_dependencies(&self) -> bool {
+        self.all_dependencies()
+            .any(|dependency| dependency.path.is_none())
     }
 
     pub fn problem(&self) -> Option<String> {
@@ -103,8 +104,15 @@ impl RustCompanionCrate {
     }
 
     pub fn toml_path(path: &Path) -> String {
-        let text = path.to_string_lossy();
-        format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+        RustDependency::toml_path(path)
+    }
+
+    fn all_dependencies(&self) -> impl Iterator<Item = &RustDependency> {
+        self.dependencies.values().chain(
+            self.platform_dependencies
+                .values()
+                .flat_map(BTreeMap::values),
+        )
     }
 
     fn platform_table(&self, platform: &str, condition: &str) -> Option<String> {

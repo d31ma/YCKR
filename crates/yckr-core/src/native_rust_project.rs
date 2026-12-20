@@ -6,6 +6,7 @@ pub struct NativeRustProject {
     pub declaration: RustCompanionCrate,
     pub client_root: PathBuf,
     pub vendor: PathBuf,
+    pub project_root: PathBuf,
 }
 
 impl NativeRustProject {
@@ -21,6 +22,7 @@ impl NativeRustProject {
             declaration,
             client_root: source_root.join("client"),
             vendor: authored_root.join(Self::VENDOR_FOLDER),
+            project_root: authored_root.to_path_buf(),
         }
     }
 }

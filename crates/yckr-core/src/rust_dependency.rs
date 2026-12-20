@@ -1,19 +1,30 @@
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
+use std::path::Path;
+
+#[cfg(test)]
+mod path_tests;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct RustDependency {
     pub version: String,
+    pub path: Option<String>,
     pub features: Vec<String>,
     pub default_features: bool,
 }
 
 impl RustDependency {
     const VERSION: &'static str = "version";
+    const PATH: &'static str = "path";
     const FEATURES: &'static str = "features";
     const DEFAULT_FEATURES: &'static str = "defaultFeatures";
-    const KNOWN_KEYS: [&'static str; 3] = [Self::VERSION, Self::FEATURES, Self::DEFAULT_FEATURES];
+    const KNOWN_KEYS: [&'static str; 4] = [
+        Self::VERSION,
+        Self::PATH,
+        Self::FEATURES,
+        Self::DEFAULT_FEATURES,
+    ];
     const EXACT_PREFIX: char = '=';
     const VERSION_SEPARATOR: char = '.';
     const VERSION_PARTS: usize = 3;
@@ -21,7 +32,11 @@ impl RustDependency {
     const MAX_FEATURES: usize = 64;
     const NAME_MARKS: &'static str = "-_";
     const FEATURE_MARKS: &'static str = "-_+.";
-    const SHAPE: &'static str = "a dependency is an exact version such as \"=1.0.151\", or an object with \"version\", optional \"features\" and optional \"defaultFeatures\"";
+    const PATH_SEPARATOR: char = '/';
+    const REFUSED_PATH_MARKS: &'static str = "\\:\"";
+    const MAX_PATH: usize = 256;
+    const REFUSED_FOLDER_ENDS: [char; 2] = ['.', ' '];
+    const SHAPE: &'static str = "a dependency is an exact version such as \"=1.0.151\", or an object with either \"version\" or \"path\", optional \"features\" and optional \"defaultFeatures\"";
 
     pub fn valid_name(name: &str) -> bool {
         let bounded = (1..=Self::MAX_NAME).contains(&name.len());
@@ -30,19 +45,60 @@ impl RustDependency {
     }
 
     pub fn problem(&self) -> Option<String> {
-        self.version_problem()
+        self.source_problem()
             .or_else(|| self.feature_count_problem())
             .or_else(|| self.feature_name_problem())
     }
 
     pub fn toml(&self) -> String {
         let parts = [
-            Some(format!("version = \"{}\"", self.version)),
+            Some(self.source_part()),
             self.features_part(),
             self.default_features_part(),
         ];
         let parts = parts.into_iter().flatten().collect::<Vec<_>>();
         format!("{{ {} }}", parts.join(", "))
+    }
+
+    pub fn toml_path(path: &Path) -> String {
+        let text = path.to_string_lossy();
+        format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+    }
+
+    fn source_part(&self) -> String {
+        self.path.as_deref().map_or_else(
+            || format!("version = \"{}\"", self.version),
+            |path| format!("path = {}", Self::toml_path(Path::new(path))),
+        )
+    }
+
+    fn source_problem(&self) -> Option<String> {
+        self.path
+            .as_deref()
+            .map_or_else(|| self.version_problem(), Self::path_problem)
+    }
+
+    fn path_problem(path: &str) -> Option<String> {
+        (!Self::valid_path(path)).then(|| {
+            format!(
+                "path \"{}\" is not a folder inside the project; write it from the project folder with '/', such as crates/probe, without '..' and without a '.' or a space at the end of a folder name",
+                path.escape_debug()
+            )
+        })
+    }
+
+    fn valid_path(path: &str) -> bool {
+        let bounded = path.len() <= Self::MAX_PATH;
+        let plain = path.chars().all(Self::path_character);
+        bounded & plain & path.split(Self::PATH_SEPARATOR).all(Self::valid_path_part)
+    }
+
+    fn path_character(character: char) -> bool {
+        !character.is_control() & !Self::REFUSED_PATH_MARKS.contains(character)
+    }
+
+    fn valid_path_part(part: &str) -> bool {
+        !part.is_empty() & !part.ends_with(Self::REFUSED_FOLDER_ENDS)
     }
 
     fn version_problem(&self) -> Option<String> {
@@ -113,6 +169,7 @@ impl RustDependency {
     fn exact(version: &str) -> Self {
         Self {
             version: version.to_owned(),
+            path: None,
             features: Vec::new(),
             default_features: true,
         }
@@ -121,10 +178,9 @@ impl RustDependency {
     fn from_table(value: &Value) -> Result<Self, String> {
         let table = value.as_object().ok_or_else(Self::shape)?;
         Self::known_keys(table)?;
-        let version = table
-            .get(Self::VERSION)
-            .and_then(Value::as_str)
-            .ok_or_else(Self::shape)?;
+        let version = Self::optional_text(table, Self::VERSION)?;
+        let path = Self::optional_text(table, Self::PATH)?;
+        Self::one_source(version.as_ref(), path.as_ref())?;
         let features = table
             .get(Self::FEATURES)
             .map_or_else(|| Some(Vec::new()), Self::feature_list)
@@ -134,10 +190,24 @@ impl RustDependency {
             .map_or(Some(true), Value::as_bool)
             .ok_or_else(Self::shape)?;
         Ok(Self {
-            version: version.to_owned(),
+            version: version.unwrap_or_default(),
+            path,
             features,
             default_features,
         })
+    }
+
+    fn optional_text(table: &Map<String, Value>, key: &str) -> Result<Option<String>, String> {
+        table
+            .get(key)
+            .map(|value| value.as_str().map(String::from).ok_or_else(Self::shape))
+            .transpose()
+    }
+
+    fn one_source(version: Option<&String>, path: Option<&String>) -> Result<(), String> {
+        (version.is_some() != path.is_some())
+            .then_some(())
+            .ok_or_else(Self::shape)
     }
 
     fn known_keys(table: &Map<String, Value>) -> Result<(), String> {
