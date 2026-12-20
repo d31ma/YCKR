@@ -18,8 +18,12 @@ pub struct RustConstruction {
 
 impl RustConstruction {
     pub const MAX_DEPTH: usize = 32;
-    pub const BUILTIN_PROVIDERS: [&'static str; 3] =
-        ["FilePicker", "WindowControls", "CurrentPageEvents"];
+    pub const BUILTIN_PROVIDERS: [&'static str; 4] = [
+        "FilePicker",
+        "WindowControls",
+        "LoginItem",
+        "CurrentPageEvents",
+    ];
 
     pub fn instance(
         source: &str,

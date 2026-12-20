@@ -167,6 +167,8 @@ pub mod kotlin_member_syntax;
 pub mod language_kinds;
 pub mod lexical;
 pub mod lexical_mask;
+#[cfg(test)]
+mod login_item_type_tests;
 pub mod lower_first;
 pub mod lua_body_sanitizer;
 pub mod lua_lexer;

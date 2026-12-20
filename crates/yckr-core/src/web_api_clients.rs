@@ -26,9 +26,15 @@ impl WebApiClients {
         "Locks",
     ];
 
-    pub const NATIVE_CAPABILITIES: [&'static str; 2] = ["FilePicker", "WindowControls"];
+    pub const NATIVE_CAPABILITIES: [&'static str; 3] =
+        ["FilePicker", "WindowControls", "LoginItem"];
 
-    const PRIVATE_CLIENTS: [&'static str; 3] = ["FilePicker", "PreferenceStrings", "DocumentTitle"];
+    const PRIVATE_CLIENTS: [&'static str; 4] = [
+        "FilePicker",
+        "LoginItem",
+        "PreferenceStrings",
+        "DocumentTitle",
+    ];
     const OWNER_RESOURCES: [&'static str; 3] = [
         "PreferenceStrings",
         "DocumentTitle",
