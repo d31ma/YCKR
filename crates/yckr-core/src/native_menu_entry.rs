@@ -17,6 +17,8 @@ pub struct NativeMenuEntry {
 }
 
 impl NativeMenuEntry {
+    const MAX_ID: usize = 64;
+
     pub fn validate(&self) -> Result<(), Failure> {
         self.require_id()?;
         self.require_label()?;
@@ -27,12 +29,18 @@ impl NativeMenuEntry {
     }
 
     fn require_id(&self) -> Result<(), Failure> {
-        let valid = (1..=64).contains(&self.id.len()) && self.id.bytes().all(Self::id_byte);
-        valid.then_some(()).ok_or_else(|| {
+        Self::is_id(&self.id).then_some(()).ok_or_else(|| {
             crate::config_failure::config_failure(
                 "Native menu id must contain 1 to 64 ASCII letters, digits, '.', '_' or '-'.",
             )
         })
+    }
+
+    pub(crate) fn is_id(id: &str) -> bool {
+        [
+            (1..=Self::MAX_ID).contains(&id.len()),
+            id.bytes().all(Self::id_byte),
+        ] == [true; 2]
     }
 
     fn id_byte(byte: u8) -> bool {

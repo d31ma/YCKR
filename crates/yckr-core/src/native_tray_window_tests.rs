@@ -27,7 +27,8 @@ impl NativeTrayWindowTests {
     fn tray(tray: &Value) -> NativeTray {
         Self::discover(tray)
             .expect("valid tray")
-            .tray
+            .trays
+            .pop()
             .expect("declared tray")
     }
 
@@ -78,6 +79,7 @@ impl NativeTrayWindowTests {
 fn a_tray_without_a_window_is_unchanged() {
     let tray = NativeTrayWindowTests::tray(&json!({ "icon": "/tray.png" }));
     let expected = NativeTray {
+        id: None,
         icon: String::from("/tray.png"),
         tooltip: None,
         template: false,

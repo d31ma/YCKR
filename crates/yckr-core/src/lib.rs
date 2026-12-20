@@ -218,6 +218,10 @@ pub mod native_tray;
 pub mod native_tray_window;
 #[cfg(test)]
 mod native_tray_window_tests;
+pub mod native_trays;
+#[cfg(test)]
+mod native_trays_tests;
+mod native_trays_visitor;
 pub mod parameter_markers;
 pub mod parameter_text;
 pub mod peers_member;

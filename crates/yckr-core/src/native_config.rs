@@ -21,7 +21,7 @@ pub struct NativeApplication {
     pub window: WindowConfiguration,
     pub native_capabilities: Vec<String>,
     pub menus: crate::native_menu_config::NativeMenuConfig,
-    pub tray: Option<crate::native_tray::NativeTray>,
+    pub trays: Vec<crate::native_tray::NativeTray>,
     pub rust: crate::native_rust_project::NativeRustProject,
     pub outgoing: crate::native_outgoing_hosts::NativeOutgoingHosts,
     pub permissions: crate::browser_api_permissions::BrowserApiPermissions,
@@ -263,10 +263,7 @@ fn validate_manifest(manifest: &WebAppManifest) -> Result<(), Failure> {
 
 fn validate_manifest_application(application: &ManifestApplication) -> Result<(), Failure> {
     application.menus.validate()?;
-    application
-        .tray
-        .as_ref()
-        .map_or(Ok(()), |tray| tray.validate(&application.menus))?;
+    application.tray.validate(&application.menus)?;
     if let Some(problem) = application.rust.problem() {
         return Err(config_failure(&problem));
     }
@@ -595,7 +592,7 @@ struct ManifestApplication {
     #[serde(default)]
     menus: crate::native_menu_config::NativeMenuConfig,
     #[serde(default)]
-    tray: Option<crate::native_tray::NativeTray>,
+    tray: crate::native_trays::NativeTrays,
     #[serde(default)]
     rust: crate::rust_companion_crate::RustCompanionCrate,
     #[serde(default)]
@@ -686,11 +683,8 @@ impl NativeApplication {
 
     fn apply_manifest_application(&mut self, application: &ManifestApplication) {
         self.menus.clone_from(&application.menus);
-        self.tray.clone_from(&application.tray);
-        self.menus.tray = application
-            .tray
-            .as_ref()
-            .map_or_else(Vec::new, |tray| tray.items.clone());
+        self.trays.clone_from(&application.tray.items);
+        self.menus.tray = application.tray.menu_items();
         self.minimum_system.clone_from(&application.minimum_system);
         self.links.clone_from(&application.links);
         if let Some(id) = &application.id {
@@ -736,7 +730,7 @@ impl NativeApplication {
             window: WindowConfiguration::default(),
             native_capabilities: Vec::new(),
             menus: crate::native_menu_config::NativeMenuConfig::default(),
-            tray: None,
+            trays: Vec::new(),
             rust: crate::native_rust_project::NativeRustProject::default(),
             outgoing: crate::native_outgoing_hosts::NativeOutgoingHosts::default(),
             permissions: crate::browser_api_permissions::BrowserApiPermissions::default(),

@@ -7,6 +7,8 @@ use serde::Deserialize;
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct NativeTray {
+    #[serde(default)]
+    pub id: Option<String>,
     pub icon: String,
     #[serde(default)]
     pub tooltip: Option<String>,
@@ -23,10 +25,11 @@ pub struct NativeTray {
 }
 
 impl NativeTray {
-    const MAX_ITEMS: usize = 32;
+    pub(crate) const MAX_ITEMS: usize = 32;
     const MAX_TOOLTIP: usize = 127;
 
     pub fn validate(&self, menus: &NativeMenuConfig) -> Result<(), Failure> {
+        self.require_id()?;
         self.require_icon()?;
         self.require_tooltip()?;
         self.require_count()?;
@@ -34,6 +37,18 @@ impl NativeTray {
         self.items.iter().try_for_each(Self::require_no_shortcut)?;
         self.require_window()?;
         self.require_ids(menus)
+    }
+
+    fn require_id(&self) -> Result<(), Failure> {
+        self.id
+            .as_deref()
+            .is_none_or(NativeMenuEntry::is_id)
+            .then_some(())
+            .ok_or_else(|| {
+                crate::config_failure::config_failure(
+                    "Manifest tac.application.tray.id must contain 1 to 64 ASCII letters, digits, '.', '_' or '-'.",
+                )
+            })
     }
 
     fn require_window(&self) -> Result<(), Failure> {
