@@ -913,7 +913,7 @@ fn a_javascript_starter_with_a_jsdoc_returns_type_is_accepted() {
     write_file(
         root.path(),
         "server/controllers/MirrorsController.js",
-        &JobSources::javascript_starter("  /**\n   * @returns {Mirror}\n   */\n"),
+        JobSources::javascript_starter("  /**\n   * @returns {Mirror}\n   */\n"),
     );
 
     let project = ProjectDiscovery::discover(root.path()).expect("discovery");
@@ -932,7 +932,7 @@ fn a_javascript_starter_with_no_return_type_says_what_to_write() {
     write_file(
         root.path(),
         "server/controllers/MirrorsController.js",
-        &JobSources::javascript_starter(""),
+        JobSources::javascript_starter(""),
     );
 
     let rendered = discovery_error(root.path());
