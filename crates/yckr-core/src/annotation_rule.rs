@@ -235,15 +235,18 @@ impl AnnotationRules {
         "PutRoute",
         "PatchRoute",
         "DeleteRoute",
+        "HeadRoute",
         "StreamRoute",
         "HandlesError",
     ];
+    pub const FILE_ANSWERS: &'static [&'static str] = &["GetRoute", "PostRoute"];
     pub const HTTP_METHODS: &'static [&'static str] = &[
         "GetRoute",
         "PostRoute",
         "PutRoute",
         "PatchRoute",
         "DeleteRoute",
+        "HeadRoute",
         "StreamRoute",
         "GetRequest",
         "PostRequest",
@@ -715,6 +718,19 @@ impl AnnotationRules {
         Rule::route_verb("PutRoute", "means this method answers PUT requests"),
         Rule::route_verb("PatchRoute", "means this method answers PATCH requests"),
         Rule::route_verb("DeleteRoute", "means this method answers DELETE requests"),
+        Rule::route_verb(
+            "HeadRoute",
+            "means this method answers HEAD requests; without it a HEAD request runs the GET method",
+        ),
+        Rule::new(
+            "FileAnswer",
+            Self::METHOD,
+            "means the method returns the path of a file in the named folder, and the server sends that file",
+        )
+        .needs_arguments()
+        .reach(Self::NOWHERE, Self::SERVER_ERRORS)
+        .with(Self::FILE_ANSWERS)
+        .code(2015),
         Rule::new(
             "ResponseStatus",
             Self::METHOD,

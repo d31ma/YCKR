@@ -30,6 +30,7 @@ impl MappedRoutes {
             path: String::new(),
             status: None,
             stream: false,
+            file_answer: None,
             at: start,
             documentation: RouteMarker::documentation_before(
                 input,
@@ -133,7 +134,7 @@ impl MappedRoutes {
         RouteMarker::require(!self.routes.is_empty(), || {
             input.failure(
                 0,
-                "A @RequestRoute controller needs at least one route method. Mark a method with @GetRoute, @PostRoute, @PutRoute, @PatchRoute or @DeleteRoute: @GetRoute means the method answers GET requests",
+                "A @RequestRoute controller needs at least one route method. Mark a method with @GetRoute, @PostRoute, @PutRoute, @PatchRoute, @DeleteRoute or @HeadRoute: @GetRoute means the method answers GET requests",
             )
         })?;
         RouteMarker::require(self.routes.len() <= RouteMarker::MAX_ROUTES, || {
@@ -200,6 +201,7 @@ impl MappedRoutes {
         )?;
         let streaming = markers.stream;
         validate_streaming_method(input, start, signature.end, streaming, &returns)?;
+        markers.check_file_answer(input, start, &returns)?;
         let takes_request = parameters
             .iter()
             .any(|parameter| parameter.source == ParameterSource::Request);
@@ -218,6 +220,7 @@ impl MappedRoutes {
             error_responses: Vec::new(),
             dispatcher: false,
             access: yckr_core::route_access::RouteAccess::Missing,
+            file_answer: markers.file_answer.clone(),
         })
     }
 
@@ -365,12 +368,14 @@ impl RouteMarker {
     const STREAM: &'static str = "stream";
     const MAX_ROUTES: usize = 64;
     const QUOTES: [char; 2] = ['"', '\''];
-    const VERBS: [(&'static str, &'static str, &'static str); 6] = [
+    const FILE: &'static str = "fileanswer";
+    const VERBS: [(&'static str, &'static str, &'static str); 7] = [
         ("getroute", "GET", "GetRoute"),
         ("postroute", "POST", "PostRoute"),
         ("putroute", "PUT", "PutRoute"),
         ("patchroute", "PATCH", "PatchRoute"),
         ("deleteroute", "DELETE", "DeleteRoute"),
+        ("headroute", "HEAD", "HeadRoute"),
         ("streamroute", "GET", "StreamRoute"),
     ];
     pub(super) const PHP_REQUEST_ADVICE: &'static str = "PHP reads the request from $_SERVER, $_GET, $_POST, $_COOKIE and php://input, and answers with http_response_code(), header() and echo, so a PHP method takes no request parameter. Remove the parameter and read the superglobals instead";
@@ -385,10 +390,15 @@ impl RouteMarker {
     ];
     const ONE_IDENTITY: &'static str =
         "A request has one caller, so only one parameter may use @FromIdentity";
-    const IDENTITY_ROUTES_ONLY: &'static str = "@FromIdentity fills a parameter of a route method marked @GetRoute, @PostRoute, @PutRoute, @PatchRoute, @DeleteRoute or @StreamRoute with the identity of the signed-in caller. Remove it here: an identity provider, a worker or a socket method does not receive the caller's identity";
+    const IDENTITY_ROUTES_ONLY: &'static str = "@FromIdentity fills a parameter of a route method marked @GetRoute, @PostRoute, @PutRoute, @PatchRoute, @DeleteRoute, @HeadRoute or @StreamRoute with the identity of the signed-in caller. Remove it here: an identity provider, a worker or a socket method does not receive the caller's identity";
 
     pub(super) fn is_method_marker(name: &str) -> bool {
-        [name == Self::STATUS, Self::verb(name).is_some()].contains(&true)
+        [
+            name == Self::STATUS,
+            name == Self::FILE,
+            Self::verb(name).is_some(),
+        ]
+        .contains(&true)
     }
 
     pub(super) fn is_name(name: &str) -> bool {
@@ -652,6 +662,7 @@ pub(super) fn identity_route(
         path: String::new(),
         status: None,
         stream: false,
+        file_answer: None,
         at: start,
         documentation: RouteMarker::documentation_before(input, &declaration),
     };
@@ -664,6 +675,7 @@ struct MethodMarkers {
     path: String,
     status: Option<u16>,
     stream: bool,
+    file_answer: Option<String>,
     at: usize,
     documentation: String,
 }
@@ -672,9 +684,17 @@ impl MethodMarkers {
     fn of_declaration(input: &Input<'_>, declaration: &Declaration) -> Result<Self, Failure> {
         let mut mapping = None;
         let mut status = None;
+        let mut file_answer = None;
         declaration.annotations.iter().try_for_each(|annotation| {
-            Self::read_annotation(input, annotation, &mut mapping, &mut status)
+            Self::read_file_answer(input, annotation, &mut file_answer)
         })?;
+        declaration
+            .annotations
+            .iter()
+            .filter(|annotation| annotation.name != RouteMarker::FILE)
+            .try_for_each(|annotation| {
+                Self::read_annotation(input, annotation, &mut mapping, &mut status)
+            })?;
         let (verb, written, path) =
             mapping.ok_or_else(|| Self::missing_mapping(input, declaration))?;
         Ok(Self {
@@ -683,6 +703,7 @@ impl MethodMarkers {
             path,
             status,
             stream: written == "StreamRoute",
+            file_answer,
             at: declaration.start,
             documentation: RouteMarker::documentation_before(input, declaration),
         })
@@ -706,6 +727,80 @@ impl MethodMarkers {
         }
     }
 
+    const FILE_ANSWER_VERBS: [&'static str; 2] = ["GetRoute", "PostRoute"];
+    const FILE_PLACE: &'static str = "@FileAnswer belongs on a @GetRoute or @PostRoute method. The method returns the path of a file, and the server sends that file. Remove @FileAnswer or change the route annotation";
+    const FILE_NAME: &'static str = "@FileAnswer takes the name of a folder from handlers.files in server/application.json, written in quotes, with only lowercase letters and digits, for example @FileAnswer(\"media\")";
+    const FILE_RETURNS: &'static str = "A @FileAnswer method returns the path of the file as text, or text that may be empty when there is no file. Change the return type to text";
+    const TEXT_TYPES: [&'static str; 6] = ["string", "String", "str", "&str", "&'staticstr", "Str"];
+    const OPTIONAL_WRAPPERS: [(&'static str, &'static str); 9] = [
+        ("", ""),
+        ("Option<", ">"),
+        ("Optional<", ">"),
+        ("Optional[", "]"),
+        ("?", ""),
+        ("*", ""),
+        ("", "?"),
+        ("", "|null"),
+        ("", "|None"),
+    ];
+
+    fn read_file_answer(
+        input: &Input<'_>,
+        annotation: &Annotation,
+        file_answer: &mut Option<String>,
+    ) -> Result<(), Failure> {
+        if annotation.name != RouteMarker::FILE {
+            return Ok(());
+        }
+        let name = Self::file_answer_name(&annotation.arguments)
+            .ok_or_else(|| input.failure(annotation.span.start, Self::FILE_NAME))?;
+        *file_answer = Some(name);
+        Ok(())
+    }
+
+    fn file_answer_name(arguments: &str) -> Option<String> {
+        RouteMarker::quoted_inner(arguments.trim())
+            .filter(|name| !name.is_empty())
+            .filter(|name| {
+                name.bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+            })
+            .map(str::to_owned)
+    }
+
+    fn check_file_answer(
+        &self,
+        input: &Input<'_>,
+        start: usize,
+        returns: &str,
+    ) -> Result<(), Failure> {
+        if self.file_answer.is_none() {
+            return Ok(());
+        }
+        RouteMarker::require(Self::FILE_ANSWER_VERBS.contains(&self.written), || {
+            input.failure(start, Self::FILE_PLACE)
+        })?;
+        RouteMarker::require(Self::returns_text(returns), || {
+            input.failure(start, Self::FILE_RETURNS)
+        })
+    }
+
+    fn returns_text(returns: &str) -> bool {
+        let written: String = returns
+            .chars()
+            .filter(|letter| !letter.is_whitespace())
+            .collect();
+        let plain = written.replace("|undefined", "|null");
+        [plain.is_empty(), Self::is_text_type(&plain)].contains(&true)
+    }
+
+    fn is_text_type(written: &str) -> bool {
+        Self::OPTIONAL_WRAPPERS
+            .iter()
+            .filter_map(|(before, after)| written.strip_prefix(before)?.strip_suffix(after))
+            .any(|inner| Self::TEXT_TYPES.contains(&inner))
+    }
+
     fn read_mapping(
         input: &Input<'_>,
         annotation: &Annotation,
@@ -720,7 +815,7 @@ impl MethodMarkers {
         RouteMarker::require(mapping.is_none(), || {
             input.failure(
                 annotation.span.start,
-                "A method answers one HTTP method. Keep one of @GetRoute, @PostRoute, @PutRoute, @PatchRoute, @DeleteRoute or @StreamRoute",
+                "A method answers one HTTP method. Keep one of @GetRoute, @PostRoute, @PutRoute, @PatchRoute, @DeleteRoute, @HeadRoute or @StreamRoute",
             )
         })?;
         let path = Self::mapping_path(input, annotation, written)?;
@@ -1454,5 +1549,212 @@ mod tests {
             message.contains("does not receive the caller's identity"),
             "{message}"
         );
+    }
+
+    struct MarkerSample;
+
+    impl MarkerSample {
+        const FILE_CONTROLLERS: [(&'static str, &'static str); 10] = [
+            (
+                "js",
+                "@RequestRoute(\"/media\")\nclass MediaController {\n  @GetRoute(\"/{name}\")\n  @FileAnswer(\"media\")\n  getMedia(@FromPath name) { return name }\n}\n",
+            ),
+            (
+                "ts",
+                "@RequestRoute(\"/media\")\nclass MediaController {\n  @GetRoute(\"/{name}\")\n  @FileAnswer(\"media\")\n  getMedia(@FromPath name: string): string { return name }\n}\n",
+            ),
+            (
+                "py",
+                "from typing import Annotated\n\n@request_route(\"/media\")\nclass MediaController:\n    @get_route(\"/{name}\")\n    @file_answer(\"media\")\n    def get_media(self, name: Annotated[str, from_path]) -> str:\n        return name\n",
+            ),
+            (
+                "php",
+                "<?php\n#[RequestRoute(\"/media\")]\nclass MediaController {\n    #[GetRoute(\"/{name}\")]\n    #[FileAnswer(\"media\")]\n    public function getMedia(#[FromPath] string $name): string { return $name; }\n}\n",
+            ),
+            (
+                "java",
+                "@RequestRoute(\"/media\")\nclass MediaController {\n    @GetRoute(\"/{name}\")\n    @FileAnswer(\"media\")\n    public String getMedia(@FromPath String name) { return name; }\n}\n",
+            ),
+            (
+                "kt",
+                "@RequestRoute(\"/media\")\nclass MediaController {\n    @GetRoute(\"/{name}\")\n    @FileAnswer(\"media\")\n    fun getMedia(@FromPath name: String): String? { return name }\n}\n",
+            ),
+            (
+                "cs",
+                "[RequestRoute(\"/media\")]\nclass MediaController {\n    [GetRoute(\"/{name}\")]\n    [FileAnswer(\"media\")]\n    public string GetMedia([FromPath] string name) { return name; }\n}\n",
+            ),
+            (
+                "rs",
+                "#[RequestRoute(\"/media\")]\nstruct MediaController {}\nimpl MediaController {\n    fn new() -> Self { Self {} }\n    #[GetRoute(\"/{name}\")]\n    #[FileAnswer(\"media\")]\n    fn get_media(&self, #[FromPath] name: String) -> String { name }\n}\n",
+            ),
+            (
+                "dart",
+                "@RequestRoute(\"/media\")\nclass MediaController {\n  @GetRoute(\"/{name}\")\n  @FileAnswer(\"media\")\n  String getMedia(@FromPath String name) {\n    return name;\n  }\n}\n",
+            ),
+            (
+                "go",
+                "// @RequestRoute(\"/media\")\ntype MediaController struct {\n}\n\n// @GetRoute(\"/{name}\")\n// @FileAnswer(\"media\")\nfunc (controller *MediaController) GetMedia(\n// @FromPath\n name string) string {\n\treturn name\n}\n",
+            ),
+        ];
+
+        fn head_source(source: &str) -> String {
+            source
+                .replace("GetRoute", "HeadRoute")
+                .replace("get_route", "head_route")
+                .replace("getOrder", "headOrder")
+                .replace("GetOrder", "HeadOrder")
+                .replace("get_order", "head_order")
+        }
+
+        fn ts_media(markers: &str, method: &str) -> String {
+            format!(
+                "@RequestRoute(\"/media\")\nclass MediaController {{\n  {markers}\n  {method}\n}}\n"
+            )
+        }
+
+        fn refusal(extension: &str, source: &str) -> String {
+            let path = format!("server/controllers/MediaController.{extension}");
+            match super::super::parse(Path::new(&path), source) {
+                Err(failure) => failure.to_string(),
+                Ok(_) => String::from("accepted"),
+            }
+        }
+    }
+
+    #[test]
+    fn every_yon_language_reads_a_head_route() {
+        for (extension, source) in Sample::CONTROLLERS {
+            let head = MarkerSample::head_source(source);
+            let (routes, stripped) = Sample::routes(extension, &head);
+            assert_eq!(routes.len(), 1, "{extension}");
+            assert_eq!(routes[0].verb, "HEAD", "{extension}");
+            assert!(!stripped.contains("HeadRoute"), "{extension}: {stripped}");
+            assert!(!stripped.contains("head_route"), "{extension}: {stripped}");
+        }
+    }
+
+    #[test]
+    fn a_head_route_name_starts_with_head() {
+        let source = MarkerSample::ts_media(
+            "@HeadRoute(\"/{name}\")",
+            "getMedia(@FromPath name: string): string { return name }",
+        );
+        let message = MarkerSample::refusal("ts", &source);
+        assert!(message.contains("must start with 'head'"), "{message}");
+    }
+
+    #[test]
+    fn every_yon_language_reads_a_file_answer() {
+        for (extension, source) in MarkerSample::FILE_CONTROLLERS {
+            let path = format!("server/controllers/MediaController.{extension}");
+            let parsed = super::super::parse(Path::new(&path), source)
+                .unwrap_or_else(|failure| panic!("{extension}: {failure}"))
+                .expect("controller");
+            let routes = parsed.plan.routes;
+            assert_eq!(routes.len(), 1, "{extension}");
+            assert_eq!(
+                routes[0].file_answer.as_deref(),
+                Some("media"),
+                "{extension}"
+            );
+            assert!(
+                !parsed.source.contains("FileAnswer"),
+                "{extension}: {}",
+                parsed.source
+            );
+            assert!(
+                !parsed.source.contains("file_answer"),
+                "{extension}: {}",
+                parsed.source
+            );
+        }
+    }
+
+    #[test]
+    fn a_route_without_a_file_answer_has_none() {
+        let (routes, _) = Sample::routes("ts", Sample::CONTROLLERS[1].1);
+        assert_eq!(routes[0].file_answer, None);
+    }
+
+    #[test]
+    fn a_post_route_may_answer_with_a_file() {
+        let source = MarkerSample::ts_media(
+            "@PostRoute(\"/{name}\")\n  @FileAnswer(\"media\")",
+            "postMedia(@FromPath name: string): string { return name }",
+        );
+        let path = "server/controllers/MediaController.ts";
+        let parsed = super::super::parse(Path::new(path), &source)
+            .unwrap_or_else(|failure| panic!("{failure}"))
+            .expect("controller");
+        assert_eq!(parsed.plan.routes[0].file_answer.as_deref(), Some("media"));
+    }
+
+    #[test]
+    fn a_file_answer_on_put_is_refused() {
+        let source = MarkerSample::ts_media(
+            "@PutRoute(\"/{name}\")\n  @FileAnswer(\"media\")",
+            "putMedia(@FromPath name: string): string { return name }",
+        );
+        let message = MarkerSample::refusal("ts", &source);
+        assert!(
+            message.contains("@FileAnswer belongs on a @GetRoute or @PostRoute method"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_file_answer_on_a_stream_is_refused() {
+        let source = MarkerSample::ts_media(
+            "@StreamRoute(\"/{name}\")\n  @FileAnswer(\"media\")",
+            "async *streamMedia(@FromPath name: string): AsyncGenerator<string> { yield name }",
+        );
+        let message = MarkerSample::refusal("ts", &source);
+        assert!(
+            message.contains("@FileAnswer belongs on a @GetRoute or @PostRoute method"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_file_answer_with_a_wrong_name_is_refused() {
+        for name in ["\"Media\"", "\"my-files\"", "\"\"", ""] {
+            let markers = format!("@GetRoute(\"/{{name}}\")\n  @FileAnswer({name})");
+            let source = MarkerSample::ts_media(
+                &markers,
+                "getMedia(@FromPath name: string): string { return name }",
+            );
+            let message = MarkerSample::refusal("ts", &source);
+            assert!(
+                message.contains("lowercase letters and digits"),
+                "{name}: {message}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_answer_with_a_wrong_return_type_is_refused() {
+        let source = MarkerSample::ts_media(
+            "@GetRoute(\"/{name}\")\n  @FileAnswer(\"media\")",
+            "getMedia(@FromPath name: string): number { return 1 }",
+        );
+        let message = MarkerSample::refusal("ts", &source);
+        assert!(
+            message.contains("returns the path of the file as text"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_file_answer_may_return_text_that_may_be_empty() {
+        for returns in ["string | null", "string | undefined"] {
+            let method = format!("getMedia(@FromPath name: string): {returns} {{ return name }}");
+            let source =
+                MarkerSample::ts_media("@GetRoute(\"/{name}\")\n  @FileAnswer(\"media\")", &method);
+            assert_eq!(
+                MarkerSample::refusal("ts", &source),
+                "accepted",
+                "{returns}"
+            );
+        }
     }
 }

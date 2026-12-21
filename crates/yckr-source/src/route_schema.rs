@@ -134,6 +134,7 @@ mod tests {
             error_responses: Vec::new(),
             dispatcher: false,
             access: yckr_core::route_access::RouteAccess::Public,
+            file_answer: None,
         }
     }
 

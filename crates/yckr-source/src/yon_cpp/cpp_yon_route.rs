@@ -15,12 +15,13 @@ pub struct CppYonRoute<'a> {
 }
 
 impl<'a> CppYonRoute<'a> {
-    const VERBS: [(&'static str, &'static str, &'static str); 6] = [
+    const VERBS: [(&'static str, &'static str, &'static str); 7] = [
         ("GetRoute", "GET", "get"),
         ("PostRoute", "POST", "post"),
         ("PutRoute", "PUT", "put"),
         ("PatchRoute", "PATCH", "patch"),
         ("DeleteRoute", "DELETE", "delete"),
+        ("HeadRoute", "HEAD", "head"),
         ("StreamRoute", "GET", "stream"),
     ];
     const STREAM_MARKER: &'static str = "StreamRoute";

@@ -28,6 +28,8 @@ pub fn framework_marker_names() -> impl Iterator<Item = &'static str> {
         "PutRoute",
         "PatchRoute",
         "DeleteRoute",
+        "HeadRoute",
+        "FileAnswer",
         "ResponseStatus",
         "FromPath",
         "FromQuery",

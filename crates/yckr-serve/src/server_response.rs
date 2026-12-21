@@ -2,7 +2,8 @@ use crate::header_names::HeaderNames;
 use axum::Router;
 use axum::body::Body;
 use axum::http::header::{
-    CACHE_CONTROL, CONTENT_TYPE, HeaderValue, REFERRER_POLICY, RETRY_AFTER, X_CONTENT_TYPE_OPTIONS,
+    CACHE_CONTROL, CONTENT_LENGTH, CONTENT_TYPE, HeaderValue, REFERRER_POLICY, RETRY_AFTER,
+    X_CONTENT_TYPE_OPTIONS,
 };
 use axum::http::response::Builder;
 use axum::http::{Response, StatusCode};
@@ -80,6 +81,40 @@ impl ServerResponse {
                     "Invalid handler response.",
                 )
             })
+    }
+
+    #[must_use]
+    pub fn from_head_handler(response: HandlerResponse) -> Response<Body> {
+        let length = Self::plain_length(&response.headers);
+        let mut answer = Self::from_handler(response);
+        Self::insert_length(&mut answer, length);
+        answer
+    }
+
+    fn plain_length(headers: &HandlerHeaders) -> Option<HeaderValue> {
+        let values: Vec<&String> = headers
+            .iter()
+            .filter(|(name, _)| name.eq_ignore_ascii_case(CONTENT_LENGTH.as_str()))
+            .flat_map(|(_, values)| values.iter())
+            .collect();
+        let single = <[&String; 1]>::try_from(values).ok()?;
+        Self::digits_only(single[0])
+    }
+
+    fn digits_only(value: &str) -> Option<HeaderValue> {
+        let plain = [
+            !value.is_empty(),
+            value.bytes().all(|byte| byte.is_ascii_digit()),
+        ];
+        (plain == [true, true])
+            .then(|| HeaderValue::from_str(value).ok())
+            .flatten()
+    }
+
+    fn insert_length(answer: &mut Response<Body>, length: Option<HeaderValue>) {
+        if let Some(value) = length {
+            answer.headers_mut().insert(CONTENT_LENGTH, value);
+        }
     }
 
     #[must_use]
@@ -246,5 +281,50 @@ mod tests {
             assert_eq!(retry_after, retry, "YC{code}");
             assert!(response.headers().contains_key(HeaderNames::REQUEST_ID));
         }
+    }
+
+    fn with_length(values: &[&str]) -> HandlerResponse {
+        let mut response = answer("");
+        response.headers.insert(
+            String::from("content-length"),
+            values.iter().map(|value| (*value).to_owned()).collect(),
+        );
+        response
+    }
+
+    fn lengths(response: &Response<Body>) -> Vec<String> {
+        response
+            .headers()
+            .get_all(axum::http::header::CONTENT_LENGTH)
+            .iter()
+            .filter_map(|value| value.to_str().ok().map(str::to_owned))
+            .collect()
+    }
+
+    #[test]
+    fn a_head_answer_keeps_one_plain_content_length() {
+        let response = ServerResponse::from_head_handler(with_length(&["1234"]));
+        assert_eq!(lengths(&response), vec![String::from("1234")]);
+    }
+
+    #[test]
+    fn a_head_answer_drops_a_content_length_that_is_not_plain() {
+        for values in [
+            vec!["12, 34"],
+            vec!["12", "34"],
+            vec!["-1"],
+            vec!["+5"],
+            vec![""],
+            vec!["1 2"],
+        ] {
+            let response = ServerResponse::from_head_handler(with_length(&values));
+            assert!(lengths(&response).is_empty(), "{values:?}");
+        }
+    }
+
+    #[test]
+    fn a_normal_answer_does_not_keep_the_handler_content_length() {
+        let response = ServerResponse::from_handler(with_length(&["1234"]));
+        assert!(lengths(&response).iter().all(|length| length != "1234"));
     }
 }

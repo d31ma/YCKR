@@ -35,6 +35,8 @@ pub fn yon_marker_name(written: &str) -> bool {
         "putroute",
         "patchroute",
         "deleteroute",
+        "headroute",
+        "fileanswer",
         "streamroute",
     ]
     .contains(&name.as_str())

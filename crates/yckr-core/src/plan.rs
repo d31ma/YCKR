@@ -108,6 +108,8 @@ pub struct Route {
     pub dispatcher: bool,
     #[serde(skip)]
     pub access: crate::route_access::RouteAccess,
+    #[serde(skip)]
+    pub file_answer: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
