@@ -128,6 +128,7 @@ pub enum ParameterSource {
     Path,
     Query,
     Body,
+    BodyFile,
     Header,
     Cookie,
     Identity,

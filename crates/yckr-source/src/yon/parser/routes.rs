@@ -380,14 +380,19 @@ impl RouteMarker {
     ];
     pub(super) const PHP_REQUEST_ADVICE: &'static str = "PHP reads the request from $_SERVER, $_GET, $_POST, $_COOKIE and php://input, and answers with http_response_code(), header() and echo, so a PHP method takes no request parameter. Remove the parameter and read the superglobals instead";
     const STREAM_ADVICE: &'static str = "@StreamRoute replaces @GetRoute and @Stream: it means the method answers GET requests with a stream of server-sent events. Write @StreamRoute alone and start the method name with 'stream', for example streamTicks. `yckr --k migrate fix --write` converts it";
-    const SOURCES: [(&'static str, ParameterSource, &'static str); 6] = [
+    const SOURCES: [(&'static str, ParameterSource, &'static str); 7] = [
         ("frompath", ParameterSource::Path, "FromPath"),
         ("fromquery", ParameterSource::Query, "FromQuery"),
         ("frombody", ParameterSource::Body, "FromBody"),
+        ("frombodyfile", ParameterSource::BodyFile, "FromBodyFile"),
         ("fromheader", ParameterSource::Header, "FromHeader"),
         ("fromcookie", ParameterSource::Cookie, "FromCookie"),
         ("fromidentity", ParameterSource::Identity, "FromIdentity"),
     ];
+    const ONE_BODY_FILE: &'static str =
+        "A request has one body, so only one parameter may use @FromBodyFile";
+    const BODY_FILE_AND_BODY: &'static str = "A request has one body, so a method takes @FromBodyFile and @FromBody not together. Use @FromBodyFile to receive the body as a file, or @FromBody to receive it as a value";
+    const BODY_FILE_WITHOUT_BODY: &'static str = "@FromBodyFile receives the request body as a file, and a GET, HEAD or stream request has no body. Use @PostRoute, @PutRoute or @PatchRoute";
     const ONE_IDENTITY: &'static str =
         "A request has one caller, so only one parameter may use @FromIdentity";
     const IDENTITY_ROUTES_ONLY: &'static str = "@FromIdentity fills a parameter of a route method marked @GetRoute, @PostRoute, @PutRoute, @PatchRoute, @DeleteRoute, @HeadRoute or @StreamRoute with the identity of the signed-in caller. Remove it here: an identity provider, a worker or a socket method does not receive the caller's identity";
@@ -945,6 +950,7 @@ impl MethodMarkers {
         let requests = Self::count_from(parameters, ParameterSource::Request);
         let bodies = Self::count_from(parameters, ParameterSource::Body);
         self.check_identities(input, start, parameters)?;
+        self.check_body_files(input, start, parameters, bodies)?;
         RouteMarker::require(requests <= 1, || {
             input.failure(
                 start,
@@ -963,6 +969,26 @@ impl MethodMarkers {
                 start,
                 "@GetRoute means this method answers GET requests, and a GET request has no body. Remove @FromBody or use @PostRoute",
             )
+        })
+    }
+
+    fn check_body_files(
+        &self,
+        input: &Input<'_>,
+        start: usize,
+        parameters: &[RouteParameter],
+        bodies: usize,
+    ) -> Result<(), Failure> {
+        let files = Self::count_from(parameters, ParameterSource::BodyFile);
+        RouteMarker::require(files <= 1, || {
+            input.failure(start, RouteMarker::ONE_BODY_FILE)
+        })?;
+        RouteMarker::require([files, bodies] != [1, 1], || {
+            input.failure(start, RouteMarker::BODY_FILE_AND_BODY)
+        })?;
+        let without_body = ["GET", "HEAD"].contains(&self.verb);
+        RouteMarker::require([files == 1, without_body] != [true, true], || {
+            input.failure(start, RouteMarker::BODY_FILE_WITHOUT_BODY)
         })
     }
 
@@ -1612,6 +1638,24 @@ mod tests {
             )
         }
 
+        fn body_file_source(source: &str) -> String {
+            source
+                .replace("  @FileAnswer(\"media\")\n", "")
+                .replace("    @FileAnswer(\"media\")\n", "")
+                .replace("    @file_answer(\"media\")\n", "")
+                .replace("    #[FileAnswer(\"media\")]\n", "")
+                .replace("    [FileAnswer(\"media\")]\n", "")
+                .replace("// @FileAnswer(\"media\")\n", "")
+                .replace("\"/{name}\"", "\"/upload\"")
+                .replace("GetRoute", "PutRoute")
+                .replace("get_route", "put_route")
+                .replace("getMedia", "putMedia")
+                .replace("GetMedia", "PutMedia")
+                .replace("get_media", "put_media")
+                .replace("FromPath", "FromBodyFile")
+                .replace("from_path", "from_body_file")
+        }
+
         fn refusal(extension: &str, source: &str) -> String {
             let path = format!("server/controllers/MediaController.{extension}");
             match super::super::parse(Path::new(&path), source) {
@@ -1756,5 +1800,100 @@ mod tests {
                 "{returns}"
             );
         }
+    }
+
+    #[test]
+    fn every_yon_language_reads_a_body_file_as_text() {
+        for (extension, source) in MarkerSample::FILE_CONTROLLERS {
+            let body_file = MarkerSample::body_file_source(source);
+            let (routes, stripped) = Sample::routes(extension, &body_file);
+            assert_eq!(routes.len(), 1, "{extension}");
+            assert_eq!(routes[0].verb, "PUT", "{extension}");
+            assert_eq!(
+                routes[0].parameters[0].source,
+                ParameterSource::BodyFile,
+                "{extension}"
+            );
+            assert!(
+                !stripped.contains("FromBodyFile"),
+                "{extension}: {stripped}"
+            );
+            assert!(
+                !stripped.contains("from_body_file"),
+                "{extension}: {stripped}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_post_or_patch_route_may_take_a_body_file() {
+        for verb in ["@PostRoute(\"/upload\")", "@PatchRoute(\"/upload\")"] {
+            let method = if verb.contains("Post") {
+                "postMedia"
+            } else {
+                "patchMedia"
+            };
+            let source = MarkerSample::ts_media(
+                verb,
+                &format!("{method}(@FromBodyFile file: string): string {{ return file }}"),
+            );
+            let message = MarkerSample::refusal("ts", &source);
+            assert_eq!(message, "accepted", "{verb}");
+        }
+    }
+
+    #[test]
+    fn two_body_files_in_one_method_are_refused() {
+        let source = MarkerSample::ts_media(
+            "@PutRoute(\"/upload\")",
+            "putMedia(@FromBodyFile first: string, @FromBodyFile second: string): string { return first }",
+        );
+        let message = MarkerSample::refusal("ts", &source);
+        assert!(
+            message.contains("only one parameter may use @FromBodyFile"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_body_file_with_a_body_is_refused() {
+        let source = MarkerSample::ts_media(
+            "@PutRoute(\"/upload\")",
+            "putMedia(@FromBodyFile file: string, @FromBody note: string): string { return file }",
+        );
+        let message = MarkerSample::refusal("ts", &source);
+        assert!(message.contains("@FromBodyFile and @FromBody"), "{message}");
+    }
+
+    #[test]
+    fn a_body_file_on_get_head_or_a_stream_is_refused() {
+        let cases = [
+            (
+                "@GetRoute(\"/upload\")",
+                "getMedia(@FromBodyFile file: string): string { return file }",
+            ),
+            (
+                "@HeadRoute(\"/upload\")",
+                "headMedia(@FromBodyFile file: string): string { return file }",
+            ),
+            (
+                "@StreamRoute(\"/upload\")",
+                "async *streamMedia(@FromBodyFile file: string) { yield file }",
+            ),
+        ];
+        for (verb, method) in cases {
+            let source = MarkerSample::ts_media(verb, method);
+            let message = MarkerSample::refusal("ts", &source);
+            assert!(message.contains("has no body"), "{verb}: {message}");
+        }
+    }
+
+    #[test]
+    fn ruby_reads_a_body_file_as_text() {
+        let source = "#[RequestRoute(\"/media\")]\nclass MediaController\n  # @param file [String]\n  # @return [String]\n  #[PutRoute(\"/upload\")]\n  def put_media(\n    #[FromBodyFile]\n    file\n  )\n    return file\n  end\nend\n";
+        let (routes, stripped) = Sample::routes("rb", source);
+        assert_eq!(routes[0].parameters[0].source, ParameterSource::BodyFile);
+        assert_eq!(routes[0].parameters[0].type_text, "String");
+        assert!(!stripped.contains("FromBodyFile"), "{stripped}");
     }
 }

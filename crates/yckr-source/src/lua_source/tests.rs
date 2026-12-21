@@ -229,3 +229,18 @@ fn a_lua_table_closed_on_its_own_line_has_no_fields() {
         assert_eq!(fields, [], "{opened}");
     }
 }
+
+#[test]
+fn a_lua_body_file_marker_reads_as_a_ruby_marker() {
+    let source = Sources::CONTROLLER
+        .replace("@GetRoute(\"/{id}\")", "@PutRoute(\"/upload\")")
+        .replace("get_orders", "put_orders")
+        .replace("@FromPath", "@FromBodyFile");
+    let shadow = LuaShadow::of(&source);
+    assert!(
+        shadow.text().contains("#[FromBodyFile]"),
+        "{}",
+        shadow.text()
+    );
+    assert_eq!(shadow.first_problem(), None);
+}

@@ -394,3 +394,41 @@ fn a_cpp_file_answer_is_refused_in_the_wrong_place_or_shape() {
         assert!(failure.contains(expected), "{to}: {failure}");
     }
 }
+
+#[test]
+fn a_cpp_route_reads_a_body_file_as_text() {
+    let source = Sample::CONTROLLER.replace(
+        "void postOrder([[FromBody]] const Order& order,",
+        "void postOrder([[FromBodyFile]] const std::string& order,",
+    );
+    let controller = Sample::read(&source).expect("controller");
+    let parameter = &controller.routes[1].parameters[0];
+    assert_eq!(parameter.source, ParameterSource::BodyFile);
+    assert_eq!(parameter.type_text, "std::string");
+}
+
+#[test]
+fn a_cpp_body_file_is_refused_in_the_wrong_place_or_shape() {
+    let cases = [
+        (
+            "void postOrder([[FromBody]] const Order& order,",
+            "void postOrder([[FromBodyFile]] std::string first, [[FromBodyFile]] std::string order,",
+        ),
+        (
+            "void postOrder([[FromBody]] const Order& order,",
+            "void postOrder([[FromBodyFile]] std::string file, [[FromBody]] const Order& order,",
+        ),
+        (
+            "void postOrder([[FromBody]] const Order& order,",
+            "void postOrder([[FromBodyFile]] const Order& order,",
+        ),
+        (
+            "Order getOrder([[FromPath]] int id,",
+            "Order getOrder([[FromPath]] int id, [[FromBodyFile]] std::string file,",
+        ),
+    ];
+    for (from, to) in cases {
+        let message = Sample::refusal(from, to);
+        assert!(message.contains("[[FromBodyFile]]"), "{to}: {message}");
+    }
+}

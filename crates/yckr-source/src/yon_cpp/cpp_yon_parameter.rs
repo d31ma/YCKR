@@ -8,10 +8,11 @@ use yckr_core::shape::Shape;
 pub struct CppYonParameter;
 
 impl CppYonParameter {
-    const SOURCES: [(&'static str, ParameterSource); 6] = [
+    const SOURCES: [(&'static str, ParameterSource); 7] = [
         ("FromPath", ParameterSource::Path),
         ("FromQuery", ParameterSource::Query),
         ("FromBody", ParameterSource::Body),
+        ("FromBodyFile", ParameterSource::BodyFile),
         ("FromHeader", ParameterSource::Header),
         ("FromCookie", ParameterSource::Cookie),
         ("FromIdentity", ParameterSource::Identity),
@@ -22,6 +23,8 @@ impl CppYonParameter {
     const UNMARKED: &'static str = "Mark each parameter of a C++ route method with [[FromPath]], [[FromQuery]], [[FromBody]], [[FromHeader]], [[FromCookie]] or [[FromIdentity]] and give it a name. Only one parameter may be left unmarked, `const yckr::http::HttpRequestMessage& request`, and it receives the whole request";
     const REQUEST: &'static str = "HttpRequestMessage";
     const DEFAULT: &'static str = "A C++ route parameter cannot have a default value, because the server checks every argument before the method runs and does not see the default. Write std::optional<T> and choose the value in the method, for example page.value_or(1)";
+    const TEXT: &'static str = "std::string";
+    const BODY_FILE: &'static str = "A C++ route method takes at most one [[FromBodyFile]] parameter, of type std::string, which receives the full path of the file that holds the request body. It cannot be used with [[FromBody]], or on a GET, HEAD or stream route, because those requests have no body";
     const BODY: &'static str = "A request has one body, so one parameter at most uses [[FromBody]], and a GET request has no body: use [[PostRoute]] for a method that reads a body";
 
     pub fn all(route: &CppYonRoute<'_>, pattern: &str) -> Result<Vec<RouteParameter>, Failure> {
@@ -32,6 +35,7 @@ impl CppYonParameter {
             .map(|parameter| Self::one(route, parameter))
             .collect::<Result<Vec<_>, _>>()?;
         Self::check_body(route, &parameters)?;
+        Self::check_body_file(route, &parameters)?;
         Self::check_identities(route, &parameters)?;
         Self::check_requests(route, &parameters)?;
         Self::check_paths(route, pattern, &parameters)?;
@@ -126,6 +130,29 @@ impl CppYonParameter {
         (bodies <= allowed)
             .then_some(())
             .ok_or_else(|| route.failure(Self::BODY))
+    }
+
+    fn check_body_file(
+        route: &CppYonRoute<'_>,
+        parameters: &[RouteParameter],
+    ) -> Result<(), Failure> {
+        let files = parameters
+            .iter()
+            .filter(|parameter| parameter.source == ParameterSource::BodyFile)
+            .collect::<Vec<_>>();
+        let bodies = parameters
+            .iter()
+            .filter(|parameter| parameter.source == ParameterSource::Body)
+            .count();
+        let allowed =
+            usize::from([route.verb() != "GET", route.verb() != "HEAD", bodies == 0] == [true; 3]);
+        let text = files
+            .iter()
+            .all(|parameter| parameter.type_text == Self::TEXT);
+        [files.len() <= allowed, text]
+            .eq(&[true, true])
+            .then_some(())
+            .ok_or_else(|| route.failure(Self::BODY_FILE))
     }
 
     fn check_identities(

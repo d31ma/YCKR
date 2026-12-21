@@ -1,6 +1,6 @@
 use crate::route_types::ModelTable;
 use serde_json::{Map, Value, json};
-use yckr_core::plan::{ParameterSource, Route};
+use yckr_core::plan::{ParameterSource, Route, RouteParameter};
 use yckr_core::routing::RoutePath;
 use yckr_core::shape::Shape;
 
@@ -52,8 +52,8 @@ impl RouteSchema {
             let Some(place) = Self::place(parameter.source) else {
                 continue;
             };
-            let schema = ModelTable::schema(&parameter.shape);
-            if parameter.source == ParameterSource::Body {
+            let schema = Self::body_schema(parameter);
+            if place == "body" {
                 request.insert(String::from("body"), schema);
                 continue;
             }
@@ -99,13 +99,20 @@ impl RouteSchema {
         Value::Object(method)
     }
 
+    fn body_schema(parameter: &RouteParameter) -> Value {
+        if parameter.source == ParameterSource::BodyFile {
+            return json!({ "type": "string", "format": "binary" });
+        }
+        ModelTable::schema(&parameter.shape)
+    }
+
     const fn place(source: ParameterSource) -> Option<&'static str> {
         match source {
             ParameterSource::Path => Some("parameters"),
             ParameterSource::Query => Some("query"),
             ParameterSource::Header => Some("headers"),
             ParameterSource::Cookie => Some("cookies"),
-            ParameterSource::Body => Some("body"),
+            ParameterSource::Body | ParameterSource::BodyFile => Some("body"),
             ParameterSource::Request | ParameterSource::Identity => None,
         }
     }

@@ -263,6 +263,7 @@ impl AnnotationRules {
         "FromPath",
         "FromQuery",
         "FromBody",
+        "FromBodyFile",
         "FromHeader",
         "FromCookie",
         "FromIdentity",
@@ -743,6 +744,11 @@ impl AnnotationRules {
         Rule::route_parameter("FromPath", "fills this argument from a path variable, such as {id}"),
         Rule::route_parameter("FromQuery", "fills this argument from the query string, after ?"),
         Rule::route_parameter("FromBody", "fills this argument from the request body, read as JSON")
+        .one_per_method(),
+        Rule::route_parameter(
+            "FromBodyFile",
+            "fills this argument with the full path of a file that holds the exact bytes of the request body",
+        )
         .one_per_method(),
         Rule::route_parameter("FromHeader", "fills this argument from a request header"),
         Rule::route_parameter("FromCookie", "fills this argument from a cookie"),

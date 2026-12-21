@@ -576,6 +576,7 @@ impl RouteTypes {
         match source {
             ParameterSource::Body => return Ok(()),
             ParameterSource::Identity => return Self::check_identity_model(name, shape),
+            ParameterSource::BodyFile => return Self::check_body_file_text(name, shape),
             _ => {}
         }
         let inner = shape.inner();
@@ -591,6 +592,15 @@ impl RouteTypes {
         Err(format!(
             "The parameter '{name}' reads text from the request, so its type must be text, a number, or true or false. Use @FromBody for an object or a list"
         ))
+    }
+
+    fn check_body_file_text(name: &str, shape: &Shape) -> Result<(), String> {
+        let text = matches!(shape, Shape::Any | Shape::Text);
+        text.then_some(()).ok_or_else(|| {
+            format!(
+                "The parameter '{name}' uses @FromBodyFile, so it receives the full path of the file that holds the request body. Its type must be text"
+            )
+        })
     }
 
     fn check_identity_model(name: &str, shape: &Shape) -> Result<(), String> {
@@ -642,5 +652,27 @@ impl RouteTypes {
             }
         }
         String::new()
+    }
+}
+
+#[cfg(test)]
+mod body_file_tests {
+    use super::RouteTypes;
+    use crate::plan::ParameterSource;
+    use crate::shape::Shape;
+
+    #[test]
+    fn a_body_file_takes_text() {
+        let text = RouteTypes::check_place(ParameterSource::BodyFile, "file", &Shape::Text);
+        assert_eq!(text, Ok(()));
+    }
+
+    #[test]
+    fn a_body_file_that_is_not_text_is_refused() {
+        for shape in [Shape::Integer, Shape::Boolean] {
+            let message = RouteTypes::check_place(ParameterSource::BodyFile, "file", &shape)
+                .expect_err("refused");
+            assert!(message.contains("@FromBodyFile"), "{message}");
+        }
     }
 }
