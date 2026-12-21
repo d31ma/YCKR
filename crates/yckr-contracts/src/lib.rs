@@ -606,6 +606,12 @@ mod tests {
     }
 
     #[test]
+    fn the_repository_version_is_a_release_version() {
+        let parsed = super::ReleaseVersion::parse(super::PRODUCT_VERSION);
+        assert!(parsed.is_ok(), "{parsed:?}");
+    }
+
+    #[test]
     fn every_contract_file_in_the_crate_matches_the_repository_api_folder() -> io::Result<()> {
         let mismatches = contract_files_that_differ_from_the_repository()?;
         assert_eq!(mismatches, Vec::<String>::new());

@@ -309,7 +309,7 @@ fn prepare_local(
 fn launcher_only(args: &[String]) -> ExitCode {
     let asks_version = matches!(args, [only] if only == "--version" || only == "-v");
     if asks_version {
-        println!("yckr {}", env!("CARGO_PKG_VERSION"));
+        println!("yckr {}", yckr_contracts::PRODUCT_VERSION);
         return ExitCode::SUCCESS;
     }
     eprintln!("usage: yckr --kw|--k|--b|--h [--<flag>-version <version>] [--quiet] <args…>");

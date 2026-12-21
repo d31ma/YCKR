@@ -5,7 +5,8 @@ SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 REPO_DIR=$(cd "$SCRIPT_DIR/../.." && pwd)
 INSTALL_SH="$REPO_DIR/install.sh"
 INSTALL_PS1="$REPO_DIR/install.ps1"
-TEST_VERSION="26.99.99"
+TEST_VERSION="26.12.03.07"
+OLD_FORM_VERSION="26.46.02"
 ASSETS="yckr-macos-arm64 yckr-macos-x64 yckr-linux-x64 yckr-linux-arm64 yckr-windows-x64.exe yckr-windows-arm64.exe"
 PIN_PAIRS="PIN_MACOS_ARM64:yckr-macos-arm64 PIN_MACOS_X64:yckr-macos-x64 PIN_LINUX_X64:yckr-linux-x64 PIN_LINUX_ARM64:yckr-linux-arm64"
 PASSED=0
@@ -104,6 +105,17 @@ test_macos_arm64_installs_into_a_prefix() {
     expect_only_files "$prefix" "yckr" || return 1
     expect_output "Installed yckr $TEST_VERSION" || return 1
     [ ! -e "$WORK/home/.local/bin/yckr" ] || { echo "  the installer wrote to the home folder"; return 1; }
+}
+
+test_an_old_form_version_also_installs() {
+    TEST_VERSION="$OLD_FORM_VERSION"
+    new_release
+    make_installer
+    prefix="$WORK/prefix"
+    rc=0
+    run_installer "$WORK/install.sh" Darwin arm64 "$prefix" "$RELEASE_BASE" || rc=$?
+    [ "$rc" -eq 0 ] || { fail_with "exit code $rc"; return 1; }
+    expect_output "Installed yckr $OLD_FORM_VERSION" || return 1
 }
 
 test_each_platform_gets_its_own_asset() {
@@ -321,6 +333,7 @@ run_test() {
 
 ALL_TESTS="
 test_macos_arm64_installs_into_a_prefix
+test_an_old_form_version_also_installs
 test_each_platform_gets_its_own_asset
 test_wrong_pinned_hash_fails_closed
 test_sidecar_that_disagrees_with_the_pin_fails_closed

@@ -590,7 +590,7 @@ fn yckr_version_without_a_product_prints_the_launcher_version() {
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
         text(&output.stdout),
-        format!("yckr {}\n", env!("CARGO_PKG_VERSION"))
+        format!("yckr {}\n", include_str!("../../../VERSION").trim())
     );
 }
 
@@ -601,7 +601,7 @@ fn yckr_short_version_without_a_product_prints_the_launcher_version() {
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
         text(&output.stdout),
-        format!("yckr {}\n", env!("CARGO_PKG_VERSION"))
+        format!("yckr {}\n", include_str!("../../../VERSION").trim())
     );
 }
 
