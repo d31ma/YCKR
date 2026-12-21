@@ -2334,6 +2334,40 @@ mod tests {
         }
     }
 
+    fn needs_worker(marker: &str, post: &str) -> Result<Option<Parsed>, Failure> {
+        let source = format!(
+            "@Store()\nclass Clock {{ now() {{ return 1; }} }}\n{marker}\n@Needs(Clock)\nclass YonWork {{\n constructor(private clock: Clock) {{}}\n {post} {{ return this.clock; }}\n}}\n"
+        );
+        parse(Path::new("server/workers/mirror.ts"), &source)
+    }
+
+    #[test]
+    fn a_scheduled_needs_worker_post_with_a_parameter_is_refused() {
+        let found = needs_worker(
+            "@Schedule({\"fixedDelaySeconds\":30})",
+            "POST(@FromBody mirror: object)",
+        );
+        let message = found
+            .err()
+            .map(|failure| format!("{failure:?}"))
+            .unwrap_or_default();
+        assert!(message.contains("takes no parameters"), "{message}");
+    }
+
+    #[test]
+    fn a_job_needs_worker_post_takes_one_model() {
+        let marker = "@Job({\"mostseconds\":60})";
+        let one = needs_worker(marker, "POST(@FromBody mirror: object)")
+            .expect("one input")
+            .expect("plan");
+        let two = needs_worker(marker, "POST(@FromBody a: object, @FromQuery b: string)")
+            .err()
+            .map(|failure| format!("{failure:?}"))
+            .unwrap_or_default();
+        assert_eq!(one.plan.routes[0].parameters.len(), 1);
+        assert!(two.contains("at most one model"), "{two}");
+    }
+
     #[test]
     fn extracts_constructor_plan_and_preserves_line_positions() {
         let source = "@Store()\nclass Products { list() { return []; } }\n@Service()\n@Needs(Products)\nclass Catalog { constructor(private products: Products) {} }\n@RequestRoute(\"/products\")\n@Needs(Catalog)\nexport class ProductsController {\n constructor(private catalog: Catalog) {}\n @GetRoute\n async getProducts(request: Request) { return this.catalog; }\n @PostRoute\n postProduct(@FromBody product: object) { return product; }\n}\n";

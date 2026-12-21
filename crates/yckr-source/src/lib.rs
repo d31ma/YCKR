@@ -14,6 +14,8 @@ pub mod groovy_home;
 pub mod handler_declaration;
 pub mod interpreters;
 pub mod job;
+pub mod job_input;
+pub mod job_input_type;
 pub mod lua_source;
 pub mod method_coverage;
 pub mod model_layout;

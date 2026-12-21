@@ -20,6 +20,7 @@ impl MappedRoutes {
     const RECEIVERS: [(&'static str, &'static str); 2] = [("py", "self"), ("rs", "&self")];
     const WORKER_METHOD: &'static str = "POST";
     const WORKER_MARKER: &'static str = "Schedule";
+    const JOB_WORKER_SHAPE: &'static str = "A job worker that declares Needs builds its Handler like a controller, so POST must be one instance method that takes at most one model, the job input, for example `void POST(Mirror mirror)`";
     const WORKER_SHAPE: &'static str = "A worker that declares Needs builds its Handler like a controller, so POST must be one instance method that takes no parameters, for example `void POST()` and not `static void POST()`";
 
     pub(super) fn worker(input: &Input<'_>, managed: &ManagedType) -> Result<Route, Failure> {
@@ -49,10 +50,27 @@ impl MappedRoutes {
             markers: Vec::new(),
         };
         let route = found.method_route(input, start, &markers, "/")?;
+        Self::check_worker_inputs(input, start, &route)?;
         Ok(Route {
             pattern: None,
             ..route
         })
+    }
+
+    fn check_worker_inputs(input: &Input<'_>, start: usize, route: &Route) -> Result<(), Failure> {
+        let relative = input.path.to_string_lossy().replace('\\', "/");
+        let job = crate::job::Job::declared(&relative, input.source)?.is_some();
+        let most = usize::from(job);
+        let shape = [Self::WORKER_SHAPE, Self::JOB_WORKER_SHAPE][most];
+        let inputs = route
+            .parameters
+            .iter()
+            .filter(|parameter| parameter.source != ParameterSource::Request)
+            .count();
+        if inputs > most {
+            return Err(input.failure(start, shape));
+        }
+        Ok(())
     }
 
     fn worker_method(

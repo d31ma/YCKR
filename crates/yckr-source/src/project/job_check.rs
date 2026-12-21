@@ -1,4 +1,4 @@
-use super::DeclaredJob;
+use super::{DeclaredJob, JobInputCheck};
 use std::collections::BTreeSet;
 use yckr_core::failure::{Failure, diagnostic};
 use yckr_core::plan::{ParameterSource, Route};
@@ -16,8 +16,10 @@ impl JobCheck {
         diagnostics: &mut Vec<Diagnostic>,
     ) {
         let known: BTreeSet<&str> = jobs.iter().map(DeclaredJob::name).collect();
-        let named = routes.flat_map(Self::named_in);
+        let routes: Vec<(&str, &Route)> = routes.collect();
+        let named = routes.iter().copied().flat_map(Self::named_in);
         diagnostics.extend(Self::refusals(named, &known));
+        diagnostics.extend(JobInputCheck::refusals(&routes, jobs));
     }
 
     fn named_in<'a>(

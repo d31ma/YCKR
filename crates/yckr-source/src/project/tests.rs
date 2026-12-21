@@ -746,6 +746,27 @@ impl JobSources {
     const WORKER: &str = "@job({\"mostseconds\":60})\nclass Handler:\n    @staticmethod\n    def POST(request):\n        return {'status': 204, 'headers': {}, 'body': ''}\n";
     const LUA_WORKER: &str = "-- @Job({\"mostseconds\":60})\n---@class Handler\nHandler = {}\n\n---@return nil\nfunction Handler.POST()\nend\n";
 
+    const TYPED_WORKER: &str = "@Job({\"mostseconds\":60})\nclass Handler { static POST(mirror: Mirror) { return {}; } }\n";
+
+    fn write_models(root: &std::path::Path) {
+        write_file(
+            root,
+            "server/models/Mirror.ts",
+            "export interface Mirror {\n  name: string;\n}\n",
+        );
+        write_file(
+            root,
+            "server/models/Order.ts",
+            "export interface Order {\n  count: number;\n}\n",
+        );
+    }
+
+    fn starter(returns: &str) -> String {
+        format!(
+            "@RequestRoute(\"/mirrors\")\n@Public\nclass MirrorsController {{\n  @PostRoute(\"/run\")\n  @StartsJob(\"mirror\")\n  postMirror(): {returns} {{ return {{}} as {returns} }}\n}}\n"
+        )
+    }
+
     fn controller(marker: &str) -> String {
         format!(
             "@RequestRoute(\"/runs\")\n@Public\nclass RunsController {{\n  @GetRoute\n  getRuns(@FromJobs(\"{marker}\") runs) {{ return {{}} }}\n}}\n"
@@ -840,4 +861,72 @@ fn a_route_that_reads_an_unknown_job_is_refused() {
     let rendered = discovery_error(root.path());
     assert!(rendered.contains("YC1504"), "{rendered}");
     assert!(rendered.contains("'ghost'"), "{rendered}");
+}
+
+#[test]
+fn a_job_worker_lists_the_type_its_post_takes() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(
+        root.path(),
+        "server/workers/mirror.ts",
+        JobSources::TYPED_WORKER,
+    );
+
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    assert_eq!(project.jobs()[0].input(), Some("Mirror"));
+}
+
+#[test]
+fn a_starter_that_returns_the_job_input_type_is_accepted() {
+    let root = project_with_home_page("<main>Page</main>");
+    JobSources::write_models(root.path());
+    write_file(
+        root.path(),
+        "server/workers/mirror.ts",
+        JobSources::TYPED_WORKER,
+    );
+    write_file(
+        root.path(),
+        "server/controllers/MirrorsController.ts",
+        &JobSources::starter("Mirror"),
+    );
+
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    assert_eq!(project.jobs().len(), 1);
+}
+
+#[test]
+fn a_starter_that_returns_another_type_than_the_job_input_is_refused() {
+    let root = project_with_home_page("<main>Page</main>");
+    JobSources::write_models(root.path());
+    write_file(
+        root.path(),
+        "server/workers/mirror.ts",
+        JobSources::TYPED_WORKER,
+    );
+    write_file(
+        root.path(),
+        "server/controllers/MirrorsController.ts",
+        &JobSources::starter("Order"),
+    );
+
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1504"), "{rendered}");
+    assert!(rendered.contains("Order"), "{rendered}");
+    assert!(rendered.contains("Mirror"), "{rendered}");
+}
+
+#[test]
+fn a_starter_for_a_job_that_takes_no_input_is_refused() {
+    let root = project_with_home_page("<main>Page</main>");
+    JobSources::write_models(root.path());
+    write_file(root.path(), "server/workers/mirror.py", JobSources::WORKER);
+    write_file(
+        root.path(),
+        "server/controllers/MirrorsController.ts",
+        &JobSources::starter("Mirror"),
+    );
+
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("takes no input"), "{rendered}");
 }

@@ -1,6 +1,7 @@
 use super::{CapturedFile, CapturedSources, DeclaredJob, SnapshotContext, WorkerSchedules};
 use crate::interpreters::Workers;
 use crate::job::Job;
+use crate::job_input::JobInput;
 use std::path::Path;
 use yckr_core::failure::{Failure, diagnostic, source_span};
 use yckr_diagnostics::Diagnostic;
@@ -102,6 +103,7 @@ impl JobWorkers {
         let file = server_files
             .iter()
             .find(|file| file.relative == Path::new(&relative))?;
+        let input = Self::input(&relative, &file.bytes, diagnostics)?;
         let source = context
             .discover_handler(&file.relative, file.bytes.clone())
             .map_err(|failure| diagnostics.extend_from_slice(failure.diagnostics()))
@@ -110,6 +112,18 @@ impl JobWorkers {
             relative,
             job,
             source,
+            input,
         })
+    }
+
+    fn input(
+        relative: &str,
+        bytes: &[u8],
+        diagnostics: &mut Vec<Diagnostic>,
+    ) -> Option<Option<String>> {
+        let source = std::str::from_utf8(bytes).ok()?;
+        JobInput::declared(relative, source)
+            .map_err(|failure| diagnostics.extend_from_slice(failure.diagnostics()))
+            .ok()
     }
 }

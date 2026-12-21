@@ -8,6 +8,7 @@ pub struct DeclaredJob {
     pub(super) relative: String,
     pub(super) job: Job,
     pub(super) source: Arc<DeclaredHandler>,
+    pub(super) input: Option<String>,
 }
 
 impl DeclaredJob {
@@ -25,6 +26,10 @@ impl DeclaredJob {
 
     pub const fn source(&self) -> &Arc<DeclaredHandler> {
         &self.source
+    }
+
+    pub fn input(&self) -> Option<&str> {
+        self.input.as_deref()
     }
 
     pub(super) fn name_of(relative: &str) -> &str {

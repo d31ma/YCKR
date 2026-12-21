@@ -33,7 +33,7 @@ impl OwnLineMarker {
         found
     }
 
-    fn visible_code(source: &str, visible: &[bool]) -> String {
+    pub fn visible_code(source: &str, visible: &[bool]) -> String {
         let mut code = String::new();
         for (byte, is_visible) in source.bytes().zip(visible) {
             let kept = *is_visible || matches!(byte, b'\n' | b'\r');

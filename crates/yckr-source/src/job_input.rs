@@ -1,0 +1,277 @@
+use crate::Failure;
+use yckr_core::failure::{diagnostic, source_span};
+
+pub struct JobInput;
+
+impl JobInput {
+    const METHOD: &'static str = "POST";
+    const CODE: u16 = 1504;
+    const SKIPPED: [&'static str; 3] = ["self", "this", "request"];
+    const TOO_MANY: &'static str =
+        "A job worker's POST takes at most one model, the job input, after an optional `request`";
+    const UNTYPED: &'static str = "A job worker's POST input needs a written type, for example `def POST(request, mirror: Mirror)`; in JavaScript write `@param {Mirror} mirror`";
+
+    pub fn declared(relative: &str, source: &str) -> Result<Option<String>, Failure> {
+        let cpp = yckr_core::cpp_source::CppSource::is_cpp(std::path::Path::new(relative));
+        Self::routed(cpp, relative, source)
+    }
+
+    fn routed(cpp: bool, relative: &str, source: &str) -> Result<Option<String>, Failure> {
+        if cpp {
+            return crate::yon_cpp::CppYonWorker::job_input(relative, source);
+        }
+        Self::declared_outside_cpp(relative, source)
+    }
+
+    fn declared_outside_cpp(relative: &str, source: &str) -> Result<Option<String>, Failure> {
+        crate::lua_source::LuaView::of(std::path::Path::new(relative), source).map_or_else(
+            || Self::declared_in_text(relative, source, source),
+            |view| Self::declared_in_lua(&view, source),
+        )
+    }
+
+    fn declared_in_lua(
+        view: &crate::lua_source::LuaView,
+        documents: &str,
+    ) -> Result<Option<String>, Failure> {
+        let shadow = view.path().to_string_lossy().replace('\\', "/");
+        Self::declared_in_text(&shadow, view.text(), documents)
+            .map_err(|failure| view.failure(&failure))
+    }
+
+    fn declared_in_text(
+        relative: &str,
+        source: &str,
+        documents: &str,
+    ) -> Result<Option<String>, Failure> {
+        let language = Self::language(relative);
+        let code = Self::code(language, source);
+        let Some((at, list)) = Self::post_parameters(&code) else {
+            return Ok(None);
+        };
+        let inputs = Self::inputs(&list);
+        Self::refuse_many(relative, at, &inputs)?;
+        inputs
+            .first()
+            .map(|written| Self::typed(relative, at, language, documents, written))
+            .transpose()
+    }
+
+    fn language(relative: &str) -> &str {
+        relative.rsplit_once('.').map_or("", |(_, value)| value)
+    }
+
+    fn code(language: &str, source: &str) -> String {
+        let mask = yckr_core::lexical::code_mask(language, source);
+        crate::own_line_marker::OwnLineMarker::visible_code(source, &mask.code)
+    }
+
+    fn post_parameters(code: &str) -> Option<(usize, String)> {
+        let at = Self::post_at(code)?;
+        let opening = at + code[at..].find('(')?;
+        let closing = Self::closing(code, opening)?;
+        Some((at, code[opening + 1..closing].to_owned()))
+    }
+
+    fn post_at(code: &str) -> Option<usize> {
+        code.match_indices(Self::METHOD)
+            .map(|(at, _)| at)
+            .find(|at| Self::is_call_name(code, *at))
+    }
+
+    fn is_call_name(code: &str, at: usize) -> bool {
+        let before = code[..at].chars().next_back().unwrap_or(' ');
+        let after = code[at + Self::METHOD.len()..].trim_start();
+        let standalone = !before.is_ascii_alphanumeric() && before != '_';
+        [standalone, after.starts_with('(')] == [true, true]
+    }
+
+    fn closing(code: &str, opening: usize) -> Option<usize> {
+        let mut depth = 0_i32;
+        for (index, byte) in code.bytes().enumerate().skip(opening) {
+            depth += Self::depth_change(byte);
+            if depth == 0 {
+                return Some(index);
+            }
+        }
+        None
+    }
+
+    fn depth_change(byte: u8) -> i32 {
+        match byte {
+            b'(' => 1,
+            b')' => -1,
+            _ => 0,
+        }
+    }
+
+    fn inputs(list: &str) -> Vec<String> {
+        Self::split(list)
+            .into_iter()
+            .filter(|written| !Self::skipped(written))
+            .collect()
+    }
+
+    fn split(list: &str) -> Vec<String> {
+        let mut parts = Vec::new();
+        let mut depth = 0_i32;
+        let mut start = 0;
+        for (index, byte) in list.bytes().enumerate() {
+            depth += Self::nesting_change(byte);
+            if [byte == b',', depth == 0] == [true, true] {
+                parts.push(list[start..index].trim().to_owned());
+                start = index + 1;
+            }
+        }
+        parts.push(list[start..].trim().to_owned());
+        parts.into_iter().filter(|part| !part.is_empty()).collect()
+    }
+
+    fn nesting_change(byte: u8) -> i32 {
+        match byte {
+            b'(' | b'[' | b'{' | b'<' => 1,
+            b')' | b']' | b'}' | b'>' => -1,
+            _ => 0,
+        }
+    }
+
+    fn skipped(written: &str) -> bool {
+        Self::words(written).any(|word| Self::SKIPPED.contains(&word))
+    }
+
+    fn words(written: &str) -> impl Iterator<Item = &str> {
+        written
+            .split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
+            .filter(|word| !word.is_empty())
+    }
+
+    fn refuse_many(relative: &str, at: usize, inputs: &[String]) -> Result<(), Failure> {
+        if inputs.len() > 1 {
+            return Err(Self::failure(relative, at, Self::TOO_MANY));
+        }
+        Ok(())
+    }
+
+    fn typed(
+        relative: &str,
+        at: usize,
+        language: &str,
+        source: &str,
+        written: &str,
+    ) -> Result<String, Failure> {
+        let found = crate::job_input_type::JobInputType::read(language, source, written);
+        found
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| Self::failure(relative, at, Self::UNTYPED))
+    }
+
+    fn failure(relative: &str, at: usize, message: &str) -> Failure {
+        Failure::one(diagnostic(
+            Failure::yckr_code(Self::CODE),
+            message,
+            None,
+            source_span(relative, at, Self::METHOD.len()),
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::JobInput;
+
+    fn input(relative: &str, source: &str) -> Option<String> {
+        JobInput::declared(relative, source).expect(relative)
+    }
+
+    #[test]
+    fn a_job_post_with_one_model_names_its_type_in_every_language() {
+        let cases = [
+            (
+                "server/workers/mirror.py",
+                "@job({\"mostseconds\":60})\nclass Handler:\n    @staticmethod\n    def POST(request, mirror: Mirror):\n        return {}\n",
+            ),
+            (
+                "server/workers/mirror.ts",
+                "@Job({\"mostseconds\":60})\nclass Handler { static POST(mirror: Mirror) { return {}; } }\n",
+            ),
+            (
+                "server/workers/mirror.js",
+                "@Job({\"mostseconds\":60})\nclass Handler {\n  /** @param {Mirror} mirror */\n  static POST(request, mirror) { return {}; }\n}\n",
+            ),
+            (
+                "server/workers/mirror.java",
+                "@Job({\"mostseconds\":60})\nclass Handler { static Object POST(Mirror mirror) { return null; } }\n",
+            ),
+            (
+                "server/workers/mirror.go",
+                "// @Job({\"mostseconds\":60})\ntype Handler struct{}\n\nfunc (Handler) POST(mirror Mirror) any { return nil }\n",
+            ),
+            (
+                "server/workers/mirror.rs",
+                "#[Job({\"mostseconds\":60})]\nstruct Handler {}\nimpl Handler { fn POST(&self, mirror: Mirror) -> Json { Json::null() } }\n",
+            ),
+            (
+                "server/workers/mirror.php",
+                "#[Job({\"mostseconds\":60})]\nclass Handler { public static function POST($request, Mirror $mirror) { return []; } }\n",
+            ),
+            (
+                "server/workers/mirror.cpp",
+                "class [[Job({\"mostseconds\":60})]] Handler { public: void POST(Mirror mirror) {} };\n",
+            ),
+        ];
+        let found: Vec<Option<String>> = cases
+            .iter()
+            .map(|(relative, source)| input(relative, source))
+            .collect();
+        assert_eq!(found, vec![Some(String::from("Mirror")); cases.len()]);
+    }
+
+    #[test]
+    fn a_job_post_without_a_model_has_no_input() {
+        let found = input(
+            "server/workers/mirror.py",
+            "@job({\"mostseconds\":60})\nclass Handler:\n    @staticmethod\n    def POST(request):\n        return {}\n",
+        );
+        assert_eq!(found, None);
+    }
+
+    #[test]
+    fn a_lua_job_post_reads_its_documented_type() {
+        let found = input(
+            "server/workers/mirror.lua",
+            "-- @Job({\"mostseconds\":60})\n---@class Handler\nHandler = {}\n\n---@param mirror Mirror\n---@return nil\nfunction Handler.POST(mirror)\nend\n",
+        );
+        assert_eq!(found, Some(String::from("Mirror")));
+    }
+
+    #[test]
+    fn a_job_post_with_two_models_is_refused() {
+        let typescript = JobInput::declared(
+            "server/workers/mirror.ts",
+            "@Job({\"mostseconds\":60})\nclass Handler { static POST(a: Mirror, b: Mirror) { return {}; } }\n",
+        );
+        let cpp = JobInput::declared(
+            "server/workers/mirror.cpp",
+            "class [[Job({\"mostseconds\":60})]] Handler { public: void POST(Mirror a, Mirror b) {} };\n",
+        );
+        let rendered = [typescript, cpp].map(|found| format!("{found:?}"));
+        assert!(
+            rendered
+                .iter()
+                .all(|text| text.contains("at most one model")),
+            "{rendered:?}"
+        );
+    }
+
+    #[test]
+    fn an_untyped_job_input_is_refused() {
+        let found = JobInput::declared(
+            "server/workers/mirror.js",
+            "@Job({\"mostseconds\":60})\nclass Handler { static POST(request, mirror) { return {}; } }\n",
+        );
+        assert!(
+            format!("{found:?}").contains("needs a written type"),
+            "{found:?}"
+        );
+    }
+}
