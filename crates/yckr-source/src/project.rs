@@ -5,10 +5,13 @@ mod capture_problem;
 mod capture_vendor;
 mod captured_file;
 mod captured_sources;
+mod declared_job;
 mod discovered;
 mod entry_metadata;
 mod handler_node;
 mod included_folders;
+mod job_check;
+mod job_workers;
 mod project_discovery;
 mod role_source;
 mod route_graph;
@@ -22,6 +25,7 @@ mod view_route;
 mod view_source;
 mod worker_schedules;
 
+pub use declared_job::DeclaredJob;
 pub use handler_node::HandlerNode;
 pub use project_discovery::ProjectDiscovery;
 pub use route_graph::RouteGraph;
@@ -40,6 +44,8 @@ use captured_sources::CapturedSources;
 use discovered::Discovered;
 use entry_metadata::EntryMetadata;
 use included_folders::IncludedFolders;
+use job_check::JobCheck;
+use job_workers::JobWorkers;
 use role_source::RoleSource;
 use snapshot_context::SnapshotContext;
 use source_root_step::SourceRootStep;
@@ -60,6 +66,7 @@ pub struct Project {
     identity: Option<Arc<DeclaredHandler>>,
     topics: yckr_core::topic_table::TopicTable,
     workers: Vec<ScheduledWorker>,
+    jobs: Vec<DeclaredJob>,
     mount: yckr_core::routing::MountPath,
 }
 
@@ -118,6 +125,10 @@ impl Project {
         &self.workers
     }
 
+    pub fn jobs(&self) -> &[DeclaredJob] {
+        &self.jobs
+    }
+
     pub const fn mount(&self) -> &yckr_core::routing::MountPath {
         &self.mount
     }
@@ -130,6 +141,7 @@ impl Project {
             .chain(self.middleware.iter())
             .chain(self.identity.iter())
             .chain(self.workers.iter().map(ScheduledWorker::source))
+            .chain(self.jobs.iter().map(DeclaredJob::source))
     }
 }
 

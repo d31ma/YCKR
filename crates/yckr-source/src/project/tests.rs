@@ -739,3 +739,101 @@ fn invalid_provider_graph_fails_without_running_application_code() {
     );
     assert!(!root.path().join("dist").exists());
 }
+
+struct JobSources;
+
+impl JobSources {
+    const WORKER: &str = "@job({\"mostseconds\":60})\nclass Handler:\n    @staticmethod\n    def POST(request):\n        return {'status': 204, 'headers': {}, 'body': ''}\n";
+    const LUA_WORKER: &str = "-- @Job({\"mostseconds\":60})\n---@class Handler\nHandler = {}\n\n---@return nil\nfunction Handler.POST()\nend\n";
+
+    fn controller(marker: &str) -> String {
+        format!(
+            "@RequestRoute(\"/runs\")\n@Public\nclass RunsController {{\n  @GetRoute\n  getRuns(@FromJobs(\"{marker}\") runs) {{ return {{}} }}\n}}\n"
+        )
+    }
+}
+
+#[test]
+fn a_job_worker_is_listed_as_a_job_and_not_as_a_timed_worker() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(root.path(), "server/workers/mirror.py", JobSources::WORKER);
+
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    let names: Vec<&str> = project.jobs().iter().map(|job| job.name()).collect();
+    assert_eq!(names, ["mirror"]);
+    assert_eq!(project.jobs()[0].relative(), "server/workers/mirror.py");
+    assert_eq!(project.jobs()[0].job().most_seconds, 60);
+    assert!(project.workers().is_empty());
+}
+
+#[test]
+fn a_lua_job_worker_is_listed_as_a_job() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(
+        root.path(),
+        "server/workers/mirror.lua",
+        JobSources::LUA_WORKER,
+    );
+
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    assert_eq!(project.jobs().len(), 1);
+    assert!(project.workers().is_empty());
+}
+
+#[test]
+fn a_job_worker_source_is_compiled_with_the_other_handlers() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(root.path(), "server/workers/mirror.py", JobSources::WORKER);
+
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    let job_source = project.jobs()[0].source();
+    assert!(
+        project
+            .invocation_sources()
+            .any(|source| std::sync::Arc::ptr_eq(source, job_source))
+    );
+}
+
+#[test]
+fn a_job_worker_cannot_also_have_a_yckrrc_interval() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(root.path(), "server/workers/mirror.py", JobSources::WORKER);
+    write_file(
+        root.path(),
+        ".yckrrc",
+        r#"{"workers":{"server/workers/mirror.py":{"every_seconds":10}}}"#,
+    );
+
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1504"), "{rendered}");
+    assert!(rendered.contains("server/workers/mirror.py"), "{rendered}");
+}
+
+#[test]
+fn a_route_may_read_a_declared_job() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(root.path(), "server/workers/mirror.py", JobSources::WORKER);
+    write_file(
+        root.path(),
+        "server/controllers/RunsController.js",
+        JobSources::controller("mirror"),
+    );
+
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    assert_eq!(project.jobs().len(), 1);
+}
+
+#[test]
+fn a_route_that_reads_an_unknown_job_is_refused() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(root.path(), "server/workers/mirror.py", JobSources::WORKER);
+    write_file(
+        root.path(),
+        "server/controllers/RunsController.js",
+        JobSources::controller("ghost"),
+    );
+
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1504"), "{rendered}");
+    assert!(rendered.contains("'ghost'"), "{rendered}");
+}

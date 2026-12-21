@@ -1,6 +1,6 @@
 use super::{
-    CaptureProblem, CapturedSources, Discovered, IncludedFolders, Project, SnapshotContext,
-    WorkerSchedules,
+    CaptureProblem, CapturedSources, Discovered, IncludedFolders, JobWorkers, Project,
+    SnapshotContext, WorkerSchedules,
 };
 use crate::Failure;
 use crate::handler_declaration::OwnedSourceRoot;
@@ -76,6 +76,8 @@ impl ProjectDiscovery {
         let identity = found.identity_provider();
         let middleware = context.middleware(captured.middleware.take(), &mut found.diagnostics);
         let workers = WorkerSchedules::discover(&context, &captured, &mut found.diagnostics);
+        let jobs = JobWorkers::discover(&context, &captured, &mut found.diagnostics);
+        found.check_jobs(&jobs);
         let exports_elements =
             yckr_core::native_site::SiteSettings::exports_elements(&canonical_root);
         let mount = yckr_core::native_site::SiteSettings::mount(&canonical_root)?;
@@ -90,6 +92,7 @@ impl ProjectDiscovery {
             identity,
             topics,
             workers,
+            jobs,
             mount,
         })
     }

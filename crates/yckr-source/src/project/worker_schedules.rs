@@ -39,7 +39,10 @@ impl WorkerSchedules {
             .collect()
     }
 
-    fn configured(configs: &[CapturedFile], diagnostics: &mut Vec<Diagnostic>) -> Workers {
+    pub(super) fn configured(
+        configs: &[CapturedFile],
+        diagnostics: &mut Vec<Diagnostic>,
+    ) -> Workers {
         let worker_config = configs
             .iter()
             .find(|file| file.relative == Path::new(Self::WORKER_CONFIG))

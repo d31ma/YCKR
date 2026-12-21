@@ -1,0 +1,36 @@
+use crate::handler_declaration::DeclaredHandler;
+use crate::job::Job;
+use std::path::Path;
+use std::sync::Arc;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DeclaredJob {
+    pub(super) relative: String,
+    pub(super) job: Job,
+    pub(super) source: Arc<DeclaredHandler>,
+}
+
+impl DeclaredJob {
+    pub fn relative(&self) -> &str {
+        &self.relative
+    }
+
+    pub fn name(&self) -> &str {
+        Self::name_of(&self.relative)
+    }
+
+    pub const fn job(&self) -> &Job {
+        &self.job
+    }
+
+    pub const fn source(&self) -> &Arc<DeclaredHandler> {
+        &self.source
+    }
+
+    pub(super) fn name_of(relative: &str) -> &str {
+        Path::new(relative)
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or(relative)
+    }
+}

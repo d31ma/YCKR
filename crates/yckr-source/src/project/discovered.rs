@@ -40,6 +40,17 @@ impl Discovered {
         access.finish(&mut self.diagnostics)
     }
 
+    pub(super) fn check_jobs(&mut self, jobs: &[super::DeclaredJob]) {
+        let routes = self.handlers.iter().flat_map(|(_, node)| {
+            let path = node.source_path();
+            node.source()
+                .routes()
+                .iter()
+                .map(move |route| (path, route))
+        });
+        super::JobCheck::check(routes, jobs, &mut self.diagnostics);
+    }
+
     pub(super) fn into_route_graph(
         self,
         exports_elements: bool,
