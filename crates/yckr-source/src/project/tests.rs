@@ -767,6 +767,12 @@ impl JobSources {
         )
     }
 
+    fn javascript_starter(documentation: &str) -> String {
+        format!(
+            "@RequestRoute(\"/mirrors\")\n@Public\nexport class MirrorsController {{\n{documentation}  @PostRoute(\"/run\")\n  @StartsJob(\"mirror\")\n  postMirror() {{ return {{}} }}\n}}\n"
+        )
+    }
+
     fn controller(marker: &str) -> String {
         format!(
             "@RequestRoute(\"/runs\")\n@Public\nclass RunsController {{\n  @GetRoute\n  getRuns(@FromJobs(\"{marker}\") runs) {{ return {{}} }}\n}}\n"
@@ -893,6 +899,46 @@ fn a_starter_that_returns_the_job_input_type_is_accepted() {
 
     let project = ProjectDiscovery::discover(root.path()).expect("discovery");
     assert_eq!(project.jobs().len(), 1);
+}
+
+#[test]
+fn a_javascript_starter_with_a_jsdoc_returns_type_is_accepted() {
+    let root = project_with_home_page("<main>Page</main>");
+    JobSources::write_models(root.path());
+    write_file(
+        root.path(),
+        "server/workers/mirror.ts",
+        JobSources::TYPED_WORKER,
+    );
+    write_file(
+        root.path(),
+        "server/controllers/MirrorsController.js",
+        &JobSources::javascript_starter("  /**\n   * @returns {Mirror}\n   */\n"),
+    );
+
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    assert_eq!(project.jobs().len(), 1);
+}
+
+#[test]
+fn a_javascript_starter_with_no_return_type_says_what_to_write() {
+    let root = project_with_home_page("<main>Page</main>");
+    JobSources::write_models(root.path());
+    write_file(
+        root.path(),
+        "server/workers/mirror.ts",
+        JobSources::TYPED_WORKER,
+    );
+    write_file(
+        root.path(),
+        "server/controllers/MirrorsController.js",
+        &JobSources::javascript_starter(""),
+    );
+
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1504"), "{rendered}");
+    assert!(!rendered.contains("with a ,"), "{rendered}");
+    assert!(rendered.contains("@returns {Mirror}"), "{rendered}");
 }
 
 #[test]
