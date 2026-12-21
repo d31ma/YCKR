@@ -112,6 +112,10 @@ pub struct Route {
     pub file_answer: Option<String>,
     #[serde(skip)]
     pub changes_outgoing_hosts: Option<String>,
+    #[serde(skip)]
+    pub starts_job: Option<String>,
+    #[serde(skip)]
+    pub stops_job: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

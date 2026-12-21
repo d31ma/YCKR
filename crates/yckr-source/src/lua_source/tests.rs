@@ -263,3 +263,20 @@ fn a_lua_outgoing_hosts_marker_reads_as_a_ruby_marker() {
     );
     assert_eq!(shadow.first_problem(), None);
 }
+
+#[test]
+fn a_lua_job_marker_reads_as_a_ruby_marker() {
+    let source = Sources::CONTROLLER
+        .replace(
+            "@GetRoute(\"/{id}\")",
+            "@PostRoute(\"/{id}\")\n-- @StartsJob(\"mirror\")",
+        )
+        .replace("get_orders", "post_orders");
+    let shadow = LuaShadow::of(&source);
+    assert!(
+        shadow.text().contains("#[StartsJob(\"mirror\")]"),
+        "{}",
+        shadow.text()
+    );
+    assert_eq!(shadow.first_problem(), None);
+}

@@ -32,6 +32,8 @@ impl MappedRoutes {
             stream: false,
             file_answer: None,
             outgoing_hosts: None,
+            starts_job: None,
+            stops_job: None,
             at: start,
             documentation: RouteMarker::documentation_before(
                 input,
@@ -210,6 +212,13 @@ impl MappedRoutes {
             markers.outgoing_hosts.as_deref(),
             &returns,
         )?;
+        super::job_marker::JobMarker::check(
+            input,
+            start,
+            markers.written,
+            [markers.starts_job.as_deref(), markers.stops_job.as_deref()],
+            &returns,
+        )?;
         let takes_request = parameters
             .iter()
             .any(|parameter| parameter.source == ParameterSource::Request);
@@ -230,6 +239,8 @@ impl MappedRoutes {
             access: yckr_core::route_access::RouteAccess::Missing,
             file_answer: markers.file_answer.clone(),
             changes_outgoing_hosts: markers.outgoing_hosts.clone(),
+            starts_job: markers.starts_job.clone(),
+            stops_job: markers.stops_job.clone(),
         })
     }
 
@@ -411,6 +422,7 @@ impl RouteMarker {
             name == Self::STATUS,
             name == Self::FILE,
             super::outgoing_hosts_marker::OutgoingHostsMarker::is_name(name),
+            super::job_marker::JobMarker::is_name(name),
             Self::verb(name).is_some(),
         ]
         .contains(&true)
@@ -679,6 +691,8 @@ pub(super) fn identity_route(
         stream: false,
         file_answer: None,
         outgoing_hosts: None,
+        starts_job: None,
+        stops_job: None,
         at: start,
         documentation: RouteMarker::documentation_before(input, &declaration),
     };
@@ -693,6 +707,8 @@ struct MethodMarkers {
     stream: bool,
     file_answer: Option<String>,
     outgoing_hosts: Option<String>,
+    starts_job: Option<String>,
+    stops_job: Option<String>,
     at: usize,
     documentation: String,
 }
@@ -707,6 +723,8 @@ impl MethodMarkers {
         })?;
         let outgoing_hosts =
             super::outgoing_hosts_marker::OutgoingHostsMarker::read(input, declaration)?;
+        let starts_job = super::job_marker::JobMarker::starts(input, declaration)?;
+        let stops_job = super::job_marker::JobMarker::stops(input, declaration)?;
         declaration
             .annotations
             .iter()
@@ -714,6 +732,7 @@ impl MethodMarkers {
             .filter(|annotation| {
                 !super::outgoing_hosts_marker::OutgoingHostsMarker::is_name(&annotation.name)
             })
+            .filter(|annotation| !super::job_marker::JobMarker::is_name(&annotation.name))
             .try_for_each(|annotation| {
                 Self::read_annotation(input, annotation, &mut mapping, &mut status)
             })?;
@@ -727,6 +746,8 @@ impl MethodMarkers {
             stream: written == "StreamRoute",
             file_answer,
             outgoing_hosts,
+            starts_job,
+            stops_job,
             at: declaration.start,
             documentation: RouteMarker::documentation_before(input, declaration),
         })
@@ -2098,6 +2119,155 @@ mod tests {
                 message.contains("takes the name of a group from outgoing.runtime"),
                 "{written}: {message}"
             );
+        }
+    }
+
+    struct JobSample;
+
+    impl JobSample {
+        fn swapped(source: &str, marker: &str, snake: &str) -> String {
+            source
+                .replace(
+                    "ChangesOutgoingHosts(\"buckets\")",
+                    &format!("{marker}(\"mirror\")"),
+                )
+                .replace(
+                    "changes_outgoing_hosts(\"buckets\")",
+                    &format!("{snake}(\"mirror\")"),
+                )
+        }
+
+        fn refusal(markers: &str, method: &str) -> String {
+            OutgoingSample::refusal(&OutgoingSample::ts(markers, method))
+        }
+    }
+
+    #[test]
+    fn every_yon_language_reads_a_method_that_starts_a_job() {
+        for (extension, source) in OutgoingSample::CONTROLLERS {
+            let written = JobSample::swapped(source, "StartsJob", "starts_job");
+            let (routes, stripped) = OutgoingSample::parse(extension, &written)
+                .unwrap_or_else(|message| panic!("{extension}: {message}"));
+            assert_eq!(
+                routes[0].starts_job.as_deref(),
+                Some("mirror"),
+                "{extension}"
+            );
+            assert_eq!(routes[0].stops_job, None, "{extension}");
+            assert!(!stripped.contains("StartsJob"), "{extension}: {stripped}");
+            assert!(!stripped.contains("starts_job"), "{extension}: {stripped}");
+        }
+    }
+
+    #[test]
+    fn a_method_that_stops_a_job_is_read_in_several_languages() {
+        let cases = [
+            (
+                "ts",
+                "@RequestRoute(\"/m\")\nclass HostsController {\n  @DeleteRoute(\"/{id}\")\n  @Allow(Admin)\n  @StopsJob(\"mirror\")\n  deleteM(@FromPath id: string): string { return id }\n}\n",
+            ),
+            (
+                "py",
+                "from typing import Annotated\n\n@request_route(\"/m\")\nclass HostsController:\n    @delete_route(\"/{id}\")\n    @allow(Admin)\n    @stops_job(\"mirror\")\n    def delete_m(self, id: Annotated[str, from_path]) -> str:\n        return id\n",
+            ),
+            (
+                "java",
+                "@RequestRoute(\"/m\")\nclass HostsController {\n    @DeleteRoute(\"/{id}\")\n    @Allow(Admin)\n    @StopsJob(\"mirror\")\n    public String deleteM(@FromPath String id) { return id; }\n}\n",
+            ),
+            (
+                "rs",
+                "#[RequestRoute(\"/m\")]\nstruct HostsController {}\nimpl HostsController {\n    fn new() -> Self { Self {} }\n    #[DeleteRoute(\"/{id}\")]\n    #[Allow(Admin)]\n    #[StopsJob(\"mirror\")]\n    fn delete_m(&self, #[FromPath] id: String) -> String { id }\n}\n",
+            ),
+        ];
+        for (extension, source) in cases {
+            let (routes, stripped) = OutgoingSample::parse(extension, source)
+                .unwrap_or_else(|message| panic!("{extension}: {message}"));
+            assert_eq!(
+                routes[0].stops_job.as_deref(),
+                Some("mirror"),
+                "{extension}"
+            );
+            assert!(!stripped.contains("StopsJob"), "{extension}: {stripped}");
+            assert!(!stripped.contains("stops_job"), "{extension}: {stripped}");
+        }
+    }
+
+    #[test]
+    fn a_route_without_job_markers_has_no_job() {
+        let (routes, _) = Sample::routes("ts", Sample::CONTROLLERS[1].1);
+        assert_eq!(routes[0].starts_job, None);
+        assert_eq!(routes[0].stops_job, None);
+    }
+
+    #[test]
+    fn job_markers_on_get_head_or_a_stream_are_refused() {
+        let cases = [
+            ("@GetRoute(\"/m\")", "getM(): Mirror { return m }"),
+            ("@HeadRoute(\"/m\")", "headM(): Mirror { return m }"),
+            (
+                "@StreamRoute(\"/m\")",
+                "async *streamM(): AsyncGenerator<Mirror> { yield m }",
+            ),
+        ];
+        for (verb, method) in cases {
+            for marker in ["@StartsJob(\"mirror\")", "@StopsJob(\"mirror\")"] {
+                let message = JobSample::refusal(&format!("{verb}\n  {marker}"), method);
+                assert!(
+                    message.contains(
+                        "belong on a @PostRoute, @PutRoute, @PatchRoute or @DeleteRoute method"
+                    ),
+                    "{verb} {marker}: {message}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_method_that_starts_and_stops_a_job_is_refused() {
+        let message = JobSample::refusal(
+            "@PostRoute(\"/m\")\n  @StartsJob(\"mirror\")\n  @StopsJob(\"mirror\")",
+            "postM(): string { return \"\" }",
+        );
+        assert!(
+            message.contains("either starts a job or stops a job"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_job_starter_that_returns_nothing_is_refused() {
+        let message = JobSample::refusal(
+            "@PostRoute(\"/m\")\n  @StartsJob(\"mirror\")",
+            "postM(): void { }",
+        );
+        assert!(
+            message.contains("returns the input of the job"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_job_stopper_that_does_not_return_text_is_refused() {
+        let message = JobSample::refusal(
+            "@DeleteRoute(\"/m\")\n  @StopsJob(\"mirror\")",
+            "deleteM(): Mirror { return m }",
+        );
+        assert!(message.contains("returns the job id as text"), "{message}");
+    }
+
+    #[test]
+    fn job_markers_without_a_job_name_are_refused() {
+        for written in ["", "(\"\")", "(\"Mirror\")", "(mirror)"] {
+            for marker in ["@StartsJob", "@StopsJob"] {
+                let message = JobSample::refusal(
+                    &format!("@PostRoute(\"/m\")\n  {marker}{written}"),
+                    "postM(): string { return \"\" }",
+                );
+                assert!(
+                    message.contains("take the name of a job in server/workers"),
+                    "{marker}{written}: {message}"
+                );
+            }
         }
     }
 }

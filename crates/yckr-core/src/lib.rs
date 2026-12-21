@@ -161,6 +161,7 @@ pub mod instance_name;
 pub mod java_builtins;
 pub mod java_model_schema;
 pub mod java_runtime_section;
+pub mod job_rule;
 pub mod kotlin_builtins;
 pub mod kotlin_member;
 pub mod kotlin_member_syntax;

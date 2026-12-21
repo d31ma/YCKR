@@ -1,5 +1,6 @@
 use super::{
-    CppYonAccess, CppYonController, CppYonOutgoingHosts, CppYonParameter, CppYonPath, CppYonStatus,
+    CppYonAccess, CppYonController, CppYonJobs, CppYonOutgoingHosts, CppYonParameter, CppYonPath,
+    CppYonStatus,
 };
 use crate::Failure;
 use crate::tac_cpp::{CppAttribute, CppClass, CppFailure, CppMember};
@@ -98,6 +99,8 @@ impl<'a> CppYonRoute<'a> {
         let status = CppYonStatus::read(self.path, self.member, Self::SUCCESS, Self::STATUS)?;
         let file_answer = self.file_answer()?;
         let changes_outgoing_hosts = CppYonOutgoingHosts::read(self, &access)?;
+        let starts_job = CppYonJobs::starts(self)?;
+        let stops_job = CppYonJobs::stops(self)?;
         Ok(Route {
             verb: self.verb.to_owned(),
             method: self.member.name.clone(),
@@ -112,6 +115,8 @@ impl<'a> CppYonRoute<'a> {
             access,
             file_answer,
             changes_outgoing_hosts,
+            starts_job,
+            stops_job,
             ..Route::default()
         })
     }

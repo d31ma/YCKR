@@ -242,6 +242,7 @@ impl AnnotationRules {
     pub const FILE_ANSWERS: &'static [&'static str] = &["GetRoute", "PostRoute"];
     pub const OUTGOING_HOST_CHANGES: &'static [&'static str] =
         &["PostRoute", "PutRoute", "PatchRoute", "DeleteRoute"];
+    pub const JOB_CHANGES: &'static [&'static str] = Self::OUTGOING_HOST_CHANGES;
     pub const HTTP_METHODS: &'static [&'static str] = &[
         "GetRoute",
         "PostRoute",
@@ -742,6 +743,25 @@ impl AnnotationRules {
         .needs_arguments()
         .reach(Self::NOWHERE, Self::SERVER_ERRORS)
         .with(Self::OUTGOING_HOST_CHANGES)
+        .code(2015),
+        Rule::new(
+            "StartsJob",
+            Self::METHOD,
+            "means the method starts the named job; its return value is the job's input, and the caller gets 202 and a job id",
+        )
+        .needs_arguments()
+        .reach(Self::NOWHERE, Self::SERVER_ERRORS)
+        .with(Self::JOB_CHANGES)
+        .clashes(&["StopsJob"])
+        .code(2015),
+        Rule::new(
+            "StopsJob",
+            Self::METHOD,
+            "means the method stops one run of the named job; it returns the job id as text",
+        )
+        .needs_arguments()
+        .reach(Self::NOWHERE, Self::SERVER_ERRORS)
+        .with(Self::JOB_CHANGES)
         .code(2015),
         Rule::new(
             "ResponseStatus",

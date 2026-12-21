@@ -476,3 +476,57 @@ fn a_cpp_outgoing_hosts_marker_is_refused_in_the_wrong_place_or_shape() {
         assert!(failure.contains(expected), "{to}: {failure}");
     }
 }
+
+#[test]
+fn a_cpp_route_reads_methods_that_start_and_stop_a_job() {
+    let started = Sample::CONTROLLER.replace(
+        "[[PostRoute]] [[Allow(Admin, Editor)]]\n    void postOrder(",
+        "[[PostRoute]] [[Allow(Admin, Editor)]] [[StartsJob(\"mirror\")]]\n    MirrorInput postOrder(",
+    );
+    let controller = Sample::read(&started).expect("controller");
+    assert_eq!(controller.routes[1].starts_job.as_deref(), Some("mirror"));
+    assert_eq!(controller.routes[1].stops_job, None);
+    assert_eq!(controller.routes[0].starts_job, None);
+    let stopped = Sample::CONTROLLER.replace(
+        "[[PostRoute]] [[Allow(Admin, Editor)]]\n    void postOrder(",
+        "[[PostRoute]] [[Allow(Admin, Editor)]] [[StopsJob(\"mirror\")]]\n    std::string postOrder(",
+    );
+    let controller = Sample::read(&stopped).expect("controller");
+    assert_eq!(controller.routes[1].stops_job.as_deref(), Some("mirror"));
+}
+
+#[test]
+fn a_cpp_job_marker_is_refused_in_the_wrong_place_or_shape() {
+    let post = "[[PostRoute]] [[Allow(Admin, Editor)]]\n    void postOrder(";
+    let cases = [
+        (
+            "[[GetRoute(\"/{id}\")]] [[Public]]\n    Order getOrder(",
+            "[[GetRoute(\"/{id}\")]] [[Public]] [[StartsJob(\"mirror\")]]\n    MirrorInput getOrder(",
+            "[[StartsJob]] needs [[PostRoute]] or [[PutRoute]] or [[PatchRoute]] or [[DeleteRoute]] on the same method",
+        ),
+        (
+            post,
+            "[[PostRoute]] [[StartsJob(\"mirror\")]] [[StopsJob(\"mirror\")]]\n    std::string postOrder(",
+            "StopsJob",
+        ),
+        (
+            post,
+            "[[PostRoute]] [[StartsJob(\"mirror\")]]\n    void postOrder(",
+            "returns the input of the job",
+        ),
+        (
+            post,
+            "[[PostRoute]] [[StopsJob(\"mirror\")]]\n    MirrorInput postOrder(",
+            "returns the job id as text",
+        ),
+        (
+            post,
+            "[[PostRoute]] [[StartsJob(\"Mirror\")]]\n    MirrorInput postOrder(",
+            "take the name of a job in server/workers",
+        ),
+    ];
+    for (from, to, expected) in cases {
+        let failure = Sample::refusal(from, to);
+        assert!(failure.contains(expected), "{to}: {failure}");
+    }
+}

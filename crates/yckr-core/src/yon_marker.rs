@@ -38,6 +38,8 @@ pub fn yon_marker_name(written: &str) -> bool {
         "headroute",
         "fileanswer",
         "changesoutgoinghosts",
+        "startsjob",
+        "stopsjob",
         "streamroute",
     ]
     .contains(&name.as_str())
