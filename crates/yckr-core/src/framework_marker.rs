@@ -41,6 +41,7 @@ pub fn framework_marker_names() -> impl Iterator<Item = &'static str> {
         "FromHeader",
         "FromCookie",
         "FromIdentity",
+        "FromJobs",
         "HTTPClient",
         "GetRequest",
         "PostRequest",

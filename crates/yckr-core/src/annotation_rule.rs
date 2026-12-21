@@ -270,6 +270,7 @@ impl AnnotationRules {
         "FromHeader",
         "FromCookie",
         "FromIdentity",
+        "FromJobs",
     ];
     pub const REQUEST_PARTS: &'static [&'static str] = &[
         "PathVariable",
@@ -781,6 +782,10 @@ impl AnnotationRules {
             "fills this argument with the full path of a file that holds the exact bytes of the request body",
         )
         .one_per_method(),
+        Rule::route_parameter(
+            "FromJobs",
+            "fills this argument with the runs of the named job, so a route can show them",
+        ),
         Rule::route_parameter("FromHeader", "fills this argument from a request header"),
         Rule::route_parameter("FromCookie", "fills this argument from a cookie"),
         Rule::route_parameter(

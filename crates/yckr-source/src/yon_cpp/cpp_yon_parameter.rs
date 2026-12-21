@@ -1,6 +1,7 @@
 use super::{CppYonPath, CppYonRoute};
 use crate::Failure;
 use crate::tac_cpp::{CppAttribute, CppParameter, CppTypeText};
+use yckr_core::job_rule::JobRule;
 use yckr_core::plan::{ParameterSource, RouteParameter};
 use yckr_core::routing::RoutePath;
 use yckr_core::shape::Shape;
@@ -8,7 +9,7 @@ use yckr_core::shape::Shape;
 pub struct CppYonParameter;
 
 impl CppYonParameter {
-    const SOURCES: [(&'static str, ParameterSource); 7] = [
+    const SOURCES: [(&'static str, ParameterSource); 8] = [
         ("FromPath", ParameterSource::Path),
         ("FromQuery", ParameterSource::Query),
         ("FromBody", ParameterSource::Body),
@@ -16,7 +17,10 @@ impl CppYonParameter {
         ("FromHeader", ParameterSource::Header),
         ("FromCookie", ParameterSource::Cookie),
         ("FromIdentity", ParameterSource::Identity),
+        ("FromJobs", ParameterSource::Jobs),
     ];
+    const JOBS: &'static str = "FromJobs";
+    const JOB_NAME: &'static str = "[[FromJobs]] takes one job name in quotes, written in lowercase letters and digits, for example [[FromJobs(\"mirror\")]]";
     const IDENTITY_PROVIDER: &'static str = "IdentityProvider";
     const IDENTITY: &'static str = "A C++ route method takes at most one [[FromIdentity]] parameter, which receives the identity of the signed-in caller, and an [[IdentityProvider]] method takes none: it is the code that finds that identity";
     const MAX_NAME_BYTES: usize = 256;
@@ -28,6 +32,7 @@ impl CppYonParameter {
     const BODY: &'static str = "A request has one body, so one parameter at most uses [[FromBody]], and a GET request has no body: use [[PostRoute]] for a method that reads a body";
 
     pub fn all(route: &CppYonRoute<'_>, pattern: &str) -> Result<Vec<RouteParameter>, Failure> {
+        Self::check_job_names(route)?;
         let parameters = route
             .member()
             .parameters
@@ -90,6 +95,19 @@ impl CppYonParameter {
         (requests <= 1)
             .then_some(())
             .ok_or_else(|| route.failure(Self::UNMARKED))
+    }
+
+    fn check_job_names(route: &CppYonRoute<'_>) -> Result<(), Failure> {
+        let named = route
+            .member()
+            .parameters
+            .iter()
+            .flat_map(|parameter| parameter.markers.iter())
+            .filter(|marker| marker.name == Self::JOBS)
+            .all(|marker| JobRule::job_name(&marker.arguments).is_some());
+        named
+            .then_some(())
+            .ok_or_else(|| route.failure(Self::JOB_NAME))
     }
 
     fn source_of(marker: &CppAttribute) -> Option<(&CppAttribute, ParameterSource)> {

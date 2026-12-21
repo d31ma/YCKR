@@ -408,6 +408,34 @@ fn a_cpp_route_reads_a_body_file_as_text() {
 }
 
 #[test]
+fn a_cpp_route_reads_a_parameter_filled_from_jobs() {
+    let source = Sample::CONTROLLER.replace(
+        "Order getOrder([[FromPath]] int id,",
+        "Order getOrder([[FromPath]] int id, [[FromJobs(\"mirror\")]] std::string runs,",
+    );
+    let controller = Sample::read(&source).expect("controller");
+    let parameter = &controller.routes[0].parameters[1];
+    assert_eq!(parameter.source, ParameterSource::Jobs);
+    assert_eq!(parameter.name, "mirror");
+}
+
+#[test]
+fn a_cpp_parameter_filled_from_jobs_needs_a_job_name() {
+    for marker in [
+        "[[FromJobs]]",
+        "[[FromJobs(\"Mirror\")]]",
+        "[[FromJobs(mirror)]]",
+    ] {
+        let to = format!("Order getOrder([[FromPath]] int id, {marker} std::string runs,");
+        let message = Sample::refusal("Order getOrder([[FromPath]] int id,", &to);
+        assert!(
+            message.contains("[[FromJobs(\"mirror\")]]"),
+            "{to}: {message}"
+        );
+    }
+}
+
+#[test]
 fn a_cpp_body_file_is_refused_in_the_wrong_place_or_shape() {
     let cases = [
         (

@@ -113,7 +113,7 @@ impl RouteSchema {
             ParameterSource::Header => Some("headers"),
             ParameterSource::Cookie => Some("cookies"),
             ParameterSource::Body | ParameterSource::BodyFile => Some("body"),
-            ParameterSource::Request | ParameterSource::Identity => None,
+            ParameterSource::Request | ParameterSource::Identity | ParameterSource::Jobs => None,
         }
     }
 }

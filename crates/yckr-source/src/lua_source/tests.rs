@@ -246,6 +246,18 @@ fn a_lua_body_file_marker_reads_as_a_ruby_marker() {
 }
 
 #[test]
+fn a_lua_jobs_marker_reads_as_a_ruby_marker() {
+    let source = Sources::CONTROLLER.replace("@FromPath", "@FromJobs(\"mirror\")");
+    let shadow = LuaShadow::of(&source);
+    assert!(
+        shadow.text().contains("#[FromJobs(\"mirror\")]"),
+        "{}",
+        shadow.text()
+    );
+    assert_eq!(shadow.first_problem(), None);
+}
+
+#[test]
 fn a_lua_outgoing_hosts_marker_reads_as_a_ruby_marker() {
     let source = Sources::CONTROLLER
         .replace(

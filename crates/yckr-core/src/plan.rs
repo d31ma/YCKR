@@ -138,4 +138,5 @@ pub enum ParameterSource {
     Header,
     Cookie,
     Identity,
+    Jobs,
 }

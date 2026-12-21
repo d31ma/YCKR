@@ -6,6 +6,7 @@ use crate::Failure;
 use crate::annotation_rules::AnnotationRulesExt;
 use std::collections::BTreeSet;
 use std::ops::Range;
+use yckr_core::job_rule::JobRule;
 use yckr_core::plan::{ParameterSource, Route, RouteParameter};
 use yckr_core::python_parameters::PythonAnnotated;
 use yckr_core::routing::RoutePath;
@@ -333,7 +334,7 @@ impl MappedRoutes {
         (source, written): (ParameterSource, &'static str),
     ) -> Result<(RouteParameter, Vec<Range<usize>>), Failure> {
         let name = annotated.argument.as_ref().map_or_else(
-            || Ok(annotated.name.clone()),
+            || Ok(ParameterMarker::default_name(source, &annotated.name)),
             |argument| ParameterMarker::marker_name(input, at, argument, written),
         )?;
         let parameter = RouteParameter {
@@ -368,7 +369,7 @@ impl MappedRoutes {
             .collect();
         let name = marker
             .and_then(|marker| marker.name)
-            .unwrap_or_else(|| code_name.clone());
+            .unwrap_or_else(|| ParameterMarker::default_name(source, &code_name));
         let parameter = RouteParameter {
             source,
             name,
@@ -400,7 +401,7 @@ impl RouteMarker {
     ];
     pub(super) const PHP_REQUEST_ADVICE: &'static str = "PHP reads the request from $_SERVER, $_GET, $_POST, $_COOKIE and php://input, and answers with http_response_code(), header() and echo, so a PHP method takes no request parameter. Remove the parameter and read the superglobals instead";
     const STREAM_ADVICE: &'static str = "@StreamRoute replaces @GetRoute and @Stream: it means the method answers GET requests with a stream of server-sent events. Write @StreamRoute alone and start the method name with 'stream', for example streamTicks. `yckr --k migrate fix --write` converts it";
-    const SOURCES: [(&'static str, ParameterSource, &'static str); 7] = [
+    const SOURCES: [(&'static str, ParameterSource, &'static str); 8] = [
         ("frompath", ParameterSource::Path, "FromPath"),
         ("fromquery", ParameterSource::Query, "FromQuery"),
         ("frombody", ParameterSource::Body, "FromBody"),
@@ -408,7 +409,9 @@ impl RouteMarker {
         ("fromheader", ParameterSource::Header, "FromHeader"),
         ("fromcookie", ParameterSource::Cookie, "FromCookie"),
         ("fromidentity", ParameterSource::Identity, "FromIdentity"),
+        ("fromjobs", ParameterSource::Jobs, "FromJobs"),
     ];
+    const JOB_NAME: &'static str = "@FromJobs takes one job name in quotes, written in lowercase letters and digits, for example @FromJobs(\"mirror\")";
     const ONE_BODY_FILE: &'static str =
         "A request has one body, so only one parameter may use @FromBodyFile";
     const BODY_FILE_AND_BODY: &'static str = "A request has one body, so a method takes @FromBodyFile and @FromBody not together. Use @FromBodyFile to receive the body as a file, or @FromBody to receive it as a value";
@@ -988,6 +991,7 @@ impl MethodMarkers {
             .try_for_each(|parameter| Self::check_parameter(input, start, parameter, pattern))?;
         let requests = Self::count_from(parameters, ParameterSource::Request);
         let bodies = Self::count_from(parameters, ParameterSource::Body);
+        Self::check_job_names(input, start, parameters)?;
         self.check_identities(input, start, parameters)?;
         self.check_body_files(input, start, parameters, bodies)?;
         RouteMarker::require(requests <= 1, || {
@@ -1045,6 +1049,18 @@ impl MethodMarkers {
         RouteMarker::require([identities == 0, route].contains(&true), || {
             input.failure(start, RouteMarker::IDENTITY_ROUTES_ONLY)
         })
+    }
+
+    fn check_job_names(
+        input: &Input<'_>,
+        start: usize,
+        parameters: &[RouteParameter],
+    ) -> Result<(), Failure> {
+        let named = parameters
+            .iter()
+            .filter(|parameter| parameter.source == ParameterSource::Jobs)
+            .all(|parameter| JobRule::job_name(&format!("\"{}\"", parameter.name)).is_some());
+        RouteMarker::require(named, || input.failure(start, RouteMarker::JOB_NAME))
     }
 
     fn count_from(parameters: &[RouteParameter], source: ParameterSource) -> usize {
@@ -1314,6 +1330,13 @@ impl ParameterMarker {
                     ),
                 )
             })
+    }
+
+    fn default_name(source: ParameterSource, code_name: &str) -> String {
+        if source == ParameterSource::Jobs {
+            return String::new();
+        }
+        code_name.to_owned()
     }
 
     fn is_marker_name(inner: &str) -> bool {
@@ -1860,6 +1883,45 @@ mod tests {
             assert!(
                 !stripped.contains("from_body_file"),
                 "{extension}: {stripped}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_yon_language_reads_a_parameter_filled_from_jobs() {
+        for (extension, source) in MarkerSample::FILE_CONTROLLERS {
+            let jobs = MarkerSample::body_file_source(source)
+                .replace("FromBodyFile", "FromJobs(\"mirror\")")
+                .replace("from_body_file", "from_jobs(\"mirror\")");
+            let (routes, stripped) = Sample::routes(extension, &jobs);
+            assert_eq!(routes.len(), 1, "{extension}");
+            assert_eq!(
+                routes[0].parameters[0].source,
+                ParameterSource::Jobs,
+                "{extension}"
+            );
+            assert_eq!(routes[0].parameters[0].name, "mirror", "{extension}");
+            assert!(!stripped.contains("FromJobs"), "{extension}: {stripped}");
+            assert!(!stripped.contains("from_jobs"), "{extension}: {stripped}");
+        }
+    }
+
+    #[test]
+    fn a_parameter_filled_from_jobs_needs_a_job_name() {
+        for marker in [
+            "@FromJobs",
+            "@FromJobs(\"Mirror\")",
+            "@FromJobs(\"\")",
+            "@FromJobs(\"mirror-1\")",
+        ] {
+            let source = MarkerSample::ts_media(
+                "@GetRoute(\"/runs\")",
+                &format!("getMedia({marker} runs: string): string {{ return runs }}"),
+            );
+            let message = MarkerSample::refusal("ts", &source);
+            assert!(
+                message.contains("@FromJobs takes one"),
+                "{marker}: {message}"
             );
         }
     }
