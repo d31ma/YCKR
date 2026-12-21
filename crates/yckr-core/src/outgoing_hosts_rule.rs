@@ -1,0 +1,128 @@
+use crate::route_access::RouteAccess;
+
+pub struct OutgoingHostsRule;
+
+impl OutgoingHostsRule {
+    pub const VERBS: [&'static str; 4] = ["PostRoute", "PutRoute", "PatchRoute", "DeleteRoute"];
+    const QUOTES: [char; 2] = ['"', '\''];
+    const LIST_STARTS: [&'static str; 12] = [
+        "[]",
+        "std::vector<",
+        "Array<",
+        "ReadonlyArray<",
+        "List<",
+        "IList<",
+        "IReadOnlyList<",
+        "IEnumerable<",
+        "Iterable<",
+        "list[",
+        "List[",
+        "Vec<",
+    ];
+    const LIST_ENDS: [&'static str; 2] = ["[]", "list"];
+    const PLAIN_LISTS: [&'static str; 4] = ["", "array", "list", "Array"];
+
+    #[must_use]
+    pub fn group_name(arguments: &str) -> Option<String> {
+        Self::unquoted(arguments.trim())
+            .filter(|name| !name.is_empty())
+            .filter(|name| Self::is_plain_name(name))
+            .map(str::to_owned)
+    }
+
+    #[must_use]
+    pub fn returns_list(returns: &str) -> bool {
+        let written: String = returns.split_whitespace().collect();
+        let checks = [
+            Self::PLAIN_LISTS.contains(&written.as_str()),
+            Self::starts_as_list(&written),
+            Self::ends_as_list(&written),
+        ];
+        checks.contains(&true)
+    }
+
+    #[must_use]
+    pub fn may_change(access: &RouteAccess) -> bool {
+        !access.roles().is_empty()
+    }
+
+    fn unquoted(text: &str) -> Option<&str> {
+        Self::QUOTES
+            .iter()
+            .find_map(|quote| text.strip_prefix(*quote)?.strip_suffix(*quote))
+    }
+
+    fn is_plain_name(name: &str) -> bool {
+        name.bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+    }
+
+    fn starts_as_list(written: &str) -> bool {
+        Self::LIST_STARTS
+            .iter()
+            .any(|start| written.starts_with(start))
+    }
+
+    fn ends_as_list(written: &str) -> bool {
+        Self::LIST_ENDS.iter().any(|end| written.ends_with(end))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::OutgoingHostsRule;
+    use crate::route_access::RouteAccess;
+
+    #[test]
+    fn a_group_name_is_quoted_lowercase_text() {
+        assert_eq!(
+            OutgoingHostsRule::group_name(" \"buckets2\" ").as_deref(),
+            Some("buckets2")
+        );
+        assert_eq!(
+            OutgoingHostsRule::group_name("'buckets'").as_deref(),
+            Some("buckets")
+        );
+    }
+
+    #[test]
+    fn a_wrong_group_name_is_not_read() {
+        for written in ["", "\"\"", "\"Buckets\"", "buckets", "\"a-b\""] {
+            assert_eq!(OutgoingHostsRule::group_name(written), None, "{written}");
+        }
+    }
+
+    #[test]
+    fn list_types_of_each_language_are_lists() {
+        for written in [
+            "OutgoingHost[]",
+            "Array<OutgoingHost>",
+            "List<OutgoingHost>",
+            "list[OutgoingHost]",
+            "Vec<OutgoingHost>",
+            "std::vector<OutgoingHost>",
+            "[]OutgoingHost",
+            "OutgoingHost list",
+            "array",
+            "",
+        ] {
+            assert!(OutgoingHostsRule::returns_list(written), "{written}");
+        }
+    }
+
+    #[test]
+    fn other_types_are_not_lists() {
+        for written in ["string", "OutgoingHost", "Map<String, String>", "void"] {
+            assert!(!OutgoingHostsRule::returns_list(written), "{written}");
+        }
+    }
+
+    #[test]
+    fn only_a_role_may_change_outgoing_hosts() {
+        let allow = RouteAccess::Allow(vec![String::from("Admin")]);
+        assert!(OutgoingHostsRule::may_change(&allow));
+        assert!(!OutgoingHostsRule::may_change(&RouteAccess::Public));
+        assert!(!OutgoingHostsRule::may_change(&RouteAccess::SignedIn));
+        assert!(!OutgoingHostsRule::may_change(&RouteAccess::Missing));
+    }
+}

@@ -432,3 +432,47 @@ fn a_cpp_body_file_is_refused_in_the_wrong_place_or_shape() {
         assert!(message.contains("[[FromBodyFile]]"), "{to}: {message}");
     }
 }
+
+#[test]
+fn a_cpp_route_reads_a_method_that_changes_outgoing_hosts() {
+    let source = Sample::CONTROLLER.replace(
+        "[[PostRoute]] [[Allow(Admin, Editor)]]\n    void postOrder(",
+        "[[PostRoute]] [[Allow(Admin, Editor)]] [[ChangesOutgoingHosts(\"buckets\")]]\n    std::vector<OutgoingHost> postOrder(",
+    );
+    let controller = Sample::read(&source).expect("controller");
+    assert_eq!(
+        controller.routes[1].changes_outgoing_hosts.as_deref(),
+        Some("buckets")
+    );
+    assert_eq!(controller.routes[0].changes_outgoing_hosts, None);
+}
+
+#[test]
+fn a_cpp_outgoing_hosts_marker_is_refused_in_the_wrong_place_or_shape() {
+    let cases = [
+        (
+            "[[GetRoute(\"/{id}\")]] [[Public]]\n    Order getOrder(",
+            "[[GetRoute(\"/{id}\")]] [[Allow(Admin)]] [[ChangesOutgoingHosts(\"buckets\")]]\n    std::vector<OutgoingHost> getOrder(",
+            "[[ChangesOutgoingHosts]] needs [[PostRoute]] or [[PutRoute]] or [[PatchRoute]] or [[DeleteRoute]] on the same method",
+        ),
+        (
+            "[[PostRoute]] [[Allow(Admin, Editor)]]\n    void postOrder(",
+            "[[PostRoute]] [[Public]] [[ChangesOutgoingHosts(\"buckets\")]]\n    std::vector<OutgoingHost> postOrder(",
+            "[[ChangesOutgoingHosts]] needs [[Allow]] with a role",
+        ),
+        (
+            "[[PostRoute]] [[Allow(Admin, Editor)]]\n    void postOrder(",
+            "[[PostRoute]] [[Allow(Admin, Editor)]] [[ChangesOutgoingHosts(\"buckets\")]]\n    std::string postOrder(",
+            "returns the full new list of hosts",
+        ),
+        (
+            "[[PostRoute]] [[Allow(Admin, Editor)]]\n    void postOrder(",
+            "[[PostRoute]] [[Allow(Admin, Editor)]] [[ChangesOutgoingHosts(\"Buckets\")]]\n    std::vector<OutgoingHost> postOrder(",
+            "takes the name of a group from outgoing.runtime",
+        ),
+    ];
+    for (from, to, expected) in cases {
+        let failure = Sample::refusal(from, to);
+        assert!(failure.contains(expected), "{to}: {failure}");
+    }
+}

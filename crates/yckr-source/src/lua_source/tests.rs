@@ -244,3 +244,22 @@ fn a_lua_body_file_marker_reads_as_a_ruby_marker() {
     );
     assert_eq!(shadow.first_problem(), None);
 }
+
+#[test]
+fn a_lua_outgoing_hosts_marker_reads_as_a_ruby_marker() {
+    let source = Sources::CONTROLLER
+        .replace(
+            "@GetRoute(\"/{id}\")",
+            "@PutRoute(\"/{id}\")\n-- @Allow(Admin)\n-- @ChangesOutgoingHosts(\"buckets\")",
+        )
+        .replace("get_orders", "put_orders");
+    let shadow = LuaShadow::of(&source);
+    assert!(
+        shadow
+            .text()
+            .contains("#[ChangesOutgoingHosts(\"buckets\")]"),
+        "{}",
+        shadow.text()
+    );
+    assert_eq!(shadow.first_problem(), None);
+}

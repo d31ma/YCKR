@@ -30,6 +30,7 @@ pub fn framework_marker_names() -> impl Iterator<Item = &'static str> {
         "DeleteRoute",
         "HeadRoute",
         "FileAnswer",
+        "ChangesOutgoingHosts",
         "ResponseStatus",
         "FromPath",
         "FromQuery",

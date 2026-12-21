@@ -142,6 +142,7 @@ mod tests {
             dispatcher: false,
             access: yckr_core::route_access::RouteAccess::Public,
             file_answer: None,
+            changes_outgoing_hosts: None,
         }
     }
 

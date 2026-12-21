@@ -31,6 +31,7 @@ impl MappedRoutes {
             status: None,
             stream: false,
             file_answer: None,
+            outgoing_hosts: None,
             at: start,
             documentation: RouteMarker::documentation_before(
                 input,
@@ -202,6 +203,13 @@ impl MappedRoutes {
         let streaming = markers.stream;
         validate_streaming_method(input, start, signature.end, streaming, &returns)?;
         markers.check_file_answer(input, start, &returns)?;
+        super::outgoing_hosts_marker::OutgoingHostsMarker::check(
+            input,
+            start,
+            markers.written,
+            markers.outgoing_hosts.as_deref(),
+            &returns,
+        )?;
         let takes_request = parameters
             .iter()
             .any(|parameter| parameter.source == ParameterSource::Request);
@@ -221,6 +229,7 @@ impl MappedRoutes {
             dispatcher: false,
             access: yckr_core::route_access::RouteAccess::Missing,
             file_answer: markers.file_answer.clone(),
+            changes_outgoing_hosts: markers.outgoing_hosts.clone(),
         })
     }
 
@@ -401,6 +410,7 @@ impl RouteMarker {
         [
             name == Self::STATUS,
             name == Self::FILE,
+            super::outgoing_hosts_marker::OutgoingHostsMarker::is_name(name),
             Self::verb(name).is_some(),
         ]
         .contains(&true)
@@ -668,6 +678,7 @@ pub(super) fn identity_route(
         status: None,
         stream: false,
         file_answer: None,
+        outgoing_hosts: None,
         at: start,
         documentation: RouteMarker::documentation_before(input, &declaration),
     };
@@ -681,6 +692,7 @@ struct MethodMarkers {
     status: Option<u16>,
     stream: bool,
     file_answer: Option<String>,
+    outgoing_hosts: Option<String>,
     at: usize,
     documentation: String,
 }
@@ -693,10 +705,15 @@ impl MethodMarkers {
         declaration.annotations.iter().try_for_each(|annotation| {
             Self::read_file_answer(input, annotation, &mut file_answer)
         })?;
+        let outgoing_hosts =
+            super::outgoing_hosts_marker::OutgoingHostsMarker::read(input, declaration)?;
         declaration
             .annotations
             .iter()
             .filter(|annotation| annotation.name != RouteMarker::FILE)
+            .filter(|annotation| {
+                !super::outgoing_hosts_marker::OutgoingHostsMarker::is_name(&annotation.name)
+            })
             .try_for_each(|annotation| {
                 Self::read_annotation(input, annotation, &mut mapping, &mut status)
             })?;
@@ -709,6 +726,7 @@ impl MethodMarkers {
             status,
             stream: written == "StreamRoute",
             file_answer,
+            outgoing_hosts,
             at: declaration.start,
             documentation: RouteMarker::documentation_before(input, declaration),
         })
@@ -1895,5 +1913,191 @@ mod tests {
         assert_eq!(routes[0].parameters[0].source, ParameterSource::BodyFile);
         assert_eq!(routes[0].parameters[0].type_text, "String");
         assert!(!stripped.contains("FromBodyFile"), "{stripped}");
+    }
+
+    struct OutgoingSample;
+
+    impl OutgoingSample {
+        const CONTROLLERS: [(&'static str, &'static str); 11] = [
+            (
+                "js",
+                "@RequestRoute(\"/hosts\")\nclass HostsController {\n  @PutRoute(\"/list\")\n  @Allow(Admin)\n  @ChangesOutgoingHosts(\"buckets\")\n  putHosts(@FromBody hosts) { return hosts }\n}\n",
+            ),
+            (
+                "ts",
+                "@RequestRoute(\"/hosts\")\nclass HostsController {\n  @PutRoute(\"/list\")\n  @Allow(Admin)\n  @ChangesOutgoingHosts(\"buckets\")\n  putHosts(@FromBody hosts: OutgoingHost[]): OutgoingHost[] { return hosts }\n}\n",
+            ),
+            (
+                "py",
+                "from typing import Annotated\n\n@request_route(\"/hosts\")\nclass HostsController:\n    @put_route(\"/list\")\n    @allow(Admin)\n    @changes_outgoing_hosts(\"buckets\")\n    def put_hosts(self, hosts: Annotated[list[OutgoingHost], from_body]) -> list[OutgoingHost]:\n        return hosts\n",
+            ),
+            (
+                "php",
+                "<?php\n#[RequestRoute(\"/hosts\")]\nclass HostsController {\n    #[PutRoute(\"/list\")]\n    #[Allow(Admin::class)]\n    #[ChangesOutgoingHosts(\"buckets\")]\n    public function putHosts(#[FromBody] array $hosts): array { return $hosts; }\n}\n",
+            ),
+            (
+                "java",
+                "@RequestRoute(\"/hosts\")\nclass HostsController {\n    @PutRoute(\"/list\")\n    @Allow(Admin.class)\n    @ChangesOutgoingHosts(\"buckets\")\n    public List<OutgoingHost> putHosts(@FromBody List<OutgoingHost> hosts) { return hosts; }\n}\n",
+            ),
+            (
+                "kt",
+                "@RequestRoute(\"/hosts\")\nclass HostsController {\n    @PutRoute(\"/list\")\n    @Allow(Admin::class)\n    @ChangesOutgoingHosts(\"buckets\")\n    fun putHosts(@FromBody hosts: List<OutgoingHost>): List<OutgoingHost> { return hosts }\n}\n",
+            ),
+            (
+                "cs",
+                "[RequestRoute(\"/hosts\")]\nclass HostsController {\n    [PutRoute(\"/list\")]\n    [Allow(typeof(Admin))]\n    [ChangesOutgoingHosts(\"buckets\")]\n    public List<OutgoingHost> PutHosts([FromBody] List<OutgoingHost> hosts) { return hosts; }\n}\n",
+            ),
+            (
+                "rs",
+                "#[RequestRoute(\"/hosts\")]\nstruct HostsController {}\nimpl HostsController {\n    fn new() -> Self { Self {} }\n    #[PutRoute(\"/list\")]\n    #[Allow(Admin)]\n    #[ChangesOutgoingHosts(\"buckets\")]\n    fn put_hosts(&self, #[FromBody] hosts: Vec<OutgoingHost>) -> Vec<OutgoingHost> { hosts }\n}\n",
+            ),
+            (
+                "dart",
+                "@RequestRoute(\"/hosts\")\nclass HostsController {\n  @PutRoute(\"/list\")\n  @Allow(Admin)\n  @ChangesOutgoingHosts(\"buckets\")\n  List<OutgoingHost> putHosts(@FromBody List<OutgoingHost> hosts) {\n    return hosts;\n  }\n}\n",
+            ),
+            (
+                "go",
+                "// @RequestRoute(\"/hosts\")\ntype HostsController struct {\n}\n\n// @PutRoute(\"/list\")\n// @Allow(Admin)\n// @ChangesOutgoingHosts(\"buckets\")\nfunc (controller *HostsController) PutHosts(\n// @FromBody\n hosts []OutgoingHost) []OutgoingHost {\n\treturn hosts\n}\n",
+            ),
+            (
+                "rb",
+                "#[RequestRoute(\"/hosts\")]\nclass HostsController\n  # @param hosts [Array<OutgoingHost>]\n  # @return [Array<OutgoingHost>]\n  #[PutRoute(\"/list\")]\n  #[Allow(Admin)]\n  #[ChangesOutgoingHosts(\"buckets\")]\n  def put_hosts(\n    #[FromBody]\n    hosts\n  )\n    return hosts\n  end\nend\n",
+            ),
+        ];
+
+        fn parse(extension: &str, source: &str) -> Result<(Vec<Route>, String), String> {
+            let path = format!("server/controllers/HostsController.{extension}");
+            match super::super::parse(Path::new(&path), source) {
+                Ok(Some(parsed)) => Ok((parsed.plan.routes, parsed.source)),
+                Ok(None) => Err(String::from("not a controller")),
+                Err(failure) => Err(failure.to_string()),
+            }
+        }
+
+        fn ts(markers: &str, method: &str) -> String {
+            format!(
+                "@RequestRoute(\"/hosts\")\nclass HostsController {{\n  {markers}\n  {method}\n}}\n"
+            )
+        }
+
+        fn refusal(source: &str) -> String {
+            match Self::parse("ts", source) {
+                Err(message) => message,
+                Ok(_) => String::from("accepted"),
+            }
+        }
+    }
+
+    #[test]
+    fn every_yon_language_reads_a_method_that_changes_outgoing_hosts() {
+        for (extension, source) in OutgoingSample::CONTROLLERS {
+            let (routes, stripped) = OutgoingSample::parse(extension, source)
+                .unwrap_or_else(|message| panic!("{extension}: {message}"));
+            assert_eq!(routes.len(), 1, "{extension}");
+            assert_eq!(
+                routes[0].changes_outgoing_hosts.as_deref(),
+                Some("buckets"),
+                "{extension}"
+            );
+            assert!(
+                !stripped.contains("ChangesOutgoingHosts"),
+                "{extension}: {stripped}"
+            );
+            assert!(
+                !stripped.contains("changes_outgoing_hosts"),
+                "{extension}: {stripped}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_route_without_the_marker_changes_no_outgoing_hosts() {
+        let (routes, _) = Sample::routes("ts", Sample::CONTROLLERS[1].1);
+        assert_eq!(routes[0].changes_outgoing_hosts, None);
+    }
+
+    #[test]
+    fn the_class_allow_rule_is_enough_for_outgoing_hosts() {
+        let source = "@RequestRoute(\"/hosts\")\n@Allow(Admin)\nclass HostsController {\n  @PostRoute(\"/list\")\n  @ChangesOutgoingHosts(\"buckets\")\n  postHosts(@FromBody hosts: OutgoingHost[]): Array<OutgoingHost> { return hosts }\n}\n";
+        let (routes, _) =
+            OutgoingSample::parse("ts", source).unwrap_or_else(|message| panic!("{message}"));
+        assert_eq!(routes[0].changes_outgoing_hosts.as_deref(), Some("buckets"));
+    }
+
+    #[test]
+    fn outgoing_hosts_without_allow_are_refused() {
+        let cases = [
+            "@PutRoute(\"/list\")",
+            "@PutRoute(\"/list\")\n  @Public",
+            "@PutRoute(\"/list\")\n  @SignedIn",
+        ];
+        for markers in cases {
+            let source = OutgoingSample::ts(
+                &format!("{markers}\n  @ChangesOutgoingHosts(\"buckets\")"),
+                "putHosts(@FromBody hosts: OutgoingHost[]): OutgoingHost[] { return hosts }",
+            );
+            let message = OutgoingSample::refusal(&source);
+            assert!(
+                message.contains("@ChangesOutgoingHosts needs @Allow with a role"),
+                "{markers}: {message}"
+            );
+        }
+    }
+
+    #[test]
+    fn outgoing_hosts_on_get_head_or_a_stream_are_refused() {
+        let cases = [
+            (
+                "@GetRoute(\"/list\")",
+                "getHosts(): OutgoingHost[] { return [] }",
+            ),
+            (
+                "@HeadRoute(\"/list\")",
+                "headHosts(): OutgoingHost[] { return [] }",
+            ),
+            (
+                "@StreamRoute(\"/list\")",
+                "async *streamHosts(): AsyncGenerator<OutgoingHost> { yield host }",
+            ),
+        ];
+        for (verb, method) in cases {
+            let source = OutgoingSample::ts(
+                &format!("{verb}\n  @Allow(Admin)\n  @ChangesOutgoingHosts(\"buckets\")"),
+                method,
+            );
+            let message = OutgoingSample::refusal(&source);
+            assert!(
+                message.contains("@ChangesOutgoingHosts belongs on a @PostRoute, @PutRoute, @PatchRoute or @DeleteRoute method"),
+                "{verb}: {message}"
+            );
+        }
+    }
+
+    #[test]
+    fn outgoing_hosts_with_a_wrong_return_type_are_refused() {
+        let source = OutgoingSample::ts(
+            "@PutRoute(\"/list\")\n  @Allow(Admin)\n  @ChangesOutgoingHosts(\"buckets\")",
+            "putHosts(@FromBody hosts: OutgoingHost[]): string { return \"\" }",
+        );
+        let message = OutgoingSample::refusal(&source);
+        assert!(
+            message.contains("returns the full new list of hosts"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn outgoing_hosts_without_a_group_name_are_refused() {
+        for written in ["", "(\"\")", "(\"Buckets\")", "(buckets)"] {
+            let source = OutgoingSample::ts(
+                &format!("@PutRoute(\"/list\")\n  @Allow(Admin)\n  @ChangesOutgoingHosts{written}"),
+                "putHosts(@FromBody hosts: OutgoingHost[]): OutgoingHost[] { return hosts }",
+            );
+            let message = OutgoingSample::refusal(&source);
+            assert!(
+                message.contains("takes the name of a group from outgoing.runtime"),
+                "{written}: {message}"
+            );
+        }
     }
 }

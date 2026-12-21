@@ -15,6 +15,7 @@ mod helper_sources;
 pub(super) use helper_sources::HelperSources;
 mod identity_marker;
 mod java_stream_return;
+mod outgoing_hosts_marker;
 mod parameter_markers;
 mod routes;
 mod ruby;
@@ -244,6 +245,7 @@ fn build_plan(
     for route in &mut routes {
         route.error_responses = errors.iter().map(Into::into).collect();
         route.access = std::mem::take(&mut route.access).or_class(&class_access);
+        outgoing_hosts_marker::OutgoingHostsMarker::check_access(input, route)?;
     }
     add_resources(input, &mut types)?;
     let root = types

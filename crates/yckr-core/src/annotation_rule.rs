@@ -240,6 +240,8 @@ impl AnnotationRules {
         "HandlesError",
     ];
     pub const FILE_ANSWERS: &'static [&'static str] = &["GetRoute", "PostRoute"];
+    pub const OUTGOING_HOST_CHANGES: &'static [&'static str] =
+        &["PostRoute", "PutRoute", "PatchRoute", "DeleteRoute"];
     pub const HTTP_METHODS: &'static [&'static str] = &[
         "GetRoute",
         "PostRoute",
@@ -731,6 +733,15 @@ impl AnnotationRules {
         .needs_arguments()
         .reach(Self::NOWHERE, Self::SERVER_ERRORS)
         .with(Self::FILE_ANSWERS)
+        .code(2015),
+        Rule::new(
+            "ChangesOutgoingHosts",
+            Self::METHOD,
+            "means the method returns the full new list of outgoing hosts of the named group in outgoing.runtime; only callers with an @Allow role may call it",
+        )
+        .needs_arguments()
+        .reach(Self::NOWHERE, Self::SERVER_ERRORS)
+        .with(Self::OUTGOING_HOST_CHANGES)
         .code(2015),
         Rule::new(
             "ResponseStatus",

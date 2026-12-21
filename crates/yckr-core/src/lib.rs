@@ -222,6 +222,7 @@ pub mod native_trays;
 #[cfg(test)]
 mod native_trays_tests;
 mod native_trays_visitor;
+pub mod outgoing_hosts_rule;
 pub mod parameter_markers;
 pub mod parameter_text;
 pub mod peers_member;

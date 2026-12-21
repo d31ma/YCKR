@@ -110,6 +110,8 @@ pub struct Route {
     pub access: crate::route_access::RouteAccess,
     #[serde(skip)]
     pub file_answer: Option<String>,
+    #[serde(skip)]
+    pub changes_outgoing_hosts: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

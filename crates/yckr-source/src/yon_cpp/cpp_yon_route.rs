@@ -1,4 +1,6 @@
-use super::{CppYonAccess, CppYonController, CppYonParameter, CppYonPath, CppYonStatus};
+use super::{
+    CppYonAccess, CppYonController, CppYonOutgoingHosts, CppYonParameter, CppYonPath, CppYonStatus,
+};
 use crate::Failure;
 use crate::tac_cpp::{CppAttribute, CppClass, CppFailure, CppMember};
 use std::path::Path;
@@ -95,6 +97,7 @@ impl<'a> CppYonRoute<'a> {
         let parameters = CppYonParameter::all(self, &pattern)?;
         let status = CppYonStatus::read(self.path, self.member, Self::SUCCESS, Self::STATUS)?;
         let file_answer = self.file_answer()?;
+        let changes_outgoing_hosts = CppYonOutgoingHosts::read(self, &access)?;
         Ok(Route {
             verb: self.verb.to_owned(),
             method: self.member.name.clone(),
@@ -108,6 +111,7 @@ impl<'a> CppYonRoute<'a> {
             returns: self.member.plain_type(),
             access,
             file_answer,
+            changes_outgoing_hosts,
             ..Route::default()
         })
     }
