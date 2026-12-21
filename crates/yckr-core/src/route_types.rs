@@ -577,6 +577,7 @@ impl RouteTypes {
             ParameterSource::Body => return Ok(()),
             ParameterSource::Identity => return Self::check_identity_model(name, shape),
             ParameterSource::BodyFile => return Self::check_body_file_text(name, shape),
+            ParameterSource::Jobs => return Self::check_jobs_list(name, shape),
             _ => {}
         }
         let inner = shape.inner();
@@ -599,6 +600,16 @@ impl RouteTypes {
         text.then_some(()).ok_or_else(|| {
             format!(
                 "The parameter '{name}' uses @FromBodyFile, so it receives the full path of the file that holds the request body. Its type must be text"
+            )
+        })
+    }
+
+    fn check_jobs_list(name: &str, shape: &Shape) -> Result<(), String> {
+        let listed = matches!(shape, Shape::Any)
+            | matches!(shape, Shape::List(item) if matches!(**item, Shape::Model(_)));
+        listed.then_some(()).ok_or_else(|| {
+            format!(
+                "The parameter '{name}' uses @FromJobs, so it receives the list of runs of the job. Leave it untyped, or type it as a list of the job's model, such as a list of Run"
             )
         })
     }
@@ -674,5 +685,46 @@ mod body_file_tests {
                 .expect_err("refused");
             assert!(message.contains("@FromBodyFile"), "{message}");
         }
+    }
+}
+
+#[cfg(test)]
+mod jobs_tests {
+    use super::RouteTypes;
+    use crate::plan::ParameterSource;
+    use crate::shape::Shape;
+
+    fn checked(shape: &Shape) -> Result<(), String> {
+        RouteTypes::check_place(ParameterSource::Jobs, "runs", shape)
+    }
+
+    #[test]
+    fn an_untyped_jobs_parameter_is_accepted() {
+        assert_eq!(checked(&Shape::Any), Ok(()));
+    }
+
+    #[test]
+    fn a_jobs_parameter_typed_as_a_list_of_models_is_accepted() {
+        let runs = Shape::List(Box::new(Shape::Model(String::from("Run"))));
+        assert_eq!(checked(&runs), Ok(()));
+    }
+
+    #[test]
+    fn a_jobs_parameter_typed_as_text_is_refused_with_a_list_hint() {
+        let message = checked(&Shape::Text).expect_err("refused");
+        assert!(message.contains("@FromJobs"), "{message}");
+        assert!(message.contains("list"), "{message}");
+    }
+
+    #[test]
+    fn a_jobs_parameter_typed_as_one_model_is_refused() {
+        let message = checked(&Shape::Model(String::from("Run"))).expect_err("refused");
+        assert!(message.contains("@FromJobs"), "{message}");
+    }
+
+    #[test]
+    fn a_jobs_parameter_typed_as_a_list_of_text_is_refused() {
+        let texts = Shape::List(Box::new(Shape::Text));
+        assert!(checked(&texts).is_err());
     }
 }

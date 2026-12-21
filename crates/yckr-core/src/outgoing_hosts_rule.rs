@@ -5,7 +5,7 @@ pub struct OutgoingHostsRule;
 impl OutgoingHostsRule {
     pub const VERBS: [&'static str; 4] = ["PostRoute", "PutRoute", "PatchRoute", "DeleteRoute"];
     const QUOTES: [char; 2] = ['"', '\''];
-    const LIST_STARTS: [&'static str; 12] = [
+    const LIST_STARTS: [&'static str; 16] = [
         "[]",
         "std::vector<",
         "Array<",
@@ -18,6 +18,10 @@ impl OutgoingHostsRule {
         "list[",
         "List[",
         "Vec<",
+        "FSharpList<",
+        "list<",
+        "non-empty-list<",
+        "array<",
     ];
     const LIST_ENDS: [&'static str; 2] = ["[]", "list"];
     const PLAIN_LISTS: [&'static str; 4] = ["", "array", "list", "Array"];
@@ -103,6 +107,10 @@ mod tests {
             "std::vector<OutgoingHost>",
             "[]OutgoingHost",
             "OutgoingHost list",
+            "FSharpList<OutgoingHost>",
+            "list<OutgoingHost>",
+            "non-empty-list<OutgoingHost>",
+            "array<OutgoingHost>",
             "array",
             "",
         ] {
