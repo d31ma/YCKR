@@ -425,6 +425,15 @@ impl AnnotationRules {
         .reach(Self::NOWHERE, Self::SERVER_ROLES)
         .code(1502),
         Rule::new(
+            "Job",
+            Self::TYPE,
+            "runs this worker as a long job that a route starts, with a declared longest time",
+        )
+        .needs_arguments()
+        .reach(Self::NOWHERE, Self::SERVER_ROLES)
+        .clashes(&["Schedule"])
+        .code(1504),
+        Rule::new(
             "NeedsAll",
             Self::TYPE,
             "requires every field that has no initial value: collaborators are injected and the other fields come from the component's props",

@@ -12,6 +12,7 @@ impl Schedule {
     const MIN_SECONDS: u64 = 1;
     const MAX_SECONDS: u64 = 86_400;
     const KEYS: [&str; 2] = ["fixedDelaySeconds", "initialDelaySeconds"];
+    const NAMES: [&str; 2] = ["Schedule", "schedule"];
 
     pub fn declared(relative: &str, source: &str) -> Result<Option<Self>, Failure> {
         let cpp = yckr_core::cpp_source::CppSource::is_cpp(std::path::Path::new(relative));
@@ -43,63 +44,19 @@ impl Schedule {
 }
 
 pub fn declared(relative: &str, source: &str) -> Result<Option<Schedule>, Failure> {
-    let language = relative.rsplit_once('.').map_or("", |(_, value)| value);
-    let mask = yckr_core::lexical::code_mask(language, source);
-    if let Some(error) = mask.error {
-        return Err(failure(relative, 0, error));
+    let lines = crate::own_line_marker::OwnLineMarker::find(relative, source, &Schedule::NAMES)
+        .map_err(|error| failure(relative, 0, error))?;
+    if let Some(second) = lines.get(1) {
+        return Err(failure(
+            relative,
+            second.start,
+            "A worker declares one Schedule marker; split the work into two workers instead",
+        ));
     }
-    let code = visible_code(source, &mask.code);
-    let prefix = annotation_prefix(language);
-    let mut found = None;
-    let mut offset = 0;
-    for line in code.split_inclusive('\n') {
-        let at = offset + line.len() - line.trim_start().len();
-        offset += line.len();
-        if !is_scheduled_marker(line, prefix) {
-            continue;
-        }
-        if found.is_some() {
-            return Err(failure(
-                relative,
-                at,
-                "A worker declares one Schedule marker; split the work into two workers instead",
-            ));
-        }
-        found = Some(parse(relative, at, &source[at..offset])?);
-    }
-    Ok(found)
-}
-
-fn visible_code(source: &str, visible: &[bool]) -> String {
-    let mut code = String::new();
-    for (byte, is_visible) in source.bytes().zip(visible) {
-        if *is_visible || matches!(byte, b'\n' | b'\r') {
-            code.push(char::from(byte));
-        } else {
-            code.push(' ');
-        }
-    }
-    code
-}
-
-fn annotation_prefix(language: &str) -> &'static str {
-    match language {
-        "rs" | "php" | "rb" => "#[",
-        "cs" => "[",
-        "fs" => "[<",
-        _ => "@",
-    }
-}
-
-fn is_scheduled_marker(line: &str, prefix: &str) -> bool {
-    let Some(rest) = line.trim().strip_prefix(prefix) else {
-        return false;
-    };
-    let name = rest
-        .split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
-        .next()
-        .unwrap_or_default();
-    matches!(name, "Schedule" | "schedule")
+    lines
+        .first()
+        .map(|line| parse(relative, line.start, &source[line.clone()]))
+        .transpose()
 }
 
 fn parse(relative: &str, at: usize, line: &str) -> Result<Schedule, Failure> {

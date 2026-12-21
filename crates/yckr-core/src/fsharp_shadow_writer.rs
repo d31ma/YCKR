@@ -19,7 +19,6 @@ pub struct ShadowWriter<'a> {
 }
 
 impl<'a> ShadowWriter<'a> {
-    const SCHEDULE: &'static str = "Schedule";
     const ROLES: [&'static str; 8] = [
         "Service",
         "Store",
@@ -190,7 +189,7 @@ impl<'a> ShadowWriter<'a> {
     }
 
     fn is_managing(name: &str) -> bool {
-        Self::ROLES.contains(&name) || name == Self::SCHEDULE
+        Self::ROLES.contains(&name) || crate::worker_marker::WorkerMarker::is_erased(name)
     }
 
     fn write_exception(&mut self, index: usize) {

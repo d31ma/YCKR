@@ -371,7 +371,8 @@ fn lower_source(
         input.code.replace_range(marker.span.clone(), &blank);
     }
     let (schedules, markers): (Vec<_>, Vec<_>) = markers.into_iter().partition(|marker| {
-        marker.name == "Schedule" || yckr_core::stored_state::StoredState::marks(&marker.name)
+        yckr_core::worker_marker::WorkerMarker::is_erased(&marker.name)
+            || yckr_core::stored_state::StoredState::marks(&marker.name)
     });
     let uses_behaviors = words(&input.code).any(|word| word == "Behaviors");
     if markers.is_empty() && !uses_behaviors {

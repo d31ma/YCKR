@@ -293,6 +293,7 @@ pub mod web_event_models;
 pub mod web_event_sender;
 pub mod web_event_sources;
 pub mod without_bom;
+pub mod worker_marker;
 pub mod xml_escape;
 pub mod yard;
 pub mod yon_marker;

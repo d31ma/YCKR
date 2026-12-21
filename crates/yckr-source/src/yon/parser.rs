@@ -911,7 +911,7 @@ fn provider(
             "needs" => dependencies = injection_arguments(input, annotation)?,
             name if self::role(name).is_some() && annotation.arguments.is_empty() => {},
             routes::RouteMarker::CLASS | sockets::SocketMarker::CLASS => {},
-            "schedule" if worker => {},
+            "schedule" | "job" if worker => {},
             name if access_marker::AccessMarker::is_name(name) && role == Role::Controller => {},
             _ => return Err(input.failure(annotation.span.start, "Type annotations accept one role, @Lifetime and @Needs only; paths belong to filesystem routing")),
         }

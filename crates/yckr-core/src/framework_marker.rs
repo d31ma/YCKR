@@ -70,7 +70,7 @@ pub fn framework_marker_names() -> impl Iterator<Item = &'static str> {
     MARKER_NAMES.into_iter().chain(lifecycle_names)
 }
 
-pub const MARKER_NAMES: [&str; 48] = [
+pub const MARKER_NAMES: [&str; 49] = [
     "Test",
     "ValueSource",
     "TestSetup",
@@ -90,6 +90,7 @@ pub const MARKER_NAMES: [&str; 48] = [
     "Setup",
     "Description",
     "Schedule",
+    "Job",
     "NeedsAll",
     "CacheSettings",
     "Cached",

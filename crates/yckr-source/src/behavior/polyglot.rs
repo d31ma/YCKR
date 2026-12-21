@@ -225,7 +225,8 @@ pub fn prepare(path: &Path, source: &str, environment: &str) -> Result<Option<Pr
         };
     }
     let (schedules, markers): (Vec<_>, Vec<_>) = markers.into_iter().partition(|marker| {
-        marker.name == "Schedule" || yckr_core::stored_state::StoredState::marks(&marker.name)
+        yckr_core::worker_marker::WorkerMarker::is_erased(&marker.name)
+            || yckr_core::stored_state::StoredState::marks(&marker.name)
     });
     if markers.is_empty() {
         return Ok(Some(yckr_core::prepared::Prepared::Erased(

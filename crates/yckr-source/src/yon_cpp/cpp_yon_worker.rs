@@ -1,5 +1,6 @@
 use super::CppYonController;
 use crate::Failure;
+use crate::job::Job;
 use crate::schedule::Schedule;
 use crate::tac_cpp::{CppClass, CppFailure, CppFile, CppMarkerCheck, CppMemberKind};
 use std::path::Path;
@@ -12,6 +13,7 @@ impl CppYonWorker {
     const CLASS: &'static str = "Handler";
     const METHOD: &'static str = "POST";
     const SCHEDULE: &'static str = "Schedule";
+    const JOB: &'static str = "Job";
     const SHAPE: &'static str = "A C++ worker in server/workers is a `class Handler` with a `POST()` method that takes no parameters; the runtime calls it on the worker's schedule, for example `class [[Schedule({\"fixedDelaySeconds\":300})]] Handler { public: void POST() {} };`";
 
     pub fn is_worker(path: &Path) -> bool {
@@ -32,14 +34,24 @@ impl CppYonWorker {
 
     pub fn schedule(relative: &str, source: &str) -> Result<Option<Schedule>, Failure> {
         let file = CppFile::read(Path::new(relative), source)?;
-        let marker = file
-            .class
+        Self::class_marker(&file.class, Self::SCHEDULE)
+            .map(|(at, arguments)| Schedule::written(relative, at, arguments))
+            .transpose()
+    }
+
+    pub fn job(relative: &str, source: &str) -> Result<Option<Job>, Failure> {
+        let file = CppFile::read(Path::new(relative), source)?;
+        Self::class_marker(&file.class, Self::JOB)
+            .map(|(at, arguments)| Job::written(relative, at, arguments))
+            .transpose()
+    }
+
+    fn class_marker<'a>(class: &'a CppClass, name: &str) -> Option<(usize, &'a str)> {
+        class
             .markers
             .iter()
-            .find(|marker| marker.name == Self::SCHEDULE);
-        marker
-            .map(|marker| Schedule::written(relative, marker.at, &marker.arguments))
-            .transpose()
+            .find(|marker| marker.name == name)
+            .map(|marker| (marker.at, marker.arguments.as_str()))
     }
 
     fn route(path: &Path, class: &CppClass) -> Result<Route, Failure> {

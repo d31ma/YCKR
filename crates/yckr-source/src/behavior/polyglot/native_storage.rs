@@ -32,7 +32,7 @@ impl NativeStorage {
         let markers: Vec<Marker> = super::annotations(&input, language, "tac")?
             .into_iter()
             .filter(|marker| {
-                marker.name != "Schedule"
+                !yckr_core::worker_marker::WorkerMarker::is_erased(&marker.name)
                     && !yckr_core::stored_state::StoredState::marks(&marker.name)
             })
             .collect();

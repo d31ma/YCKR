@@ -1400,3 +1400,16 @@ fn every_runs_in_every_tac_language_and_nowhere_in_yon() {
         .expect("Yon code uses @Schedule");
     assert!(refusal.contains("@Schedule"), "{refusal}");
 }
+
+#[test]
+fn a_job_worker_cannot_also_have_a_schedule() {
+    let source = "@Job({\"mostseconds\":60})\n@Schedule({\"fixedDelaySeconds\":30})\nexport class Handler {\n  static POST() { return {}; }\n}\n";
+    let path = PathBuf::from("server/workers/mirror.ts");
+    let failure = AnnotationRules::check(&path, source).expect_err("refused");
+    let message = failure.diagnostics()[0].message.clone();
+    assert!(message.contains("cannot be on the same"), "{message}");
+    assert!(
+        message.contains("Job") && message.contains("Schedule"),
+        "{message}"
+    );
+}
