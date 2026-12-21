@@ -759,7 +759,11 @@ fn a_job_worker_is_listed_as_a_job_and_not_as_a_timed_worker() {
     write_file(root.path(), "server/workers/mirror.py", JobSources::WORKER);
 
     let project = ProjectDiscovery::discover(root.path()).expect("discovery");
-    let names: Vec<&str> = project.jobs().iter().map(|job| job.name()).collect();
+    let names: Vec<&str> = project
+        .jobs()
+        .iter()
+        .map(super::DeclaredJob::name)
+        .collect();
     assert_eq!(names, ["mirror"]);
     assert_eq!(project.jobs()[0].relative(), "server/workers/mirror.py");
     assert_eq!(project.jobs()[0].job().most_seconds, 60);
