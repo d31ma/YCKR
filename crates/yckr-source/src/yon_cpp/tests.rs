@@ -332,3 +332,65 @@ fn cpp_types_without_a_json_codec_have_no_route_shape() {
         );
     }
 }
+
+#[test]
+fn a_cpp_head_route_answers_head() {
+    let source = Sample::CONTROLLER.replace(
+        "[[GetRoute(\"/{id}\")]] [[Public]]\n    Order getOrder(",
+        "[[HeadRoute(\"/{id}\")]] [[Public]]\n    Order headOrder(",
+    );
+    let controller = Sample::read(&source).expect("controller");
+    assert_eq!(controller.routes[0].verb, "HEAD");
+    assert_eq!(controller.routes[0].method, "headOrder");
+}
+
+#[test]
+fn a_cpp_route_reads_a_file_answer() {
+    let source = Sample::CONTROLLER.replace(
+        "[[GetRoute(\"/{id}\")]] [[Public]]\n    Order getOrder(",
+        "[[GetRoute(\"/{id}\")]] [[Public]] [[FileAnswer(\"media\")]]\n    std::optional<std::string> getOrder(",
+    );
+    let controller = Sample::read(&source).expect("controller");
+    assert_eq!(controller.routes[0].file_answer.as_deref(), Some("media"));
+    assert_eq!(controller.routes[1].file_answer, None);
+}
+
+#[test]
+fn a_cpp_post_route_may_answer_with_a_file() {
+    let source = Sample::CONTROLLER.replace(
+        "[[PostRoute]] [[Allow(Admin, Editor)]]\n    void postOrder(",
+        "[[PostRoute]] [[Allow(Admin, Editor)]] [[FileAnswer(\"exports\")]]\n    std::string postOrder(",
+    );
+    let controller = Sample::read(&source).expect("controller");
+    assert_eq!(controller.routes[1].file_answer.as_deref(), Some("exports"));
+}
+
+#[test]
+fn a_cpp_file_answer_is_refused_in_the_wrong_place_or_shape() {
+    let cases = [
+        (
+            "[[DeleteRoute(\"/{id}\")]]\n    std::optional<Order> deleteOrder(",
+            "[[DeleteRoute(\"/{id}\")]] [[FileAnswer(\"media\")]]\n    std::string deleteOrder(",
+            "[[FileAnswer]] needs [[GetRoute]] or [[PostRoute]] on the same method",
+        ),
+        (
+            "[[GetRoute(\"/{id}\")]] [[Public]]\n    Order getOrder(",
+            "[[GetRoute(\"/{id}\")]] [[Public]] [[FileAnswer(\"Media\")]]\n    std::string getOrder(",
+            "lowercase letters and digits",
+        ),
+        (
+            "[[GetRoute(\"/{id}\")]] [[Public]]\n    Order getOrder(",
+            "[[GetRoute(\"/{id}\")]] [[Public]] [[FileAnswer]]\n    std::string getOrder(",
+            "needs its arguments",
+        ),
+        (
+            "[[GetRoute(\"/{id}\")]] [[Public]]\n    Order getOrder(",
+            "[[GetRoute(\"/{id}\")]] [[Public]] [[FileAnswer(\"media\")]]\n    Order getOrder(",
+            "returns the path of the file as text",
+        ),
+    ];
+    for (from, to, expected) in cases {
+        let failure = Sample::refusal(from, to);
+        assert!(failure.contains(expected), "{to}: {failure}");
+    }
+}

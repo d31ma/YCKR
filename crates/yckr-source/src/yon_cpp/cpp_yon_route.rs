@@ -25,6 +25,10 @@ impl<'a> CppYonRoute<'a> {
         ("StreamRoute", "GET", "stream"),
     ];
     const STREAM_MARKER: &'static str = "StreamRoute";
+    const FILE_MARKER: &'static str = "FileAnswer";
+    const FILE_TYPES: [&'static str; 2] = ["std::string", "std::optional<std::string>"];
+    const FILE_NAME: &'static str = "[[FileAnswer]] takes the name of a folder from handlers.files in server/application.json, written in quotes, with only lowercase letters and digits, for example [[FileAnswer(\"media\")]]";
+    const FILE_RETURNS: &'static str = "A C++ [[FileAnswer]] method returns the path of the file as text: std::string, or std::optional<std::string> when there may be no file";
     const GENERATOR: &'static str = "yckr::Generator<";
     const SHAPES: [&'static str; 2] = [
         "A C++ route method that returns yckr::Generator<Model> sends a stream, so mark it [[StreamRoute]] and start its name with 'stream'",
@@ -90,6 +94,7 @@ impl<'a> CppYonRoute<'a> {
         self.check_static()?;
         let parameters = CppYonParameter::all(self, &pattern)?;
         let status = CppYonStatus::read(self.path, self.member, Self::SUCCESS, Self::STATUS)?;
+        let file_answer = self.file_answer()?;
         Ok(Route {
             verb: self.verb.to_owned(),
             method: self.member.name.clone(),
@@ -102,6 +107,7 @@ impl<'a> CppYonRoute<'a> {
             parameters,
             returns: self.member.plain_type(),
             access,
+            file_answer,
             ..Route::default()
         })
     }
@@ -121,6 +127,41 @@ impl<'a> CppYonRoute<'a> {
 
     pub fn marker_name(&self) -> &str {
         &self.marker.name
+    }
+
+    fn file_answer(&self) -> Result<Option<String>, Failure> {
+        self.member
+            .markers
+            .iter()
+            .find(|marker| marker.name == Self::FILE_MARKER)
+            .map(|marker| self.file_answer_of(marker))
+            .transpose()
+    }
+
+    fn file_answer_of(&self, marker: &CppAttribute) -> Result<String, Failure> {
+        self.check_file_returns()?;
+        Self::file_name(&marker.arguments).ok_or_else(|| self.failure(Self::FILE_NAME))
+    }
+
+    fn check_file_returns(&self) -> Result<(), Failure> {
+        let written: String = self.member.plain_type().split_whitespace().collect();
+        Self::FILE_TYPES
+            .contains(&written.as_str())
+            .then_some(())
+            .ok_or_else(|| self.failure(Self::FILE_RETURNS))
+    }
+
+    fn file_name(arguments: &str) -> Option<String> {
+        arguments
+            .trim()
+            .strip_prefix('"')
+            .and_then(|rest| rest.strip_suffix('"'))
+            .filter(|name| !name.is_empty())
+            .filter(|name| {
+                name.bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+            })
+            .map(str::to_owned)
     }
 
     fn check_static(&self) -> Result<(), Failure> {
