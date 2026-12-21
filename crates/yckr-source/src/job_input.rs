@@ -6,7 +6,9 @@ pub struct JobInput;
 impl JobInput {
     const METHOD: &'static str = "POST";
     const CODE: u16 = 1504;
-    const SKIPPED: [&'static str; 3] = ["self", "this", "request"];
+    const RECEIVERS: [&'static str; 2] = ["self", "this"];
+    const REQUEST: &'static str = "request";
+    const LATE_REQUEST: &'static str = "A job worker's POST takes `request` first, then the job input, for example `def POST(request, mirror: Mirror)`; a parameter before `request` is not allowed";
     const TOO_MANY: &'static str =
         "A job worker's POST takes at most one model, the job input, after an optional `request`";
     const UNTYPED: &'static str = "A job worker's POST input needs a written type, for example `def POST(request, mirror: Mirror)`; in JavaScript write `@param {Mirror} mirror`";
@@ -49,7 +51,9 @@ impl JobInput {
         let Some((at, list)) = Self::post_parameters(&code) else {
             return Ok(None);
         };
-        let inputs = Self::inputs(&list);
+        let parameters = Self::parameters(&list);
+        Self::refuse_late_request(relative, at, &parameters)?;
+        let inputs = Self::inputs(parameters);
         Self::refuse_many(relative, at, &inputs)?;
         inputs
             .first()
@@ -105,10 +109,32 @@ impl JobInput {
         }
     }
 
-    fn inputs(list: &str) -> Vec<String> {
+    fn parameters(list: &str) -> Vec<String> {
         Self::split(list)
             .into_iter()
-            .filter(|written| !Self::skipped(written))
+            .filter(|written| !Self::names_any(written, &Self::RECEIVERS))
+            .collect()
+    }
+
+    fn refuse_late_request(
+        relative: &str,
+        at: usize,
+        parameters: &[String],
+    ) -> Result<(), Failure> {
+        let late = parameters
+            .iter()
+            .skip(1)
+            .any(|written| Self::names_any(written, &[Self::REQUEST]));
+        if late {
+            return Err(Self::failure(relative, at, Self::LATE_REQUEST));
+        }
+        Ok(())
+    }
+
+    fn inputs(parameters: Vec<String>) -> Vec<String> {
+        parameters
+            .into_iter()
+            .filter(|written| !Self::names_any(written, &[Self::REQUEST]))
             .collect()
     }
 
@@ -135,8 +161,8 @@ impl JobInput {
         }
     }
 
-    fn skipped(written: &str) -> bool {
-        Self::words(written).any(|word| Self::SKIPPED.contains(&word))
+    fn names_any(written: &str, names: &[&str]) -> bool {
+        Self::words(written).any(|word| names.contains(&word))
     }
 
     fn words(written: &str) -> impl Iterator<Item = &str> {
@@ -260,6 +286,18 @@ mod tests {
                 .iter()
                 .all(|text| text.contains("at most one model")),
             "{rendered:?}"
+        );
+    }
+
+    #[test]
+    fn a_typed_parameter_before_request_is_refused() {
+        let found = input(
+            "server/workers/mirror.py",
+            "@job({\"mostseconds\":60})\nclass Handler:\n    @staticmethod\n    def POST(mirror: Mirror, request):\n        return {}\n",
+        );
+        assert!(
+            format!("{found:?}").contains("before `request`"),
+            "{found:?}"
         );
     }
 

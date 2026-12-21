@@ -930,3 +930,22 @@ fn a_starter_for_a_job_that_takes_no_input_is_refused() {
     let rendered = discovery_error(root.path());
     assert!(rendered.contains("takes no input"), "{rendered}");
 }
+
+#[test]
+fn a_worker_without_a_job_marker_cannot_take_an_input() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(
+        root.path(),
+        "server/workers/beat.py",
+        "class Handler:\n    @staticmethod\n    def POST(request, mirror: Mirror):\n        return {'status': 204, 'headers': {}, 'body': ''}\n",
+    );
+    write_file(
+        root.path(),
+        ".yckrrc",
+        r#"{"workers":{"server/workers/beat.py":{"every_seconds":10}}}"#,
+    );
+
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1504"), "{rendered}");
+    assert!(rendered.contains("no @Job marker"), "{rendered}");
+}

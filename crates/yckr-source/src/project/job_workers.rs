@@ -69,9 +69,39 @@ impl JobWorkers {
         let source = std::str::from_utf8(worker_bytes).ok()?;
         let job = Job::declared(&portable, source)
             .map_err(|failure| diagnostics.extend_from_slice(failure.diagnostics()))
-            .ok()
-            .flatten()?;
-        Some((portable, job))
+            .ok()?;
+        Self::refuse_plain_input(&portable, source, job.as_ref(), diagnostics);
+        Some((portable, job?))
+    }
+
+    fn refuse_plain_input(
+        relative: &str,
+        source: &str,
+        job: Option<&Job>,
+        diagnostics: &mut Vec<Diagnostic>,
+    ) {
+        let checked = Self::plain_text_worker(relative, job);
+        let input = checked.then(|| JobInput::declared(relative, source));
+        let refused = input.is_some_and(|found| !matches!(found, Ok(None)));
+        diagnostics.extend(refused.then(|| Self::plain_input(relative)));
+    }
+
+    fn plain_text_worker(relative: &str, job: Option<&Job>) -> bool {
+        let cpp = yckr_core::cpp_source::CppSource::is_cpp(Path::new(relative));
+        [job.is_none(), cpp] == [true, false]
+    }
+
+    fn plain_input(relative: &str) -> Diagnostic {
+        diagnostic(
+            Failure::yckr_code(Self::CODE),
+            format!(
+                "Worker '{relative}' has a POST input but no @Job marker; only a job worker's POST takes an input, the model its @StartsJob route returns"
+            ),
+            Some(String::from(
+                "Add a @Job marker to the worker, or remove the parameter after `request`.",
+            )),
+            source_span(relative, 0, relative.len()),
+        )
     }
 
     fn once(configured: &Workers, relative: &str, diagnostics: &mut Vec<Diagnostic>) -> bool {
