@@ -179,8 +179,8 @@ impl JobInput {
 mod tests {
     use super::JobInput;
 
-    fn input(relative: &str, source: &str) -> Option<String> {
-        JobInput::declared(relative, source).expect(relative)
+    fn input(relative: &str, source: &str) -> Result<Option<String>, String> {
+        JobInput::declared(relative, source).map_err(|failure| format!("{relative}: {failure:?}"))
     }
 
     #[test]
@@ -219,11 +219,11 @@ mod tests {
                 "class [[Job({\"mostseconds\":60})]] Handler { public: void POST(Mirror mirror) {} };\n",
             ),
         ];
-        let found: Vec<Option<String>> = cases
+        let found: Vec<Result<Option<String>, String>> = cases
             .iter()
             .map(|(relative, source)| input(relative, source))
             .collect();
-        assert_eq!(found, vec![Some(String::from("Mirror")); cases.len()]);
+        assert_eq!(found, vec![Ok(Some(String::from("Mirror"))); cases.len()]);
     }
 
     #[test]
@@ -232,7 +232,7 @@ mod tests {
             "server/workers/mirror.py",
             "@job({\"mostseconds\":60})\nclass Handler:\n    @staticmethod\n    def POST(request):\n        return {}\n",
         );
-        assert_eq!(found, None);
+        assert_eq!(found, Ok(None));
     }
 
     #[test]
@@ -241,7 +241,7 @@ mod tests {
             "server/workers/mirror.lua",
             "-- @Job({\"mostseconds\":60})\n---@class Handler\nHandler = {}\n\n---@param mirror Mirror\n---@return nil\nfunction Handler.POST(mirror)\nend\n",
         );
-        assert_eq!(found, Some(String::from("Mirror")));
+        assert_eq!(found, Ok(Some(String::from("Mirror"))));
     }
 
     #[test]

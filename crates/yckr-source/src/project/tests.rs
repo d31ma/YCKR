@@ -888,7 +888,7 @@ fn a_starter_that_returns_the_job_input_type_is_accepted() {
     write_file(
         root.path(),
         "server/controllers/MirrorsController.ts",
-        &JobSources::starter("Mirror"),
+        JobSources::starter("Mirror"),
     );
 
     let project = ProjectDiscovery::discover(root.path()).expect("discovery");
@@ -907,7 +907,7 @@ fn a_starter_that_returns_another_type_than_the_job_input_is_refused() {
     write_file(
         root.path(),
         "server/controllers/MirrorsController.ts",
-        &JobSources::starter("Order"),
+        JobSources::starter("Order"),
     );
 
     let rendered = discovery_error(root.path());
@@ -924,7 +924,7 @@ fn a_starter_for_a_job_that_takes_no_input_is_refused() {
     write_file(
         root.path(),
         "server/controllers/MirrorsController.ts",
-        &JobSources::starter("Mirror"),
+        JobSources::starter("Mirror"),
     );
 
     let rendered = discovery_error(root.path());

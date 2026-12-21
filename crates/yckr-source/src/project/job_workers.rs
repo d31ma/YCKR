@@ -103,7 +103,9 @@ impl JobWorkers {
         let file = server_files
             .iter()
             .find(|file| file.relative == Path::new(&relative))?;
-        let input = Self::input(&relative, &file.bytes, diagnostics)?;
+        let input = Self::input(&relative, &file.bytes)
+            .map_err(|failure| diagnostics.extend_from_slice(failure.diagnostics()))
+            .ok()?;
         let source = context
             .discover_handler(&file.relative, file.bytes.clone())
             .map_err(|failure| diagnostics.extend_from_slice(failure.diagnostics()))
@@ -116,14 +118,8 @@ impl JobWorkers {
         })
     }
 
-    fn input(
-        relative: &str,
-        bytes: &[u8],
-        diagnostics: &mut Vec<Diagnostic>,
-    ) -> Option<Option<String>> {
-        let source = std::str::from_utf8(bytes).ok()?;
+    fn input(relative: &str, bytes: &[u8]) -> Result<Option<String>, Failure> {
+        let source = std::str::from_utf8(bytes).unwrap_or_default();
         JobInput::declared(relative, source)
-            .map_err(|failure| diagnostics.extend_from_slice(failure.diagnostics()))
-            .ok()
     }
 }
