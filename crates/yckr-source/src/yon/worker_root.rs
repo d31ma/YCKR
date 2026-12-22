@@ -32,7 +32,7 @@ impl WorkerRoot {
             .transpose()
     }
 
-    fn is_worker(path: &Path) -> bool {
+    pub fn is_worker(path: &Path) -> bool {
         path.starts_with(Self::FOLDER)
     }
 

@@ -3,8 +3,10 @@ use crate::Failure;
 use crate::job::Job;
 use crate::schedule::Schedule;
 use crate::tac_cpp::{
-    CppClass, CppFailure, CppFile, CppMarkerCheck, CppMember, CppMemberKind, CppParameter,
+    CppAttribute, CppClass, CppFailure, CppFile, CppMarkerCheck, CppMember, CppMemberKind,
+    CppParameter,
 };
+use crate::worker_job_start::WorkerJobStart;
 use std::path::Path;
 use yckr_core::cpp_type_text::CppTypeText;
 use yckr_core::plan::{ParameterSource, Route, RouteParameter};
@@ -18,6 +20,7 @@ impl CppYonWorker {
     const METHOD: &'static str = "POST";
     const SCHEDULE: &'static str = "Schedule";
     const JOB: &'static str = "Job";
+    const STARTS_JOB: &'static str = "StartsJob";
     const MOST_JOB_INPUTS: usize = 1;
     const JOB_SHAPE: &'static str = "A C++ job worker in server/workers is a `class [[Job({...})]] Handler` with a `POST` method that takes at most one model, the job input, for example `void POST(Mirror mirror) {}`";
     const SHAPE: &'static str = "A C++ worker in server/workers is a `class Handler` with a `POST()` method that takes no parameters; the runtime calls it on the worker's schedule, for example `class [[Schedule({\"fixedDelaySeconds\":300})]] Handler { public: void POST() {} };`";
@@ -60,6 +63,27 @@ impl CppYonWorker {
             .parameters
             .first()
             .map(|parameter| parameter.type_text.clone()))
+    }
+
+    pub fn job_start(relative: &str, source: &str) -> Result<Option<WorkerJobStart>, Failure> {
+        let file = CppFile::read(Path::new(relative), source)?;
+        file.class
+            .members
+            .iter()
+            .find_map(Self::job_marker)
+            .map(|(member, marker)| {
+                let returns = (member.name == Self::METHOD).then(|| member.plain_type());
+                WorkerJobStart::written(relative, marker.at, &marker.arguments, returns.as_deref())
+            })
+            .transpose()
+    }
+
+    fn job_marker(member: &CppMember) -> Option<(&CppMember, &CppAttribute)> {
+        member
+            .markers
+            .iter()
+            .find(|marker| marker.name == Self::STARTS_JOB)
+            .map(|marker| (member, marker))
     }
 
     fn class_marker<'a>(class: &'a CppClass, name: &str) -> Option<(usize, &'a str)> {

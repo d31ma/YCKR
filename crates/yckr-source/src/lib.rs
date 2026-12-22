@@ -38,6 +38,7 @@ pub mod tool_restart;
 pub mod toolchain;
 pub mod toolchain_state;
 pub mod topic_checks;
+pub mod worker_job_start;
 pub mod yon;
 pub mod yon_cpp;
 

@@ -24,6 +24,7 @@ mod source_walk;
 mod view_kind;
 mod view_route;
 mod view_source;
+mod worker_job_check;
 mod worker_schedules;
 
 pub use declared_job::DeclaredJob;
@@ -56,6 +57,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use view_route::ViewRoute;
 use view_source::ViewSource;
+use worker_job_check::WorkerJobCheck;
 use worker_schedules::WorkerSchedules;
 
 #[derive(Clone, Debug)]

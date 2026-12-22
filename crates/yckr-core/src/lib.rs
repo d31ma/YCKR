@@ -231,6 +231,7 @@ pub mod native_trays;
 #[cfg(test)]
 mod native_trays_tests;
 mod native_trays_visitor;
+pub mod optional_type;
 pub mod outgoing_hosts_rule;
 pub mod page_file_name;
 pub mod parameter_markers;

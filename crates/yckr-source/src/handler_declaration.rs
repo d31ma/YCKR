@@ -338,6 +338,8 @@ pub fn lower_annotation_entry(
     has_modules: bool,
 ) -> Result<LoweredEntry, Failure> {
     reject_shebang(contents, portable)?;
+    let erased = crate::worker_job_start::WorkerJobStart::erased(relative_source, contents);
+    let contents = erased.as_deref().unwrap_or(contents);
     let worker = crate::yon::WorkerRoot::renamed(relative_source, contents)?;
     let contents = worker.as_deref().unwrap_or(contents);
     crate::convention::check_handler(relative_source, contents)?;

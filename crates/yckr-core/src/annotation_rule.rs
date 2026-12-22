@@ -12,6 +12,7 @@ pub struct Rule {
     pub with: &'static [&'static str],
     pub clashes: &'static [&'static str],
     pub class_needs: &'static [&'static str],
+    pub alone_in: &'static [&'static str],
     pub one_per_method: bool,
     pub refuses_constructor: bool,
     pub refuses_nullable: bool,
@@ -38,6 +39,7 @@ impl Rule {
             with: &[],
             clashes: &[],
             class_needs: &[],
+            alone_in: &[],
             one_per_method: false,
             refuses_constructor: false,
             refuses_nullable: false,
@@ -101,6 +103,10 @@ impl Rule {
             class_needs,
             ..self
         }
+    }
+
+    pub const fn alone_in(self, alone_in: &'static [&'static str]) -> Self {
+        Self { alone_in, ..self }
     }
 
     pub const fn one_per_method(self) -> Self {
@@ -243,6 +249,7 @@ impl AnnotationRules {
     pub const OUTGOING_HOST_CHANGES: &'static [&'static str] =
         &["PostRoute", "PutRoute", "PatchRoute", "DeleteRoute"];
     pub const JOB_CHANGES: &'static [&'static str] = Self::OUTGOING_HOST_CHANGES;
+    pub const TIMED_CLASSES: &'static [&'static str] = &["Schedule"];
     pub const HTTP_METHODS: &'static [&'static str] = &[
         "GetRoute",
         "PostRoute",
@@ -427,7 +434,7 @@ impl AnnotationRules {
         Rule::new(
             "Job",
             Self::TYPE,
-            "runs this worker as a long job that a route starts, with a declared longest time",
+            "runs this worker as a long job with a declared longest time; a route, a scheduled worker or the server start starts it",
         )
         .needs_arguments()
         .reach(Self::NOWHERE, Self::SERVER_ROLES)
@@ -756,11 +763,12 @@ impl AnnotationRules {
         Rule::new(
             "StartsJob",
             Self::METHOD,
-            "means the method starts the named job; its return value is the job's input, and the caller gets 202 and a job id",
+            "means the method starts the named job; its return value is the job's input. The caller of a route gets 202 and a job id; a scheduled worker that returns nothing starts no job",
         )
         .needs_arguments()
         .reach(Self::NOWHERE, Self::SERVER_ERRORS)
         .with(Self::JOB_CHANGES)
+        .alone_in(Self::TIMED_CLASSES)
         .clashes(&["StopsJob", "ClearsJobs"])
         .code(2015),
         Rule::new(

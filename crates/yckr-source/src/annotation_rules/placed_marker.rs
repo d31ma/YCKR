@@ -58,7 +58,12 @@ impl PlacedMarker<'_> {
 
     fn partnered(&self, rule: &Rule, language: &str) -> Option<String> {
         let missing = Self::lacks_any(rule.with, self.neighbours);
-        missing.then(|| Messages::without_partner(rule, language, self.target))
+        let alone = self
+            .class_markers
+            .iter()
+            .any(|name| rule.alone_in.contains(&name.as_str()));
+        let refused = [missing, alone] == [true, false];
+        refused.then(|| Messages::without_partner(rule, language, self.target))
     }
 
     fn clashing(&self, rule: &Rule, language: &str) -> Option<String> {

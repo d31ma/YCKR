@@ -22,6 +22,8 @@ mod routes;
 mod ruby;
 mod sockets;
 mod worker_plan;
+mod worker_returns;
+pub use worker_returns::WorkerReturns;
 
 pub struct Parsed {
     pub plan: Plan,

@@ -1155,8 +1155,13 @@ impl StartingWorker {
 fn a_scheduled_worker_that_returns_the_job_input_or_nothing_is_accepted() {
     let starter = StartingWorker::typescript(StartingWorker::SCHEDULE, "Mirror | null");
     let root = StartingWorker::with_job(&starter);
-    let found = ProjectDiscovery::discover(root.path()).map(|project| project.workers().len());
-    assert_eq!(found.map_err(|failure| failure.to_string()), Ok(1));
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    let job_names: Vec<Option<&str>> = project
+        .workers()
+        .iter()
+        .map(super::ScheduledWorker::starts_job)
+        .collect();
+    assert_eq!(job_names, [Some("mirror")]);
 }
 
 #[test]

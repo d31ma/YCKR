@@ -95,7 +95,7 @@ impl JobWorkers {
         diagnostic(
             Failure::yckr_code(Self::CODE),
             format!(
-                "Worker '{relative}' has a POST input but no @Job marker; only a job worker's POST takes an input, the model its @StartsJob route returns"
+                "Worker '{relative}' has a POST input but no @Job marker; only a job worker's POST takes an input, the model that its @StartsJob method returns"
             ),
             Some(String::from(
                 "Add a @Job marker to the worker, or remove the parameter after `request`.",
@@ -116,7 +116,7 @@ impl JobWorkers {
         diagnostic(
             Failure::yckr_code(Self::CODE),
             format!(
-                "Worker '{relative}' declares Job and a .yckrrc interval; a job runs only when a route starts it"
+                "Worker '{relative}' declares Job and a .yckrrc interval; a job never runs on an interval"
             ),
             Some(String::from("Delete the .yckrrc entry or the Job marker.")),
             source_span(relative, 0, relative.len()),
@@ -136,6 +136,8 @@ impl JobWorkers {
         let input = Self::input(&relative, &file.bytes)
             .map_err(|failure| diagnostics.extend_from_slice(failure.diagnostics()))
             .ok()?;
+        let started = Self::refuse_server_input(&relative, job, input.as_deref());
+        diagnostics.extend(started);
         let source = context
             .discover_handler(&file.relative, file.bytes.clone())
             .map_err(|failure| diagnostics.extend_from_slice(failure.diagnostics()))
@@ -146,6 +148,20 @@ impl JobWorkers {
             source,
             input,
         })
+    }
+
+    fn refuse_server_input(relative: &str, job: Job, input: Option<&str>) -> Option<Diagnostic> {
+        let model = input.filter(|_| job.start_with_server)?;
+        Some(diagnostic(
+            Failure::yckr_code(Self::CODE),
+            format!(
+                "Job worker '{relative}' starts with the server, so its POST takes no input, but it takes a {model}"
+            ),
+            Some(String::from(
+                "Remove the parameter, or remove startwithserver and start the job from a route or a scheduled worker.",
+            )),
+            source_span(relative, 0, relative.len()),
+        ))
     }
 
     fn input(relative: &str, bytes: &[u8]) -> Result<Option<String>, Failure> {

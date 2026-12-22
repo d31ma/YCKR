@@ -1,6 +1,6 @@
 use super::{
     CaptureProblem, CapturedSources, Discovered, IncludedFolders, JobWorkers, Project,
-    SnapshotContext, WorkerSchedules,
+    SnapshotContext, WorkerJobCheck, WorkerSchedules,
 };
 use crate::Failure;
 use crate::handler_declaration::OwnedSourceRoot;
@@ -78,6 +78,7 @@ impl ProjectDiscovery {
         let workers = WorkerSchedules::discover(&context, &captured, &mut found.diagnostics);
         let jobs = JobWorkers::discover(&context, &captured, &mut found.diagnostics);
         found.check_jobs(&jobs);
+        WorkerJobCheck::check(&workers, &jobs, &mut found.diagnostics);
         let exports_elements =
             yckr_core::native_site::SiteSettings::exports_elements(&canonical_root);
         let mount = yckr_core::native_site::SiteSettings::mount(&canonical_root)?;

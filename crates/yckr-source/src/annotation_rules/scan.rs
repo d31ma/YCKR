@@ -633,7 +633,7 @@ impl Scan {
         if rule.instance && found.is_static {
             return Some(Messages::not_static(rule, language, target));
         }
-        self.neighbour_problem(index, found, target)
+        self.neighbour_problem(index, found, target, class_names)
             .or_else(|| Self::class_problem(found, language, class_names))
     }
 
@@ -962,7 +962,13 @@ impl Scan {
         pieces
     }
 
-    fn neighbour_problem(&self, index: usize, found: &Found, target: Target) -> Option<String> {
+    fn neighbour_problem(
+        &self,
+        index: usize,
+        found: &Found,
+        target: Target,
+        class_names: &[&str],
+    ) -> Option<String> {
         let rule = found.rule;
         let language = self.language.as_str();
         let neighbours: Vec<(usize, &Found)> = self
@@ -986,7 +992,8 @@ impl Scan {
         let has_partner = neighbours
             .iter()
             .any(|(_, other)| rule.with.contains(&other.rule.name));
-        if !rule.with.is_empty() && !has_partner {
+        let alone = class_names.iter().any(|name| rule.alone_in.contains(name));
+        if !rule.with.is_empty() && !has_partner && !alone {
             return Some(Messages::without_partner(rule, language, target));
         }
         let repeated = rule.one_per_method
@@ -1226,11 +1233,22 @@ impl Messages {
 
     pub(super) fn without_partner(rule: &Rule, language: &str, target: Target) -> String {
         format!(
-            "{} needs {} on the same {}. {}",
+            "{} needs {} on the same {}{}. {}",
             Self::spelled(language, rule.name),
             Self::spelled_list(language, rule.with),
             target.word(),
+            Self::alone_text(rule, language),
             rule.explained()
+        )
+    }
+
+    fn alone_text(rule: &Rule, language: &str) -> String {
+        if rule.alone_in.is_empty() {
+            return String::new();
+        }
+        format!(
+            ", or a class marked {}",
+            Self::spelled_list(language, rule.alone_in)
         )
     }
 

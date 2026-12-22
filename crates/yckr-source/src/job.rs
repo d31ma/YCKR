@@ -8,15 +8,29 @@ pub struct Job {
     pub most_at_once: u64,
     pub most_waiting: u64,
     pub restart: bool,
+    pub start_with_server: bool,
+    pub restart_after_seconds: Option<u64>,
 }
 
 impl Job {
     const NAMES: [&str; 2] = ["Job", "job"];
-    const KEYS: [&str; 4] = ["mostseconds", "mostatonce", "mostwaiting", "restart"];
+    const KEYS: [&str; 6] = [
+        Self::MOST_SECONDS,
+        Self::MOST_AT_ONCE,
+        Self::MOST_WAITING,
+        Self::RESTART,
+        Self::START_WITH_SERVER,
+        Self::RESTART_AFTER,
+    ];
     const MOST_SECONDS: &str = "mostseconds";
     const MOST_AT_ONCE: &str = "mostatonce";
     const MOST_WAITING: &str = "mostwaiting";
     const RESTART: &str = "restart";
+    const START_WITH_SERVER: &str = "startwithserver";
+    const RESTART_AFTER: &str = "restartafterseconds";
+    const RESTART_AFTER_LIMIT: u64 = 3_600;
+    const RESTART_ALONE: &str = "Job.restartafterseconds needs \"startwithserver\":true, because only a job that starts with the server is started again after a failure";
+    const RESTART_TWICE: &str = "Job.restart and Job.startwithserver cannot both be true: a job that starts with the server already starts at every server start";
     const SECONDS_LIMIT: u64 = 86_400;
     const AT_ONCE_LIMIT: u64 = 1_024;
     const WAITING_LIMIT: u64 = 100_000;
@@ -93,13 +107,18 @@ impl Job {
             Self::MOST_WAITING,
             Some(Self::DEFAULT_WAITING),
         )?;
-        let restart = Self::restart(relative, at, object)?;
-        Ok(Self {
+        let restart = Self::flag(relative, at, object, Self::RESTART)?;
+        let start_with_server = Self::flag(relative, at, object, Self::START_WITH_SERVER)?;
+        let restart_after_seconds = Self::restart_after(relative, at, object)?;
+        Self {
             most_seconds,
             most_at_once,
             most_waiting,
             restart,
-        })
+            start_with_server,
+            restart_after_seconds,
+        }
+        .checked_starts(relative, at)
     }
 
     fn refuse_unknown_keys(
@@ -117,7 +136,7 @@ impl Job {
             relative,
             at,
             format!(
-                "Job does not know `{key}`; it accepts mostseconds and the optional mostatonce, mostwaiting and restart"
+                "Job does not know `{key}`; it accepts mostseconds and the optional mostatonce, mostwaiting, restart, startwithserver and restartafterseconds"
             ),
         ))
     }
@@ -141,6 +160,7 @@ impl Job {
         match key {
             Self::MOST_SECONDS => 1..=Self::SECONDS_LIMIT,
             Self::MOST_AT_ONCE => 1..=Self::AT_ONCE_LIMIT,
+            Self::RESTART_AFTER => 1..=Self::RESTART_AFTER_LIMIT,
             _ => 0..=Self::WAITING_LIMIT,
         }
     }
@@ -159,13 +179,40 @@ impl Job {
         Self::failure(relative, at, message)
     }
 
-    fn restart(relative: &str, at: usize, object: &Map<String, Value>) -> Result<bool, Failure> {
-        let Some(value) = object.get(Self::RESTART) else {
+    fn checked_starts(self, relative: &str, at: usize) -> Result<Self, Failure> {
+        let alone = [self.start_with_server, self.restart_after_seconds.is_some()];
+        if alone == [false, true] {
+            return Err(Self::failure(relative, at, Self::RESTART_ALONE));
+        }
+        if [self.start_with_server, self.restart] == [true, true] {
+            return Err(Self::failure(relative, at, Self::RESTART_TWICE));
+        }
+        Ok(self)
+    }
+
+    fn restart_after(
+        relative: &str,
+        at: usize,
+        object: &Map<String, Value>,
+    ) -> Result<Option<u64>, Failure> {
+        object
+            .contains_key(Self::RESTART_AFTER)
+            .then(|| Self::number(relative, at, object, Self::RESTART_AFTER, None))
+            .transpose()
+    }
+
+    fn flag(
+        relative: &str,
+        at: usize,
+        object: &Map<String, Value>,
+        key: &str,
+    ) -> Result<bool, Failure> {
+        let Some(value) = object.get(key) else {
             return Ok(false);
         };
         value
             .as_bool()
-            .ok_or_else(|| Self::failure(relative, at, "Job.restart must be true or false"))
+            .ok_or_else(|| Self::failure(relative, at, format!("Job.{key} must be true or false")))
     }
 
     fn object(relative: &str, at: usize, line: &str) -> Result<Map<String, Value>, Failure> {
@@ -211,6 +258,8 @@ mod tests {
             most_at_once: 2,
             most_waiting: 10,
             restart: true,
+            start_with_server: false,
+            restart_after_seconds: None,
         }
     }
 
@@ -299,8 +348,30 @@ mod tests {
                 most_at_once: 1,
                 most_waiting: 100,
                 restart: false,
+                start_with_server: false,
+                restart_after_seconds: None,
             })
         );
+    }
+
+    #[test]
+    fn every_worker_language_reads_a_job_that_starts_with_the_server() {
+        let settings = "{\"mostseconds\":60,\"startwithserver\":true,\"restartafterseconds\":30}";
+        for (relative, source) in sources() {
+            let job = Job::declared(relative, &source.replace(FULL, settings))
+                .unwrap_or_else(|failure| panic!("{relative}: {failure:?}"))
+                .unwrap_or_else(|| panic!("{relative}: no job"));
+            assert!(job.start_with_server, "{relative}");
+            assert_eq!(job.restart_after_seconds, Some(30), "{relative}");
+        }
+    }
+
+    #[test]
+    fn a_job_that_starts_with_the_server_may_leave_out_the_restart() {
+        let source = "@Job({\"mostseconds\":60,\"startwithserver\":true})\nclass Handler {}";
+        let job = Job::declared("server/workers/mirror.ts", source).expect("job");
+        let found = job.map(|job| (job.start_with_server, job.restart_after_seconds));
+        assert_eq!(found, Some((true, None)));
     }
 
     #[test]
@@ -324,6 +395,38 @@ mod tests {
             ("{\"mostseconds\":60,\"restart\":\"yes\"}", "restart"),
             ("{\"mostseconds\":60,\"every\":1}", "every"),
             ("60", "strict JSON object"),
+            (
+                "{\"mostseconds\":60,\"startwithserver\":1}",
+                "Job.startwithserver must be true or false",
+            ),
+            (
+                "{\"mostseconds\":60,\"startwithserver\":true,\"restartafterseconds\":0}",
+                "Job.restartafterseconds must be a whole number from 1 to 3600",
+            ),
+            (
+                "{\"mostseconds\":60,\"startwithserver\":true,\"restartafterseconds\":3601}",
+                "Job.restartafterseconds must be a whole number from 1 to 3600",
+            ),
+            (
+                "{\"mostseconds\":60,\"startwithserver\":true,\"restartafterseconds\":null}",
+                "Job.restartafterseconds must be a whole number from 1 to 3600",
+            ),
+            (
+                "{\"mostseconds\":60,\"restartafterseconds\":30}",
+                "Job.restartafterseconds needs",
+            ),
+            (
+                "{\"mostseconds\":60,\"startwithserver\":false,\"restartafterseconds\":30}",
+                "Job.restartafterseconds needs",
+            ),
+            (
+                "{\"mostseconds\":60,\"startwithserver\":true,\"restart\":true}",
+                "cannot both be true",
+            ),
+            (
+                "{\"mostseconds\":60,\"startWithServer\":true}",
+                "startwithserver",
+            ),
         ];
         for (settings, expected) in cases {
             let source = format!("@Job({settings})\nclass Handler {{}}");

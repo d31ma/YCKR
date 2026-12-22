@@ -1,6 +1,7 @@
 use super::{CapturedFile, CapturedSources, ScheduledWorker, SnapshotContext};
 use crate::interpreters::Workers;
 use crate::schedule::Schedule;
+use crate::worker_job_start::WorkerJobStart;
 use std::collections::BTreeMap;
 use std::path::Path;
 use yckr_core::failure::{Failure, diagnostic, source_span};
@@ -120,13 +121,46 @@ impl WorkerSchedules {
             .discover_handler(&file.relative, file.bytes.clone())
             .map_err(|failure| diagnostics.extend_from_slice(failure.diagnostics()))
             .ok()?;
+        let job_start = Self::job_start(&relative, &file.bytes)
+            .and_then(|start| Self::one_answer(&relative, &schedule, start))
+            .map_err(|failure| diagnostics.extend_from_slice(failure.diagnostics()))
+            .ok()?;
         Some(ScheduledWorker {
             relative,
             every_seconds: schedule.every_seconds,
             initial_seconds: schedule.initial_seconds,
             changes_outgoing_hosts: schedule.changes_outgoing_hosts,
+            job_start,
             source,
         })
+    }
+
+    fn job_start(relative: &str, bytes: &[u8]) -> Result<Option<WorkerJobStart>, Failure> {
+        let source = std::str::from_utf8(bytes).unwrap_or_default();
+        WorkerJobStart::declared(relative, source)
+    }
+
+    fn one_answer(
+        relative: &str,
+        schedule: &Schedule,
+        start: Option<WorkerJobStart>,
+    ) -> Result<Option<WorkerJobStart>, Failure> {
+        let two_answers = [start.is_some(), schedule.changes_outgoing_hosts.is_some()];
+        if two_answers == [true, true] {
+            return Err(Self::answers_twice(relative));
+        }
+        Ok(start)
+    }
+
+    fn answers_twice(relative: &str) -> Failure {
+        Failure::one(diagnostic(
+            Failure::yckr_code(WorkerJobStart::CODE),
+            format!(
+                "Worker '{relative}' declares StartsJob and changesOutgoingHosts, but its POST returns one value: the job input or the list of hosts"
+            ),
+            Some(String::from("Split the work into two workers.")),
+            source_span(relative, 0, relative.len()),
+        ))
     }
 
     fn missing_worker(relative: &str) -> Diagnostic {

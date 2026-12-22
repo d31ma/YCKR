@@ -24,6 +24,10 @@ impl PhpDoc {
             .unwrap_or(returns)
     }
 
+    pub fn return_type(documentation: &str) -> Option<String> {
+        Self::tagged_type(documentation, "@return")
+    }
+
     pub fn typed_arrays(source: &str) -> String {
         let mut output = String::with_capacity(source.len());
         let rest = Self::copy_typed_comments(source, &mut output);

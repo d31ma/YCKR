@@ -1431,3 +1431,17 @@ fn handles_error_accepts_a_list_of_error_types() {
         assert!(checked.is_ok(), "{path}: {checked:?}");
     }
 }
+
+#[test]
+fn a_method_starts_a_job_without_a_route_only_in_a_scheduled_class() {
+    let worker = |marker: &str| {
+        format!(
+            "{marker}\nexport class Handler {{\n  @StartsJob(\"mirror\")\n  static POST(): Mirror | null {{ return null; }}\n}}\n"
+        )
+    };
+    let scheduled = worker("@Schedule({\"fixedDelaySeconds\":30})");
+    assert_eq!(Sample::message("ts", Realm::Yon, &scheduled), None);
+    let plain = Sample::message("ts", Realm::Yon, &worker("")).expect("refused");
+    let expected = "on the same method, or a class marked @Schedule";
+    assert!(plain.contains(expected), "{plain}");
+}
