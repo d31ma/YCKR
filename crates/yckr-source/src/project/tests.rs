@@ -995,3 +995,65 @@ fn a_worker_without_a_job_marker_cannot_take_an_input() {
     assert!(rendered.contains("YC1504"), "{rendered}");
     assert!(rendered.contains("no @Job marker"), "{rendered}");
 }
+
+#[test]
+fn a_view_html_page_is_discovered_like_a_tac_html_page() {
+    let root = tempfile::tempdir().expect("project");
+    write_file(root.path(), "client/pages/docs/view.html", "<p>D</p>");
+    write_file(root.path(), "client/pages/old/tac.html", "<p>O</p>");
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    let routes = project.route_graph().routes();
+    assert_eq!(routes[0].route(), "/docs");
+    assert_eq!(routes[0].source_path(), Some("client/pages/docs/view.html"));
+    assert_eq!(routes[1].source_path(), Some("client/pages/old/tac.html"));
+}
+
+#[test]
+fn a_page_folder_with_both_view_names_is_refused() {
+    let root = tempfile::tempdir().expect("project");
+    write_file(root.path(), "client/pages/docs/view.html", "<p>D</p>");
+    write_file(root.path(), "client/pages/docs/tac.html", "<p>D</p>");
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("client/pages/docs/tac.html"), "{rendered}");
+    assert!(rendered.contains("client/pages/docs/view.html"), "{rendered}");
+    assert!(rendered.contains("Keep view.html"), "{rendered}");
+}
+
+#[test]
+fn a_view_companion_beside_a_page_is_refused_and_names_view_html() {
+    let root = tempfile::tempdir().expect("project");
+    write_file(root.path(), "client/pages/view.html", "<p>H</p>");
+    write_file(root.path(), "client/pages/view.css", "p{}");
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("client/pages/view.css"), "{rendered}");
+    assert!(rendered.contains("holds only view.html"), "{rendered}");
+}
+
+#[test]
+fn an_unknown_view_companion_names_the_client_companions() {
+    let root = tempfile::tempdir().expect("project");
+    write_file(root.path(), "client/pages/view.html", "<p>H</p>");
+    write_file(root.path(), "client/pages/docs/view.vue", "<p>V</p>");
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("client/pages/docs/view.vue"), "{rendered}");
+    assert!(rendered.contains("Supported Client companions are view.css"), "{rendered}");
+}
+
+#[test]
+fn an_empty_project_asks_for_a_view_html_page() {
+    let root = tempfile::tempdir().expect("project");
+    fs::create_dir_all(root.path().join("client/pages")).expect("pages");
+    fs::create_dir_all(root.path().join("server/controllers")).expect("controllers");
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("client/pages/view.html"), "{rendered}");
+}
+
+#[test]
+fn every_companion_has_a_view_name_with_the_same_kind() {
+    for extension in ["css", "js", "ts", "rs", "swift", "kt", "cs"] {
+        let old = super::companion_kind(&format!("tac.{extension}"));
+        let new = super::companion_kind(&format!("view.{extension}"));
+        assert!(new.is_some(), "{extension}");
+        assert_eq!(old, new, "{extension}");
+    }
+}
