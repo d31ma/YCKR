@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod application_type_tests;
 pub mod ascii_name;
 pub mod class_name_from_file;
 pub mod external_command;
