@@ -3062,8 +3062,14 @@ mod view_entry_name_tests {
     #[test]
     fn view_entry_names_are_entries_like_tac_entry_names() {
         for extension in ["html", "js", "ts", "rs"] {
-            assert!(super::is_entry_name(&format!("view.{extension}")), "{extension}");
-            assert!(super::is_entry_name(&format!("tac.{extension}")), "{extension}");
+            assert!(
+                super::is_entry_name(&format!("view.{extension}")),
+                "{extension}"
+            );
+            assert!(
+                super::is_entry_name(&format!("tac.{extension}")),
+                "{extension}"
+            );
         }
         assert!(!super::is_entry_name("viewer.ts"));
     }

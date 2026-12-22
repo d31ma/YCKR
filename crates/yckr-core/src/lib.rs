@@ -198,7 +198,6 @@ pub mod native_capability_grants;
 #[cfg(test)]
 mod native_capability_grants_tests;
 pub mod native_companion;
-pub mod page_file_name;
 pub mod native_config;
 pub mod native_display;
 pub mod native_links;
@@ -233,6 +232,7 @@ pub mod native_trays;
 mod native_trays_tests;
 mod native_trays_visitor;
 pub mod outgoing_hosts_rule;
+pub mod page_file_name;
 pub mod parameter_markers;
 pub mod parameter_text;
 pub mod peers_member;

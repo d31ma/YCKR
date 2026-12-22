@@ -157,8 +157,7 @@ impl Discovered {
                     .push(Self::companion_beside_page(&file.relative, name));
             }
             Some(name)
-                if ViewKind::is_client_file(name)
-                    && !RoleSource::is_module_manifest(name) =>
+                if ViewKind::is_client_file(name) && !RoleSource::is_module_manifest(name) =>
             {
                 self.diagnostics
                     .push(Self::companion_without_adapter(&file.relative, name));

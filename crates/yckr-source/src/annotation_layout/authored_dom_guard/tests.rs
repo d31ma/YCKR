@@ -26,7 +26,7 @@ impl DomGuardFixture {
             diagnostic
                 .help
                 .as_deref()
-                .is_some_and(|help| help.contains("tac.html") && help.contains("tac.css"))
+                .is_some_and(|help| help.contains("view.html") && help.contains("view.css"))
         );
     }
 }

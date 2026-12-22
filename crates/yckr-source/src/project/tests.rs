@@ -1014,8 +1014,14 @@ fn a_page_folder_with_both_view_names_is_refused() {
     write_file(root.path(), "client/pages/docs/view.html", "<p>D</p>");
     write_file(root.path(), "client/pages/docs/tac.html", "<p>D</p>");
     let rendered = discovery_error(root.path());
-    assert!(rendered.contains("client/pages/docs/tac.html"), "{rendered}");
-    assert!(rendered.contains("client/pages/docs/view.html"), "{rendered}");
+    assert!(
+        rendered.contains("client/pages/docs/tac.html"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("client/pages/docs/view.html"),
+        "{rendered}"
+    );
     assert!(rendered.contains("Keep view.html"), "{rendered}");
 }
 
@@ -1035,8 +1041,14 @@ fn an_unknown_view_companion_names_the_client_companions() {
     write_file(root.path(), "client/pages/view.html", "<p>H</p>");
     write_file(root.path(), "client/pages/docs/view.vue", "<p>V</p>");
     let rendered = discovery_error(root.path());
-    assert!(rendered.contains("client/pages/docs/view.vue"), "{rendered}");
-    assert!(rendered.contains("Supported Client companions are view.css"), "{rendered}");
+    assert!(
+        rendered.contains("client/pages/docs/view.vue"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("Supported Client companions are view.css"),
+        "{rendered}"
+    );
 }
 
 #[test]
