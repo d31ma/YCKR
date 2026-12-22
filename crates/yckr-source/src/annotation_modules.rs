@@ -14,6 +14,8 @@ mod client_utilities;
 mod csharp_test_helpers;
 pub mod go_shared_code;
 mod helper_callers;
+mod reached_utilities;
+mod reached_utility;
 pub mod script_import;
 pub mod script_imports;
 mod selected_test_setups;
@@ -39,6 +41,8 @@ mod csharp_test_helpers_tests;
 mod error_tests;
 #[cfg(test)]
 mod helper_callers_tests;
+#[cfg(test)]
+mod reached_utility_tests;
 #[cfg(test)]
 mod shared_utility_tests;
 
@@ -168,7 +172,7 @@ fn read_modules(
     let mut total = entry_source.len();
     let mut modules = Vec::new();
     for path in paths {
-        if imported_utilities.contains(path) {
+        if imported_utilities.contains(path) || imported_utilities.left_out(path) {
             continue;
         }
         let text = read_module_text(root, path, Module::MAX_SOURCE.saturating_sub(total))?;

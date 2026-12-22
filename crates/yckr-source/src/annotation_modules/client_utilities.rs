@@ -1,13 +1,14 @@
+use super::reached_utilities::ReachedUtilities;
 use super::script_imports::ScriptImports;
 use super::{Failure, Module, SharedImports, read_module_text};
 use cap_std::fs::Dir;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-#[derive(Default)]
 pub(super) struct ClientUtilities {
     imported: BTreeSet<PathBuf>,
     implicit: Vec<String>,
+    reached: ReachedUtilities,
 }
 
 impl ClientUtilities {
@@ -17,11 +18,16 @@ impl ClientUtilities {
         entry_source: &str,
         paths: &[PathBuf],
     ) -> Result<Self, Failure> {
-        Self::collect(root, entry, entry_source, paths)
+        let reached = ReachedUtilities::read(root, entry, entry_source, paths)?;
+        Self::collect(root, entry, entry_source, paths, reached)
     }
 
     pub(super) fn contains(&self, path: &Path) -> bool {
         self.imported.contains(path)
+    }
+
+    pub(super) fn left_out(&self, path: &Path) -> bool {
+        !self.reached.holds(path)
     }
 
     pub(super) fn with_source(&self, source: &str) -> String {
@@ -37,29 +43,38 @@ impl ClientUtilities {
         entry: &Path,
         entry_source: &str,
         paths: &[PathBuf],
+        reached: ReachedUtilities,
     ) -> Result<Self, Failure> {
-        Self::script_entry(entry)
-            .then(|| Self::collect_script(root, entry, entry_source, paths))
-            .transpose()
-            .map(Option::unwrap_or_default)
+        if !Self::script_entry(entry) {
+            return Ok(Self {
+                imported: BTreeSet::new(),
+                implicit: Vec::new(),
+                reached,
+            });
+        }
+        Self::collect_script(root, entry, (entry_source, paths), reached)
     }
 
     fn collect_script(
         root: &Dir,
         entry: &Path,
-        entry_source: &str,
-        paths: &[PathBuf],
+        (entry_source, paths): (&str, &[PathBuf]),
+        reached: ReachedUtilities,
     ) -> Result<Self, Failure> {
         let mut imported = BTreeSet::new();
         Self::add(entry, entry_source, &mut imported);
-        paths.iter().try_for_each(|path| {
-            let source = read_module_text(root, path, Module::MAX_SOURCE)?;
-            Self::add(path, &source, &mut imported);
-            Ok::<_, Failure>(())
-        })?;
+        paths
+            .iter()
+            .filter(|path| reached.holds(path))
+            .try_for_each(|path| {
+                let source = read_module_text(root, path, Module::MAX_SOURCE)?;
+                Self::add(path, &source, &mut imported);
+                Ok::<_, Failure>(())
+            })?;
         let mut utilities = Self {
             imported,
             implicit: Vec::new(),
+            reached,
         };
         paths
             .iter()
@@ -69,7 +84,8 @@ impl ClientUtilities {
 
     fn preserve_module(&mut self, root: &Dir, entry: &Path, path: &Path) -> Result<(), Failure> {
         let candidate = crate::annotation_layout::UtilityLayout::is_client_utility(path)
-            && !self.imported.contains(path);
+            && !self.imported.contains(path)
+            && self.reached.holds(path);
         candidate
             .then(|| self.project_module(root, entry, path))
             .transpose()
