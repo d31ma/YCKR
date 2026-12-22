@@ -18,10 +18,10 @@ class Handler {
 In Go the return type is `Mirror`, `*Mirror`, `(Mirror, error)` or `(*Mirror, error)`:
 
 ```go
-@Schedule({"fixedDelaySeconds":30})
+// @Schedule({"fixedDelaySeconds":30})
 type Handler struct{}
 
-@StartsJob("mirror")
+// @StartsJob("mirror")
 func (Handler) POST() (*Mirror, error) { return next, nil }
 ```
 
@@ -30,7 +30,7 @@ marker `@starts_job`), `?Mirror` (PHP), `Mirror?` (Kotlin, C#, Dart), `Mirror op
 (Rust), `# @return [Mirror, nil]` (Ruby), `Mirror|nil` (Lua), `std::optional<Mirror>` (C++). In Java and Groovy every
 model may be null. In JavaScript write `/** @returns {Mirror | null} */`.
 
-Refused at build time with YCKR1505:
+Refused at build time with YC1505:
 
 - the job does not exist, or its `POST` takes no input;
 - the return type is not the input of the job, or there is no written return type;
@@ -38,7 +38,7 @@ Refused at build time with YCKR1505:
 - the schedule also has `changesOutgoingHosts`. `POST` returns one value, so it cannot be both the list of hosts and a
   job input. Split the work into two workers.
 
-`@StartsJob` in a worker without `@Schedule` is refused with YCKR2015.
+`@StartsJob` in a worker without `@Schedule` is refused with YC2015.
 
 ## A job starts with the server
 
@@ -55,7 +55,7 @@ class Handler {
 }
 ```
 
-Refused at build time with YCKR1504:
+Refused at build time with YC1504:
 
 - `restartafterseconds` without `"startwithserver":true`;
 - `startwithserver` together with `"restart":true`;
