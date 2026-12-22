@@ -25,6 +25,10 @@ impl OutgoingHostsRule {
     ];
     const LIST_ENDS: [&'static str; 2] = ["[]", "list"];
     const PLAIN_LISTS: [&'static str; 4] = ["", "array", "list", "Array"];
+    const GO: &'static str = "go";
+    const GO_LIST_START: &'static str = "[]";
+    const GO_ERROR_START: &'static str = "(";
+    const GO_ERROR_END: &'static str = ",error)";
 
     #[must_use]
     pub fn group_name(arguments: &str) -> Option<String> {
@@ -46,8 +50,35 @@ impl OutgoingHostsRule {
     }
 
     #[must_use]
+    pub fn returns_list_in(extension: &str, returns: &str) -> bool {
+        let checks = [
+            Self::returns_list(returns),
+            Self::is_go(extension) & Self::returns_go_list_and_error(returns),
+        ];
+        checks.contains(&true)
+    }
+
+    #[must_use]
+    pub fn is_go(extension: &str) -> bool {
+        extension == Self::GO
+    }
+
+    #[must_use]
     pub fn may_change(access: &RouteAccess) -> bool {
         !access.roles().is_empty()
+    }
+
+    fn returns_go_list_and_error(returns: &str) -> bool {
+        let written: String = returns.split_whitespace().collect();
+        written
+            .strip_prefix(Self::GO_ERROR_START)
+            .and_then(|rest| rest.strip_suffix(Self::GO_ERROR_END))
+            .and_then(|list| list.strip_prefix(Self::GO_LIST_START))
+            .is_some_and(Self::is_one_go_type)
+    }
+
+    fn is_one_go_type(written: &str) -> bool {
+        !written.is_empty() && !written.contains(',')
     }
 
     fn unquoted(text: &str) -> Option<&str> {

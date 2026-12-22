@@ -2245,7 +2245,10 @@ mod tests {
     #[test]
     fn a_go_method_may_return_the_hosts_and_an_error() {
         let source = OutgoingSample::go()
-            .replace(" []OutgoingHost) []OutgoingHost {", " []OutgoingHost) ([]OutgoingHost, error) {")
+            .replace(
+                " []OutgoingHost) []OutgoingHost {",
+                " []OutgoingHost) ([]OutgoingHost, error) {",
+            )
             .replace("return hosts\n", "return hosts, nil\n");
         let (routes, _) =
             OutgoingSample::parse("go", &source).unwrap_or_else(|message| panic!("{message}"));
@@ -2254,8 +2257,10 @@ mod tests {
 
     #[test]
     fn a_go_method_with_text_and_an_error_is_refused_with_the_go_form() {
-        let source = OutgoingSample::go()
-            .replace(" []OutgoingHost) []OutgoingHost {", " []OutgoingHost) (string, error) {");
+        let source = OutgoingSample::go().replace(
+            " []OutgoingHost) []OutgoingHost {",
+            " []OutgoingHost) (string, error) {",
+        );
         let message = OutgoingSample::parse("go", &source)
             .err()
             .unwrap_or_default();
@@ -2269,7 +2274,10 @@ mod tests {
             "putHosts(@FromBody hosts: OutgoingHost[]): string { return '' }",
         );
         let message = OutgoingSample::refusal(&source);
-        assert!(message.contains("Change the return type to a list"), "{message}");
+        assert!(
+            message.contains("Change the return type to a list"),
+            "{message}"
+        );
         assert!(!message.contains("error)"), "{message}");
     }
 
