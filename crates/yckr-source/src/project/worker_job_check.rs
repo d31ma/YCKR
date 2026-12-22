@@ -1,12 +1,15 @@
 use super::{DeclaredJob, ScheduledWorker};
 use crate::worker_job_start::WorkerJobStart;
 use yckr_core::failure::{Failure, diagnostic};
+use yckr_core::optional_type::OptionalType;
 use yckr_diagnostics::Diagnostic;
 
 pub(super) struct WorkerJobCheck;
 
 impl WorkerJobCheck {
     const HELP: &'static str = "The job name is the file name of a worker in server/workers that has a @Job marker, and the value that the scheduled worker's POST returns is the one model that the job's POST takes.";
+
+    const GO_FORMS: &'static str = " In Go, POST returns Model, *Model, (Model, error) or (*Model, error). A nil model or an error starts no job.";
 
     pub(super) fn check(
         workers: &[ScheduledWorker],
@@ -30,14 +33,17 @@ impl WorkerJobCheck {
 
     fn unknown(path: &str, start: &WorkerJobStart) -> Diagnostic {
         let name = start.job();
-        Self::refused(format!(
-            "'{path}' starts the job '{name}', but no worker in server/workers declares @Job with that name"
-        ))
+        Self::refused(
+            path,
+            format!(
+                "'{path}' starts the job '{name}', but no worker in server/workers declares @Job with that name"
+            ),
+        )
     }
 
     fn mismatch(path: &str, start: &WorkerJobStart, job: &DeclaredJob) -> Option<Diagnostic> {
         let fits = job.input() == Some(start.input());
-        (!fits).then(|| Self::refused(Self::mismatch_message(path, start, job)))
+        (!fits).then(|| Self::refused(path, Self::mismatch_message(path, start, job)))
     }
 
     fn mismatch_message(path: &str, start: &WorkerJobStart, job: &DeclaredJob) -> String {
@@ -50,11 +56,17 @@ impl WorkerJobCheck {
         )
     }
 
-    fn refused(message: String) -> Diagnostic {
+    fn help(path: &str) -> String {
+        let language = path.rsplit_once('.').map_or("", |(_, extension)| extension);
+        let go_forms = ["", Self::GO_FORMS][usize::from(OptionalType::is_go(language))];
+        format!("{}{go_forms}", Self::HELP)
+    }
+
+    fn refused(path: &str, message: String) -> Diagnostic {
         diagnostic(
             Failure::yckr_code(WorkerJobStart::CODE),
             message,
-            Some(String::from(Self::HELP)),
+            Some(Self::help(path)),
             None,
         )
     }

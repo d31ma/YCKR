@@ -1,5 +1,6 @@
 use super::DeclaredJob;
 use yckr_core::failure::{Failure, diagnostic};
+use yckr_core::optional_type::OptionalType;
 use yckr_core::plan::Route;
 use yckr_core::route_types::RouteTypes;
 use yckr_diagnostics::Diagnostic;
@@ -9,6 +10,7 @@ pub(super) struct JobInputCheck;
 impl JobInputCheck {
     const CODE: u16 = 1504;
     const HELP: &'static str = "A route with @StartsJob returns the input of the job: the one model the job worker's POST takes. Make the two types the same.";
+    const GO_FORMS: &'static str = " In Go the method returns Model or (Model, error). A route that returns an error starts no job.";
     const RETURNS_TAG: &'static str = "@returns";
 
     pub(super) fn refusals(routes: &[(&str, &Route)], jobs: &[DeclaredJob]) -> Vec<Diagnostic> {
@@ -22,8 +24,18 @@ impl JobInputCheck {
         let name = route.starts_job.as_deref()?;
         let job = jobs.iter().find(|job| job.name() == name)?;
         let returns = Self::returns(route);
-        let matches = job.input() == Some(returns.as_str());
+        let input = OptionalType::without_go_error(Self::language(path), &returns);
+        let matches = job.input() == Some(input);
         (!matches).then(|| Self::mismatch(path, &returns, job))
+    }
+
+    fn language(path: &str) -> &str {
+        path.rsplit_once('.').map_or("", |(_, extension)| extension)
+    }
+
+    fn help(path: &str) -> String {
+        let go_forms = ["", Self::GO_FORMS][usize::from(OptionalType::is_go(Self::language(path)))];
+        format!("{}{go_forms}", Self::HELP)
     }
 
     fn returns(route: &Route) -> String {
@@ -37,7 +49,7 @@ impl JobInputCheck {
         diagnostic(
             Failure::yckr_code(Self::CODE),
             Self::message(path, returns, job),
-            Some(String::from(Self::HELP)),
+            Some(Self::help(path)),
             None,
         )
     }

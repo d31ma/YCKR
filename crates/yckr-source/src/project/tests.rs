@@ -1328,9 +1328,6 @@ fn a_go_starter_with_another_form_is_refused_with_the_go_forms() {
         "(Order, error)",
         "([]Mirror, error)",
         "(string, error)",
-        "(Mirror, string)",
-        "(Mirror, int, error)",
-        "(error, Mirror)",
         "(*Mirror, error)",
         "*Mirror",
         "error",
@@ -1341,6 +1338,21 @@ fn a_go_starter_with_another_form_is_refused_with_the_go_forms() {
         assert!(rendered.contains("takes a Mirror"), "{returns}: {rendered}");
         assert!(
             rendered.contains(GoStarter::ROUTE_FORMS),
+            "{returns}: {rendered}"
+        );
+    }
+}
+
+#[test]
+fn a_go_starter_with_other_values_than_a_model_and_an_error_is_refused() {
+    for returns in [
+        "(Mirror, string)",
+        "(Mirror, int, error)",
+        "(error, Mirror)",
+    ] {
+        let rendered = discovery_error(GoStarter::route(returns).path());
+        assert!(
+            rendered.contains("A Go route returns one value, or a value and an error"),
             "{returns}: {rendered}"
         );
     }

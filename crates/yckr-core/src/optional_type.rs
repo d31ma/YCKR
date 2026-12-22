@@ -29,7 +29,13 @@ impl OptionalType {
         Self::without_wrapper(language, named).trim().to_owned()
     }
 
-    fn without_go_error<'a>(language: &str, written: &'a str) -> &'a str {
+    #[must_use]
+    pub fn is_go(language: &str) -> bool {
+        language == Self::GO
+    }
+
+    #[must_use]
+    pub fn without_go_error<'a>(language: &str, written: &'a str) -> &'a str {
         let pair = written
             .strip_prefix('(')
             .and_then(|rest| rest.strip_suffix(')'))
@@ -92,6 +98,25 @@ mod tests {
             assert_eq!(
                 OptionalType::value(language, written),
                 "Mirror",
+                "{language}: {written}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_the_go_error_is_taken_off() {
+        let cases = [
+            ("go", "(Mirror, error)", "Mirror"),
+            ("go", "( Mirror ,error )", "Mirror"),
+            ("go", "(*Mirror, error)", "*Mirror"),
+            ("go", "(Mirror, string)", "(Mirror, string)"),
+            ("go", "(Mirror, int, error)", "(Mirror, int, error)"),
+            ("ts", "(Mirror, error)", "(Mirror, error)"),
+        ];
+        for (language, written, expected) in cases {
+            assert_eq!(
+                OptionalType::without_go_error(language, written),
+                expected,
                 "{language}: {written}"
             );
         }
