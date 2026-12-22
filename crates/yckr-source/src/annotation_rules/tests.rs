@@ -1413,3 +1413,21 @@ fn a_job_worker_cannot_also_have_a_schedule() {
         "{message}"
     );
 }
+
+#[test]
+fn handles_error_accepts_a_list_of_error_types() {
+    let sources = [
+        (
+            "server/controllers/OrdersErrorHandler.ts",
+            "@ErrorHandler\nexport class OrdersErrorHandler {\n  @HandlesError(OrderNotFound, OrderConflict)\n  @ResponseStatus(404)\n  answer(error: Error): string { return ''; }\n}\n",
+        ),
+        (
+            "server/controllers/OrdersErrorHandler.go",
+            "package main\n\n// @ErrorHandler\ntype OrdersErrorHandler struct{}\n\n// @HandlesError(*OrderNotFound, *OrderConflict)\n// @ResponseStatus(404)\nfunc (handler *OrdersErrorHandler) Answer(failure error) string { return \"\" }\n",
+        ),
+    ];
+    for (path, source) in sources {
+        let checked = AnnotationRules::check(&PathBuf::from(path), source);
+        assert!(checked.is_ok(), "{path}: {checked:?}");
+    }
+}

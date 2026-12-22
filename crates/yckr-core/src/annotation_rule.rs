@@ -721,9 +721,8 @@ impl AnnotationRules {
         Rule::new(
             "HandlesError",
             Self::METHOD,
-            "answers one kind of error with an HTTP response",
+            "answers one or more kinds of error with an HTTP response",
         )
-        .bare()
         .reach(Self::NOWHERE, Self::SERVER_ERRORS)
         .class_needs(&["ErrorHandler"])
         .code(2015),

@@ -4,8 +4,13 @@ use super::{
 };
 use crate::Failure;
 use crate::yon::built_in_error::BuiltInError;
+use error_type_list::ErrorTypeList;
+use handled_error_types::HandledErrorTypes;
 use std::collections::BTreeSet;
 use yckr_core::plan::{ErrorMethod, Role};
+
+mod error_type_list;
+mod handled_error_types;
 
 pub(super) fn is_method(declaration: &Declaration) -> bool {
     declaration
@@ -19,12 +24,15 @@ pub(super) fn read(
     declarations: &[Declaration],
     types: &[ManagedType],
 ) -> Result<Vec<ErrorMethod>, Failure> {
-    let mut handled = BTreeSet::new();
+    let mut handled = HandledErrorTypes::new();
     let methods = declarations
         .iter()
         .filter(|declaration| is_method(declaration))
-        .map(|declaration| ErrorRules::read_unique_method(input, declaration, types, &mut handled))
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|declaration| ErrorRules::read_unique_methods(input, declaration, types, &mut handled))
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
     types
         .iter()
         .try_for_each(|managed| ErrorRules::require_handler_method(input, managed, &methods))?;
@@ -78,29 +86,17 @@ impl ErrorRules {
         condition.then_some(()).ok_or_else(refusal)
     }
 
-    fn read_unique_method(
+    fn read_unique_methods(
         input: &Input<'_>,
         declaration: &Declaration,
         types: &[ManagedType],
-        handled: &mut BTreeSet<String>,
-    ) -> Result<ErrorMethod, Failure> {
-        let method = Self::read_method(input, declaration, types)?;
-        let first_handler = handled.insert(Self::handled_key(input.extension, &method.error_type));
-        Self::require(first_handler, || {
-            input.failure(declaration.start, format!(
-                "Two @HandlesError methods handle {}. Each error type needs one handler in the project",
-                method.error_type
-            ))
-        })?;
-        Ok(method)
-    }
-
-    fn handled_key(extension: &str, error_type: &str) -> String {
-        if extension == "php" {
-            error_type.to_ascii_lowercase()
-        } else {
-            error_type.to_owned()
-        }
+        handled: &mut HandledErrorTypes,
+    ) -> Result<Vec<ErrorMethod>, Failure> {
+        let methods = Self::read_methods(input, declaration, types)?;
+        methods
+            .iter()
+            .try_for_each(|method| handled.add(input, declaration.start, method))?;
+        Ok(methods)
     }
 
     fn require_handler_method(
@@ -122,11 +118,11 @@ impl ErrorRules {
         methods.iter().any(|method| method.owner == owner)
     }
 
-    fn read_method(
+    fn read_methods(
         input: &Input<'_>,
         declaration: &Declaration,
         types: &[ManagedType],
-    ) -> Result<ErrorMethod, Failure> {
+    ) -> Result<Vec<ErrorMethod>, Failure> {
         let start = declaration.start;
         let owner = method_owner(input, start, types)?;
         let on_error_handler = types
@@ -156,18 +152,61 @@ impl ErrorRules {
         Self::require(!php_request, || {
             input.failure(start, RouteMarker::PHP_REQUEST_ADVICE)
         })?;
-        let error_type = Self::error_type(input, &parameters[0], &documentation, start)?;
-        let status = Self::built_in_status(input, declaration, &error_type, status)?;
+        let declared = Self::declared_error_type(input.extension, &parameters[0], &documentation);
+        let listed = ErrorTypeList::read(input, declaration)?;
+        let error_types = Self::handled_types(input, declared, listed, start)?;
         let returns = Self::return_type(input, &list, start, &signature.name, &documentation);
-        Ok(ErrorMethod {
+        let template = ErrorMethod {
             owner: owner.to_owned(),
             method: signature.name,
-            error_type,
+            error_type: String::new(),
             takes_request: parameters.len() == 2,
             status,
             returns,
             documentation,
+        };
+        error_types
+            .into_iter()
+            .map(|error_type| Self::typed_method(input, declaration, &template, error_type))
+            .collect()
+    }
+
+    fn typed_method(
+        input: &Input<'_>,
+        declaration: &Declaration,
+        template: &ErrorMethod,
+        error_type: String,
+    ) -> Result<ErrorMethod, Failure> {
+        let status = Self::built_in_status(input, declaration, &error_type, template.status)?;
+        Ok(ErrorMethod {
+            error_type,
+            status,
+            ..template.clone()
         })
+    }
+
+    fn handled_types(
+        input: &Input<'_>,
+        declared: String,
+        listed: Vec<String>,
+        start: usize,
+    ) -> Result<Vec<String>, Failure> {
+        if listed.is_empty() {
+            return Self::error_type(input, declared, start).map(|error_type| vec![error_type]);
+        }
+        Self::listed_types(input, &declared, listed, start)
+    }
+
+    fn listed_types(
+        input: &Input<'_>,
+        declared: &str,
+        listed: Vec<String>,
+        start: usize,
+    ) -> Result<Vec<String>, Failure> {
+        Self::require(ErrorTypeList::is_root(input.extension, declared), || {
+            input.failure(start, ErrorTypeList::root_needed(input.extension))
+        })?;
+        Ok(listed)
     }
 
     fn built_in_status(
@@ -233,12 +272,12 @@ impl ErrorRules {
 
     fn status_after(input: &Input<'_>, marker: &Annotation, status: u16) -> Result<u16, Failure> {
         match marker.name.as_str() {
-            "handleserror" if marker.arguments.is_empty() => Ok(status),
-            "handleserror" => Err(input.failure(marker.span.start,
-                "@HandlesError takes no arguments. Declare the handled error type on the method's first parameter")),
+            "handleserror" => Ok(status),
             "responsestatus" => Self::response_status(input, marker),
-            _ => Err(input.failure(marker.span.start,
-                "An @HandlesError method accepts only @HandlesError and @ResponseStatus")),
+            _ => Err(input.failure(
+                marker.span.start,
+                "An @HandlesError method accepts only @HandlesError and @ResponseStatus",
+            )),
         }
     }
 
@@ -319,13 +358,7 @@ impl ErrorRules {
         Self::require(!is_static, || input.failure(start, Self::STATIC_METHOD))
     }
 
-    fn error_type(
-        input: &Input<'_>,
-        parameter: &(String, String),
-        documentation: &str,
-        start: usize,
-    ) -> Result<String, Failure> {
-        let value = Self::declared_error_type(input.extension, parameter, documentation);
+    fn error_type(input: &Input<'_>, value: String, start: usize) -> Result<String, Failure> {
         let bare = value.trim_start_matches(['&', '*']);
         Self::require(Self::is_error_type(bare), || {
             input.failure(start, Self::type_needed(input.extension))
@@ -776,7 +809,7 @@ mod tests {
                 rows.push((Self::marker(source, from, to), fragment));
             }
             let argument = source.replacen("HandlesError", "HandlesError(\"OrderNotFound\")", 1);
-            rows.push((argument, "takes no arguments"));
+            rows.push((argument, "without quotes"));
             rows.push((Self::with_route_marker(source), "@HandlesError"));
             rows.push((
                 Self::without_method_markers(source),
@@ -874,6 +907,246 @@ mod tests {
                 "{extension}: {refused}"
             );
         }
+    }
+
+    struct Lists;
+
+    impl Lists {
+        const RUBY: &str = "#[RequestRoute]\nclass OrdersController\n  #[GetRoute]\n  def get_order\n  end\nend\n#[ErrorHandler]\nclass OrdersErrorHandler\n  # @param error [StandardError]\n  # @return [String]\n  #[HandlesError]\n  #[ResponseStatus(404)]\n  def answer(error)\n    ''\n  end\nend\n";
+
+        const ROOT_PARAMETERS: [(&str, &str, &str); 2] = [
+            (
+                "rs",
+                "error: &std::io::Error",
+                "error: &dyn std::error::Error",
+            ),
+            (
+                "go",
+                "@HandlesError\n",
+                "@HandlesError(*OrderNotFound, *OrderConflict)\n",
+            ),
+        ];
+
+        const EXPECTED: [(&str, [&str; 2]); 11] = [
+            ("js", ["OrderNotFound", "OrderConflict"]),
+            ("ts", ["OrderNotFound", "OrderConflict"]),
+            ("py", ["OrderNotFound", "OrderConflict"]),
+            ("java", ["OrderNotFound", "OrderConflict"]),
+            ("cs", ["OrderNotFound", "OrderConflict"]),
+            ("kt", ["OrderNotFound", "OrderConflict"]),
+            ("php", ["OrderNotFound", "OrderConflict"]),
+            ("dart", ["OrderNotFound", "OrderConflict"]),
+            ("rs", ["&OrderNotFound", "&OrderConflict"]),
+            ("go", ["*OrderNotFound", "*OrderConflict"]),
+            ("rb", ["OrderNotFound", "OrderConflict"]),
+        ];
+
+        fn cases() -> Vec<(&'static str, &'static str)> {
+            let mut cases: Vec<(&str, &str)> =
+                Sources::CASES.iter().map(|case| (case.0, case.1)).collect();
+            cases.push(("rb", Self::RUBY));
+            cases
+        }
+
+        fn listed(extension: &str, source: &str, types: &str) -> String {
+            let mut listed = source.to_owned();
+            for (language, from, to) in Self::ROOT_PARAMETERS {
+                if language == extension {
+                    listed = listed.replacen(from, to, 1);
+                }
+            }
+            listed
+                .replacen("HandlesError\n", &format!("HandlesError({types})\n"), 1)
+                .replacen("HandlesError]", &format!("HandlesError({types})]"), 1)
+        }
+
+        fn expected(extension: &str) -> [&'static str; 2] {
+            Self::EXPECTED
+                .iter()
+                .find(|row| row.0 == extension)
+                .expect("expected types")
+                .1
+        }
+
+        fn parse(extension: &str, source: &str) -> super::super::Parsed {
+            let path = format!("server/controllers/OrdersController.{extension}");
+            super::super::parse(Path::new(&path), &with_new(source))
+                .unwrap_or_else(|failure| panic!("{extension}: {failure}\n{source}"))
+                .expect("annotated plan")
+        }
+
+        fn typescript_handler(methods: &str) -> String {
+            format!(
+                "@RequestRoute\nclass OrdersController {{\n@GetRoute\ngetOrder() {{}}\n}}\n@ErrorHandler\nclass OrdersErrorHandler {{\n{methods}}}\n"
+            )
+        }
+    }
+
+    #[test]
+    fn one_error_method_handles_several_listed_types_in_every_yon_language() {
+        for (extension, source) in Lists::cases() {
+            let listed = Lists::listed(extension, source, "OrderNotFound, OrderConflict");
+            let parsed = Lists::parse(extension, &listed);
+            let types: Vec<&str> = parsed
+                .plan
+                .errors
+                .iter()
+                .map(|method| method.error_type.as_str())
+                .collect();
+            assert_eq!(types, Lists::expected(extension), "{extension}");
+            let methods: Vec<&str> = parsed
+                .plan
+                .errors
+                .iter()
+                .map(|method| method.method.as_str())
+                .collect();
+            assert_eq!(methods[0], methods[1], "{extension}");
+            let statuses: Vec<u16> = parsed
+                .plan
+                .errors
+                .iter()
+                .map(|method| method.status)
+                .collect();
+            assert_eq!(statuses, [404, 404], "{extension}");
+            assert!(!parsed.source.contains("HandlesError"), "{extension}");
+        }
+    }
+
+    #[test]
+    fn a_go_error_method_lists_several_types_with_the_go_comment_marker() {
+        let source = "package main\n// @RequestRoute\ntype OrdersController struct{}\n// @GetRoute\nfunc (controller *OrdersController) GetOrder() any { return nil }\n// @ErrorHandler\ntype OrdersErrorHandler struct{}\n// @HandlesError(*OrderNotFound, *OrderConflict, *OrderLocked)\n// @ResponseStatus(409)\nfunc (handler *OrdersErrorHandler) Answer(failure error) string { return \"\" }\n";
+        let parsed = Lists::parse("go", source);
+        let rows: Vec<(&str, &str, &str, u16)> = parsed
+            .plan
+            .errors
+            .iter()
+            .map(|method| {
+                (
+                    method.owner.as_str(),
+                    method.method.as_str(),
+                    method.error_type.as_str(),
+                    method.status,
+                )
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                ("OrdersErrorHandler", "Answer", "*OrderNotFound", 409),
+                ("OrdersErrorHandler", "Answer", "*OrderConflict", 409),
+                ("OrdersErrorHandler", "Answer", "*OrderLocked", 409),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_single_type_form_still_reads_the_type_of_the_first_parameter() {
+        let parsed = Lists::parse("go", Sources::CASES[9].1);
+        assert_eq!(parsed.plan.errors.len(), 1);
+        assert_eq!(parsed.plan.errors[0].error_type, "error");
+    }
+
+    #[test]
+    fn listed_built_in_errors_keep_their_fixed_statuses() {
+        let source = Lists::typescript_handler(
+            "@HandlesError(NotSignedIn, RoleMissing)\nanswer(error: Error): string { return ''; }\n",
+        );
+        let parsed = Lists::parse("ts", &source);
+        let statuses: Vec<u16> = parsed
+            .plan
+            .errors
+            .iter()
+            .map(|method| method.status)
+            .collect();
+        assert_eq!(statuses, [401, 403]);
+    }
+
+    #[test]
+    fn a_list_needs_the_root_error_type_on_the_first_parameter() {
+        let rows = [
+            (
+                "ts",
+                "error: Error",
+                "error: OrderNotFound",
+                "the root error type",
+            ),
+            (
+                "go",
+                "error error",
+                "error *OrderNotFound",
+                "the root error type",
+            ),
+            (
+                "java",
+                "Exception error",
+                "OrderNotFound error",
+                "the root error type",
+            ),
+            (
+                "rs",
+                "error: &std::io::Error",
+                "error: &OrderNotFound",
+                "the root error type",
+            ),
+        ];
+        for (extension, from, to, fragment) in rows {
+            let source = Sources::CASES
+                .iter()
+                .find(|case| case.0 == extension)
+                .expect("language case")
+                .1
+                .replacen(from, to, 1);
+            let listed = Lists::listed(extension, &source, "OrderNotFound, OrderConflict");
+            let message = Refusals::parse_message(extension, &listed)
+                .unwrap_or_else(|| panic!("{extension}: accepted {listed}"));
+            assert!(message.contains(fragment), "{extension}: {message}");
+        }
+    }
+
+    #[test]
+    fn a_list_refuses_names_that_are_not_error_types() {
+        for types in [
+            "\"OrderNotFound\"",
+            "OrderNotFound,",
+            "OrderNotFound, any",
+            "OrderNotFound | OrderConflict",
+        ] {
+            let listed = Lists::listed("ts", Sources::CASES[1].1, types);
+            let message = Refusals::parse_message("ts", &listed)
+                .unwrap_or_else(|| panic!("accepted {types}"));
+            assert!(message.contains("without quotes"), "{types}: {message}");
+        }
+    }
+
+    #[test]
+    fn a_type_listed_twice_in_one_error_handler_stops_the_build_with_yc2016() {
+        let sources = [
+            "@HandlesError(OrderNotFound, OrderNotFound)\nanswer(error: Error): string { return ''; }\n",
+            "@HandlesError(OrderNotFound, OrderConflict)\nanswer(error: Error): string { return ''; }\n@HandlesError(OrderLocked, OrderNotFound)\nother(error: Error): string { return ''; }\n",
+            "@HandlesError(OrderNotFound, OrderConflict)\nanswer(error: Error): string { return ''; }\n@HandlesError\nother(error: OrderConflict): string { return ''; }\n",
+        ];
+        for methods in sources {
+            let source = Lists::typescript_handler(methods);
+            let message = Refusals::parse_message("ts", &source)
+                .unwrap_or_else(|| panic!("accepted {source}"));
+            assert!(message.contains("YC2016"), "{message}");
+            assert!(message.contains("OrdersErrorHandler"), "{message}");
+            assert!(message.contains("more than once"), "{message}");
+        }
+    }
+
+    #[test]
+    fn a_type_handled_by_two_error_handler_classes_keeps_the_project_rule() {
+        let source = format!(
+            "{}\n@ErrorHandler\nclass OtherErrorHandler {{\n@HandlesError(OrderNotFound, Error)\nanswer(error: Error) {{}}\n}}",
+            Sources::CASES[1].1
+        );
+        let message = Refusals::parse_message("ts", &source).expect("duplicate type");
+        assert!(
+            message.contains("Each error type needs one handler"),
+            "{message}"
+        );
+        assert!(!message.contains("YC2016"), "{message}");
     }
 
     fn without_status(source: &str) -> String {
