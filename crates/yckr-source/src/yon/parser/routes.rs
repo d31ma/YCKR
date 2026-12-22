@@ -1703,6 +1703,24 @@ mod tests {
             ),
         ];
 
+        const NATIVE_FILE_FORMS: [(&'static str, &'static str, &'static str); 8] = [
+            ("ts", "): string {", "): Response {"),
+            ("py", "-> str:", "-> tuple[HTTPStatus, dict[str, str], str]:"),
+            ("cs", "public string GetMedia", "public HttpResponseMessage GetMedia"),
+            ("rs", "-> String {", "-> http::Response<Vec<u8>> {"),
+            ("dart", "String getMedia", "Response getMedia"),
+            ("go", ") string {", ") (string, error) {"),
+            ("go", ") string {", ") *http.Response {"),
+            ("go", ") string {", ") (*http.Response, error) {"),
+        ];
+
+        fn file_source(extension: &str) -> String {
+            let found = Self::FILE_CONTROLLERS
+                .iter()
+                .find(|(written, _)| *written == extension);
+            found.expect("file controller").1.to_owned()
+        }
+
         fn head_source(source: &str) -> String {
             source
                 .replace("GetRoute", "HeadRoute")
@@ -1880,6 +1898,43 @@ mod tests {
                 "{returns}"
             );
         }
+    }
+
+    #[test]
+    fn a_file_answer_may_return_the_native_answer_of_its_language() {
+        for (extension, text_form, native_form) in MarkerSample::NATIVE_FILE_FORMS {
+            let source = MarkerSample::file_source(extension).replace(text_form, native_form);
+            assert_eq!(
+                MarkerSample::refusal(extension, &source),
+                "accepted",
+                "{extension}: {native_form}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_go_file_answer_with_a_number_and_an_error_is_refused_with_the_go_forms() {
+        let source =
+            MarkerSample::file_source("go").replace(") string {", ") (int, error) {");
+        let message = MarkerSample::refusal("go", &source);
+        assert!(message.contains("(string, error)"), "{message}");
+        assert!(message.contains("(*http.Response, error)"), "{message}");
+    }
+
+    #[test]
+    fn a_file_answer_refusal_names_the_native_answer_of_the_language() {
+        let source = MarkerSample::file_source("cs")
+            .replace("public string GetMedia", "public int GetMedia");
+        let message = MarkerSample::refusal("cs", &source);
+        assert!(message.contains("HttpResponseMessage"), "{message}");
+    }
+
+    #[test]
+    fn a_java_file_answer_refusal_names_only_text() {
+        let source = MarkerSample::file_source("java")
+            .replace("public String getMedia", "public int getMedia");
+        let message = MarkerSample::refusal("java", &source);
+        assert!(!message.contains("may also return"), "{message}");
     }
 
     #[test]
