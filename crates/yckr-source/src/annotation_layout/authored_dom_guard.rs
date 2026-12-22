@@ -19,7 +19,7 @@ pub struct AuthoredDomGuard;
 impl AuthoredDomGuard {
     const CODE: u16 = 1364;
     const EXTENSIONS: [&'static str; 3] = ["js", "ts", "mjs"];
-    const HELP: &'static str = "Put markup in client/components/<component>/tac.html and styles in that component's tac.css. Update text, classes and Service state from JavaScript or TypeScript. Load pinned vendor resources through tac.scripts and verified tac.scriptSources.";
+    const HELP: &'static str = "Put markup in client/components/<component>/view.html and styles in that component's view.css. Update text, classes and Service state from JavaScript or TypeScript. Load pinned vendor resources through tac.scripts and verified tac.scriptSources.";
 
     pub fn check(path: &Path, source: &str) -> Result<(), Failure> {
         Self::eligible(path)

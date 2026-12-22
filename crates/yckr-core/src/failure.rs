@@ -110,7 +110,7 @@ mod tests {
         let failure = Failure::one(diagnostic(
             Failure::yckr_code(1002),
             "No view source was found.",
-            Some(String::from("Add client/pages/tac.html.")),
+            Some(String::from("Add client/pages/view.html.")),
             None,
         ));
         assert!(failure.to_string().contains("error[YC1002]"));

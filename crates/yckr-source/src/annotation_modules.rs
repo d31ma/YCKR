@@ -1177,13 +1177,11 @@ impl<'a> Discovery<'a> {
 }
 
 pub fn is_entry_name(name: &str) -> bool {
-    if name == "tac.html" {
-        return true;
-    }
-    let Some((stem, extension)) = name.split_once('.') else {
-        return false;
-    };
-    stem == "tac" && Module::EXTENSIONS.contains(&extension)
+    yckr_core::page_file_name::PageFileName::extension(name).is_some_and(is_entry_extension)
+}
+
+fn is_entry_extension(extension: &str) -> bool {
+    [extension == "html", Module::EXTENSIONS.contains(&extension)].contains(&true)
 }
 
 fn validate_path(

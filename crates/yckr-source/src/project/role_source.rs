@@ -41,9 +41,9 @@ impl RoleSource {
         if name == Some(Self::SERVER_VIEW) && file.relative.starts_with(Self::SERVER_ROOT) {
             return Err(Failure::one(diagnostic(
                 Failure::yckr_code(1008),
-                "Yon is REST-only and does not render HTML templates.",
+                "The Server is REST-only and does not render HTML templates.",
                 Some(String::from(
-                    "Use client/pages/**/tac.html for views, or return HTML with Content-Type: text/html from a RequestRoute controller.",
+                    "Use client/pages/**/view.html for views, or return HTML with Content-Type: text/html from a RequestRoute controller.",
                 )),
                 source_span(&PortablePath::of(&file.relative), 0, 0),
             )));

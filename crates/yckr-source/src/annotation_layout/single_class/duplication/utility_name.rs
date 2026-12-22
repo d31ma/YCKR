@@ -4,7 +4,7 @@ pub(super) struct UtilityName;
 
 impl UtilityName {
     const FALLBACK: &'static str = "Shared";
-    const ENTRY_NAMES: [&'static str; 2] = ["tac", "yon"];
+    const ENTRY_NAMES: [&'static str; 3] = ["view", "tac", "yon"];
     const ROLE_WORDS: [&'static str; 16] = [
         "Client",
         "Controller",
