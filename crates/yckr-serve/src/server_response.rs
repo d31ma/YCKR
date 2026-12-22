@@ -73,14 +73,24 @@ impl ServerResponse {
         let builder =
             Self::with_handler_headers(Response::builder().status(status), &response.headers);
         let builder = Self::with_default_content_type(builder, has_content_type);
-        Self::body_bytes(response.body)
+        let answer = Self::body_bytes(response.body)
             .and_then(|body| builder.body(Body::from(body)).ok())
             .unwrap_or_else(|| {
                 Self::text(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "Invalid handler response.",
                 )
-            })
+            });
+        Self::empty_when_no_content(answer)
+    }
+
+    fn empty_when_no_content(answer: Response<Body>) -> Response<Body> {
+        if answer.status() != StatusCode::NO_CONTENT {
+            return answer;
+        }
+        let (mut head, _) = answer.into_parts();
+        head.headers.remove(CONTENT_TYPE);
+        Response::from_parts(head, Body::empty())
     }
 
     #[must_use]
