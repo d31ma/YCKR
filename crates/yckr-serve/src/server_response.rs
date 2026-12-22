@@ -327,4 +327,84 @@ mod tests {
         let response = ServerResponse::from_handler(with_length(&["1234"]));
         assert!(lengths(&response).iter().all(|length| length != "1234"));
     }
+
+    fn answer_with(status: u16, content_type: &[&str]) -> HandlerResponse {
+        let mut response = answer("e30=");
+        response.status = status;
+        response.headers.insert(
+            String::from("Content-Type"),
+            content_type
+                .iter()
+                .map(|value| (*value).to_owned())
+                .collect(),
+        );
+        response
+    }
+
+    fn content_types(response: &Response<Body>) -> Vec<&[u8]> {
+        response
+            .headers()
+            .get_all(CONTENT_TYPE)
+            .iter()
+            .map(HeaderValue::as_bytes)
+            .collect()
+    }
+
+    async fn body_of(response: Response<Body>) -> Vec<u8> {
+        axum::body::to_bytes(response.into_body(), 64)
+            .await
+            .expect("body")
+            .to_vec()
+    }
+
+    #[test]
+    fn a_no_content_answer_gets_no_default_content_type() {
+        let response = ServerResponse::from_handler(answer_with(204, &[]));
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        assert!(content_types(&response).is_empty());
+    }
+
+    #[test]
+    fn a_no_content_answer_drops_the_content_type_of_the_handler() {
+        let response = ServerResponse::from_handler(answer_with(204, &["text/plain"]));
+        assert!(content_types(&response).is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_no_content_answer_has_no_body() {
+        let response = ServerResponse::from_handler(answer_with(204, &[]));
+        assert!(body_of(response).await.is_empty());
+    }
+
+    #[test]
+    fn a_no_content_answer_keeps_the_other_headers() {
+        let mut no_content = answer_with(204, &[]);
+        no_content
+            .headers
+            .insert(String::from("x-kept"), vec![String::from("yes")]);
+        let response = ServerResponse::from_handler(no_content);
+        assert_eq!(response.headers()["x-kept"], "yes");
+    }
+
+    #[test]
+    fn a_no_content_answer_to_head_has_no_content_type() {
+        let response = ServerResponse::from_head_handler(answer_with(204, &[]));
+        assert!(content_types(&response).is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_answer_with_content_keeps_the_default_content_type_and_its_body() {
+        let response = ServerResponse::from_handler(answer_with(200, &[]));
+        assert_eq!(
+            content_types(&response),
+            [b"application/json; charset=utf-8"]
+        );
+        assert_eq!(body_of(response).await, b"{}");
+    }
+
+    #[test]
+    fn an_answer_with_content_keeps_the_content_type_of_the_handler() {
+        let response = ServerResponse::from_handler(answer_with(200, &["text/plain"]));
+        assert_eq!(content_types(&response), [b"text/plain"]);
+    }
 }
