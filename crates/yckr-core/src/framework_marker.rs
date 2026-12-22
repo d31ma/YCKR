@@ -33,6 +33,7 @@ pub fn framework_marker_names() -> impl Iterator<Item = &'static str> {
         "ChangesOutgoingHosts",
         "StartsJob",
         "StopsJob",
+        "ClearsJobs",
         "ResponseStatus",
         "FromPath",
         "FromQuery",

@@ -761,12 +761,22 @@ impl AnnotationRules {
         .needs_arguments()
         .reach(Self::NOWHERE, Self::SERVER_ERRORS)
         .with(Self::JOB_CHANGES)
-        .clashes(&["StopsJob"])
+        .clashes(&["StopsJob", "ClearsJobs"])
         .code(2015),
         Rule::new(
             "StopsJob",
             Self::METHOD,
             "means the method stops one run of the named job; it returns the job id as text",
+        )
+        .needs_arguments()
+        .reach(Self::NOWHERE, Self::SERVER_ERRORS)
+        .with(Self::JOB_CHANGES)
+        .clashes(&["ClearsJobs"])
+        .code(2015),
+        Rule::new(
+            "ClearsJobs",
+            Self::METHOD,
+            "means the method removes finished runs of the named job from its list",
         )
         .needs_arguments()
         .reach(Self::NOWHERE, Self::SERVER_ERRORS)

@@ -39,7 +39,11 @@ impl JobCheck {
     }
 
     fn named(route: &Route) -> impl Iterator<Item = &str> {
-        let markers = [route.starts_job.as_deref(), route.stops_job.as_deref()];
+        let markers = [
+            route.starts_job.as_deref(),
+            route.stops_job.as_deref(),
+            route.clears_jobs.as_deref(),
+        ];
         let parameters = route
             .parameters
             .iter()

@@ -116,6 +116,8 @@ pub struct Route {
     pub starts_job: Option<String>,
     #[serde(skip)]
     pub stops_job: Option<String>,
+    #[serde(skip)]
+    pub clears_jobs: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

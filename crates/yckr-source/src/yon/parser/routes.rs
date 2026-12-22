@@ -36,6 +36,7 @@ impl MappedRoutes {
             outgoing_hosts: None,
             starts_job: None,
             stops_job: None,
+            clears_jobs: None,
             at: start,
             documentation: RouteMarker::documentation_before(
                 input,
@@ -235,7 +236,11 @@ impl MappedRoutes {
             input,
             start,
             markers.written,
-            [markers.starts_job.as_deref(), markers.stops_job.as_deref()],
+            [
+                markers.starts_job.as_deref(),
+                markers.stops_job.as_deref(),
+                markers.clears_jobs.as_deref(),
+            ],
             &returns,
         )?;
         let takes_request = parameters
@@ -260,6 +265,7 @@ impl MappedRoutes {
             changes_outgoing_hosts: markers.outgoing_hosts.clone(),
             starts_job: markers.starts_job.clone(),
             stops_job: markers.stops_job.clone(),
+            clears_jobs: markers.clears_jobs.clone(),
         })
     }
 
@@ -714,6 +720,7 @@ pub(super) fn identity_route(
         outgoing_hosts: None,
         starts_job: None,
         stops_job: None,
+        clears_jobs: None,
         at: start,
         documentation: RouteMarker::documentation_before(input, &declaration),
     };
@@ -730,6 +737,7 @@ struct MethodMarkers {
     outgoing_hosts: Option<String>,
     starts_job: Option<String>,
     stops_job: Option<String>,
+    clears_jobs: Option<String>,
     at: usize,
     documentation: String,
 }
@@ -746,6 +754,7 @@ impl MethodMarkers {
             super::outgoing_hosts_marker::OutgoingHostsMarker::read(input, declaration)?;
         let starts_job = super::job_marker::JobMarker::starts(input, declaration)?;
         let stops_job = super::job_marker::JobMarker::stops(input, declaration)?;
+        let clears_jobs = super::job_marker::JobMarker::clears(input, declaration)?;
         declaration
             .annotations
             .iter()
@@ -769,6 +778,7 @@ impl MethodMarkers {
             outgoing_hosts,
             starts_job,
             stops_job,
+            clears_jobs,
             at: declaration.start,
             documentation: RouteMarker::documentation_before(input, declaration),
         })

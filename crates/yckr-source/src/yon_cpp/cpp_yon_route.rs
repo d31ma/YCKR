@@ -101,6 +101,7 @@ impl<'a> CppYonRoute<'a> {
         let changes_outgoing_hosts = CppYonOutgoingHosts::read(self, &access)?;
         let starts_job = CppYonJobs::starts(self)?;
         let stops_job = CppYonJobs::stops(self)?;
+        let clears_jobs = CppYonJobs::clears(self)?;
         Ok(Route {
             verb: self.verb.to_owned(),
             method: self.member.name.clone(),
@@ -117,6 +118,7 @@ impl<'a> CppYonRoute<'a> {
             changes_outgoing_hosts,
             starts_job,
             stops_job,
+            clears_jobs,
             ..Route::default()
         })
     }

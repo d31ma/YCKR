@@ -145,6 +145,7 @@ mod tests {
             changes_outgoing_hosts: None,
             starts_job: None,
             stops_job: None,
+            clears_jobs: None,
         }
     }
 

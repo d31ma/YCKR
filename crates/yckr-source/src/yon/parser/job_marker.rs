@@ -7,16 +7,16 @@ pub(super) struct JobMarker;
 impl JobMarker {
     const STARTS: &'static str = "startsjob";
     const STOPS: &'static str = "stopsjob";
-    const NAME: &'static str = "@StartsJob and @StopsJob take the name of a job in server/workers, written in quotes, with only lowercase letters and digits, for example @StartsJob(\"mirror\")";
-    const PLACE: &'static str = "@StartsJob and @StopsJob belong on a @PostRoute, @PutRoute, @PatchRoute or @DeleteRoute method, because they change which jobs run. Remove the job marker or change the route annotation";
-    const BOTH: &'static str =
-        "A method either starts a job or stops a job. Remove @StartsJob or @StopsJob";
+    const CLEARS: &'static str = "clearsjobs";
+    const NAME: &'static str = "@StartsJob, @StopsJob and @ClearsJobs take the name of a job in server/workers, written in quotes, with only lowercase letters and digits, for example @StartsJob(\"mirror\")";
+    const PLACE: &'static str = "@StartsJob, @StopsJob and @ClearsJobs belong on a @PostRoute, @PutRoute, @PatchRoute or @DeleteRoute method, because they change the jobs. Remove the job marker or change the route annotation";
+    const SEVERAL: &'static str = "A method starts a job, stops a job or clears finished jobs. Keep only one of @StartsJob, @StopsJob and @ClearsJobs";
     const STARTER_RETURNS: &'static str = "A @StartsJob method returns the input of the job: one model that the job's POST method takes. Change the return type";
     const STOPPER_RETURNS: &'static str =
         "A @StopsJob method returns the job id as text. Change the return type to text";
 
     pub(super) fn is_name(name: &str) -> bool {
-        [Self::STARTS, Self::STOPS].contains(&name)
+        [Self::STARTS, Self::STOPS, Self::CLEARS].contains(&name)
     }
 
     pub(super) fn starts(
@@ -33,16 +33,28 @@ impl JobMarker {
         Self::read(input, declaration, Self::STOPS)
     }
 
+    pub(super) fn clears(
+        input: &Input<'_>,
+        declaration: &Declaration,
+    ) -> Result<Option<String>, Failure> {
+        Self::read(input, declaration, Self::CLEARS)
+    }
+
     pub(super) fn check(
         input: &Input<'_>,
         start: usize,
         written: &str,
-        jobs: [Option<&str>; 2],
+        jobs: [Option<&str>; 3],
         returns: &str,
     ) -> Result<(), Failure> {
-        let [starts, stops] = jobs;
+        let [starts, stops, _] = jobs;
         Self::check_place(input, start, written, jobs)?;
-        Self::refuse_unless(jobs.contains(&None), input, start, Self::BOTH)?;
+        Self::refuse_unless(
+            jobs.iter().flatten().count() <= 1,
+            input,
+            start,
+            Self::SEVERAL,
+        )?;
         Self::check_starter(input, start, starts, returns)?;
         Self::check_stopper(input, start, stops, returns)
     }
@@ -51,9 +63,9 @@ impl JobMarker {
         input: &Input<'_>,
         start: usize,
         written: &str,
-        jobs: [Option<&str>; 2],
+        jobs: [Option<&str>; 3],
     ) -> Result<(), Failure> {
-        if jobs == [None, None] {
+        if jobs == [None; 3] {
             return Ok(());
         }
         Self::refuse_unless(JobRule::VERBS.contains(&written), input, start, Self::PLACE)
