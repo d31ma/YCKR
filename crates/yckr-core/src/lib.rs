@@ -216,7 +216,15 @@ pub mod native_title_bar;
 pub mod native_title_bar_button_inset;
 pub mod native_tool_failure;
 pub mod native_tray;
+pub mod native_tray_material;
+mod native_tray_rules;
+#[cfg(test)]
+mod native_tray_rules_tests;
+#[cfg(test)]
+mod native_tray_title_width_tests;
 pub mod native_tray_window;
+pub mod native_tray_window_choice;
+mod native_tray_window_choice_visitor;
 #[cfg(test)]
 mod native_tray_window_tests;
 pub mod native_trays;

@@ -7,7 +7,7 @@ struct NativeCapabilityGrantsTests;
 
 impl NativeCapabilityGrantsTests {
     const RULE: &'static str =
-        "Manifest tac.nativeCapabilities accepts filePicker and loginItem, each once.";
+        "Manifest tac.nativeCapabilities accepts filePicker, loginItem and quit, each once.";
 
     fn discover(grants: &Value) -> Result<Vec<String>, String> {
         let root = tempfile::tempdir().expect("project folder");

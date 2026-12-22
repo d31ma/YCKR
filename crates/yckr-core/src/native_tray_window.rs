@@ -15,6 +15,8 @@ pub struct NativeTrayWindow {
     pub height: u32,
     #[serde(default = "NativeTrayWindow::default_close_on_blur")]
     pub close_on_blur: bool,
+    #[serde(default)]
+    pub material: crate::native_tray_material::NativeTrayMaterial,
 }
 
 impl NativeTrayWindow {

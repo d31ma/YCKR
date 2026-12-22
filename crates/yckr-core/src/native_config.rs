@@ -22,6 +22,7 @@ pub struct NativeApplication {
     pub native_capabilities: Vec<String>,
     pub menus: crate::native_menu_config::NativeMenuConfig,
     pub trays: Vec<crate::native_tray::NativeTray>,
+    pub tray_window: Option<crate::native_tray_window::NativeTrayWindow>,
     pub rust: crate::native_rust_project::NativeRustProject,
     pub outgoing: crate::native_outgoing_hosts::NativeOutgoingHosts,
     pub permissions: crate::browser_api_permissions::BrowserApiPermissions,
@@ -258,6 +259,15 @@ fn validate_manifest(manifest: &WebAppManifest) -> Result<(), Failure> {
     let Some(application) = manifest.application() else {
         return Ok(());
     };
+    let grants = manifest
+        .tac
+        .as_ref()
+        .map_or(&[][..], |tac| tac.native_capabilities.as_slice());
+    crate::native_tray_rules::NativeTrayRules::validate(
+        &application.tray.items,
+        application.tray_window.as_ref(),
+        grants,
+    )?;
     validate_manifest_application(application)
 }
 
@@ -593,6 +603,8 @@ struct ManifestApplication {
     menus: crate::native_menu_config::NativeMenuConfig,
     #[serde(default)]
     tray: crate::native_trays::NativeTrays,
+    #[serde(default, rename = "trayWindow")]
+    tray_window: Option<crate::native_tray_window::NativeTrayWindow>,
     #[serde(default)]
     rust: crate::rust_companion_crate::RustCompanionCrate,
     #[serde(default)]
@@ -684,6 +696,7 @@ impl NativeApplication {
     fn apply_manifest_application(&mut self, application: &ManifestApplication) {
         self.menus.clone_from(&application.menus);
         self.trays.clone_from(&application.tray.items);
+        self.tray_window.clone_from(&application.tray_window);
         self.menus.tray = application.tray.menu_items();
         self.minimum_system.clone_from(&application.minimum_system);
         self.links.clone_from(&application.links);
@@ -731,6 +744,7 @@ impl NativeApplication {
             native_capabilities: Vec::new(),
             menus: crate::native_menu_config::NativeMenuConfig::default(),
             trays: Vec::new(),
+            tray_window: None,
             rust: crate::native_rust_project::NativeRustProject::default(),
             outgoing: crate::native_outgoing_hosts::NativeOutgoingHosts::default(),
             permissions: crate::browser_api_permissions::BrowserApiPermissions::default(),
@@ -739,6 +753,20 @@ impl NativeApplication {
             description: String::new(),
             links: crate::native_links::NativeLinks::default(),
         }
+    }
+
+    pub fn window_of<'a>(
+        &'a self,
+        tray: &'a crate::native_tray::NativeTray,
+    ) -> Option<&'a crate::native_tray_window::NativeTrayWindow> {
+        tray.own_window().or_else(|| self.shared_window_of(tray))
+    }
+
+    fn shared_window_of(
+        &self,
+        tray: &crate::native_tray::NativeTray,
+    ) -> Option<&crate::native_tray_window::NativeTrayWindow> {
+        self.tray_window.as_ref().filter(|_| tray.uses_shared_window())
     }
 
     pub fn content_security_policy(&self) -> String {

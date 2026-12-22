@@ -1,7 +1,7 @@
 use crate::failure::Failure;
 use crate::native_menu_config::NativeMenuConfig;
 use crate::native_menu_entry::NativeMenuEntry;
-use crate::native_tray_window::NativeTrayWindow;
+use crate::native_tray_window_choice::NativeTrayWindowChoice;
 use serde::Deserialize;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
@@ -21,7 +21,11 @@ pub struct NativeTray {
     #[serde(default)]
     pub dock: Option<bool>,
     #[serde(default)]
-    pub window: Option<NativeTrayWindow>,
+    pub window: Option<NativeTrayWindowChoice>,
+    #[serde(default = "NativeTray::default_menu")]
+    pub menu: bool,
+    #[serde(default)]
+    pub title_width: Option<String>,
 }
 
 impl NativeTray {
@@ -32,6 +36,7 @@ impl NativeTray {
         self.require_id()?;
         self.require_icon()?;
         self.require_tooltip()?;
+        self.require_title_width()?;
         self.require_count()?;
         self.items.iter().try_for_each(NativeMenuEntry::validate)?;
         self.items.iter().try_for_each(Self::require_no_shortcut)?;
@@ -52,9 +57,24 @@ impl NativeTray {
     }
 
     fn require_window(&self) -> Result<(), Failure> {
-        self.window
-            .as_ref()
-            .map_or(Ok(()), NativeTrayWindow::validate)
+        self.own_window()
+            .map_or(Ok(()), crate::native_tray_window::NativeTrayWindow::validate)
+    }
+
+    pub fn own_window(&self) -> Option<&crate::native_tray_window::NativeTrayWindow> {
+        self.window.as_ref().and_then(NativeTrayWindowChoice::own)
+    }
+
+    pub fn uses_shared_window(&self) -> bool {
+        self.window == Some(NativeTrayWindowChoice::Shared)
+    }
+
+    pub fn has_window(&self) -> bool {
+        self.window.is_some()
+    }
+
+    const fn default_menu() -> bool {
+        true
     }
 
     pub fn shows_dock_icon(&self) -> bool {
@@ -90,6 +110,18 @@ impl NativeTray {
             .ok_or_else(|| {
                 crate::config_failure::config_failure(
                     "Manifest tac.application.tray.tooltip must contain 1 to 127 UTF-8 bytes without control characters.",
+                )
+            })
+    }
+
+    fn require_title_width(&self) -> Result<(), Failure> {
+        self.title_width
+            .as_deref()
+            .is_none_or(Self::valid_tooltip)
+            .then_some(())
+            .ok_or_else(|| {
+                crate::config_failure::config_failure(
+                    "Manifest tac.application.tray.titleWidth must contain 1 to 127 UTF-8 bytes without control characters, such as \"100% 12.0 cores\".",
                 )
             })
     }

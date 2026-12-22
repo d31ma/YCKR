@@ -34,7 +34,8 @@ impl NativeTrayWindowTests {
 
     fn window(window: &Value) -> NativeTrayWindow {
         Self::tray(&json!({ "icon": "/tray.png", "window": window }))
-            .window
+            .own_window()
+            .cloned()
             .expect("declared window")
     }
 
@@ -87,6 +88,8 @@ fn a_tray_without_a_window_is_unchanged() {
         close_hides_window: false,
         dock: None,
         window: None,
+        menu: true,
+        title_width: None,
     };
     assert_eq!(tray, expected);
 }
@@ -99,6 +102,7 @@ fn a_window_with_only_a_page_gets_the_defaults() {
         width: 360,
         height: 480,
         close_on_blur: true,
+        material: crate::native_tray_material::NativeTrayMaterial::Opaque,
     };
     assert_eq!(window, expected);
 }
@@ -113,6 +117,7 @@ fn a_window_keeps_every_declared_value() {
         width: 600,
         height: 700,
         close_on_blur: false,
+        material: crate::native_tray_material::NativeTrayMaterial::Opaque,
     };
     assert_eq!(window, expected);
 }
@@ -241,7 +246,7 @@ fn a_close_on_blur_text_is_refused() {
 
 #[test]
 fn a_window_that_is_only_a_text_is_refused() {
-    NativeTrayWindowTests::assert_refused(&json!("/meters"), "invalid type");
+    NativeTrayWindowTests::assert_refused(&json!("/meters"), "the text \"shared\"");
 }
 
 #[test]
