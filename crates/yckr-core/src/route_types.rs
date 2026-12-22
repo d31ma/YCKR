@@ -7,6 +7,8 @@ use std::path::Path;
 
 pub mod mapping_models;
 pub mod model_files;
+#[cfg(test)]
+mod number_limit_tests;
 pub mod rust_model_traversal;
 pub mod rust_tac_models;
 pub use rust_tac_models::RustTacModels;
