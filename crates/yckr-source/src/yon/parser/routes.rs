@@ -2443,10 +2443,44 @@ mod tests {
     }
 
     #[test]
+    fn every_yon_language_reads_a_method_that_clears_jobs() {
+        for (extension, source) in OutgoingSample::CONTROLLERS {
+            let written = JobSample::swapped(source, "ClearsJobs", "clears_jobs");
+            let (routes, stripped) = OutgoingSample::parse(extension, &written)
+                .unwrap_or_else(|message| panic!("{extension}: {message}"));
+            assert_eq!(
+                routes[0].clears_jobs.as_deref(),
+                Some("mirror"),
+                "{extension}"
+            );
+            assert_eq!(routes[0].starts_job, None, "{extension}");
+            assert_eq!(routes[0].stops_job, None, "{extension}");
+            assert!(!stripped.contains("ClearsJobs"), "{extension}: {stripped}");
+            assert!(!stripped.contains("clears_jobs"), "{extension}: {stripped}");
+        }
+    }
+
+    #[test]
+    fn a_method_that_clears_jobs_may_return_nothing_or_any_value() {
+        for method in [
+            "deleteM(): void { }",
+            "deleteM(): Mirror { return m }",
+            "deleteM(): string { return \"\" }",
+        ] {
+            let source =
+                OutgoingSample::ts("@DeleteRoute(\"/m\")\n  @ClearsJobs(\"mirror\")", method);
+            let (routes, _) = OutgoingSample::parse("ts", &source)
+                .unwrap_or_else(|message| panic!("{method}: {message}"));
+            assert_eq!(routes[0].clears_jobs.as_deref(), Some("mirror"), "{method}");
+        }
+    }
+
+    #[test]
     fn a_route_without_job_markers_has_no_job() {
         let (routes, _) = Sample::routes("ts", Sample::CONTROLLERS[1].1);
         assert_eq!(routes[0].starts_job, None);
         assert_eq!(routes[0].stops_job, None);
+        assert_eq!(routes[0].clears_jobs, None);
     }
 
     #[test]
@@ -2460,7 +2494,11 @@ mod tests {
             ),
         ];
         for (verb, method) in cases {
-            for marker in ["@StartsJob(\"mirror\")", "@StopsJob(\"mirror\")"] {
+            for marker in [
+                "@StartsJob(\"mirror\")",
+                "@StopsJob(\"mirror\")",
+                "@ClearsJobs(\"mirror\")",
+            ] {
                 let message = JobSample::refusal(&format!("{verb}\n  {marker}"), method);
                 assert!(
                     message.contains(
@@ -2473,15 +2511,21 @@ mod tests {
     }
 
     #[test]
-    fn a_method_that_starts_and_stops_a_job_is_refused() {
-        let message = JobSample::refusal(
-            "@PostRoute(\"/m\")\n  @StartsJob(\"mirror\")\n  @StopsJob(\"mirror\")",
-            "postM(): string { return \"\" }",
-        );
-        assert!(
-            message.contains("either starts a job or stops a job"),
-            "{message}"
-        );
+    fn a_method_with_two_job_markers_is_refused() {
+        for (first, second) in [
+            ("StartsJob", "StopsJob"),
+            ("StartsJob", "ClearsJobs"),
+            ("StopsJob", "ClearsJobs"),
+        ] {
+            let message = JobSample::refusal(
+                &format!("@PostRoute(\"/m\")\n  @{first}(\"mirror\")\n  @{second}(\"mirror\")"),
+                "postM(): string { return \"\" }",
+            );
+            assert!(
+                message.contains("Keep only one of @StartsJob, @StopsJob and @ClearsJobs"),
+                "{first} {second}: {message}"
+            );
+        }
     }
 
     #[test]
@@ -2508,7 +2552,7 @@ mod tests {
     #[test]
     fn job_markers_without_a_job_name_are_refused() {
         for written in ["", "(\"\")", "(\"Mirror\")", "(mirror)"] {
-            for marker in ["@StartsJob", "@StopsJob"] {
+            for marker in ["@StartsJob", "@StopsJob", "@ClearsJobs"] {
                 let message = JobSample::refusal(
                     &format!("@PostRoute(\"/m\")\n  {marker}{written}"),
                     "postM(): string { return \"\" }",

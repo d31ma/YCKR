@@ -773,6 +773,12 @@ impl JobSources {
         )
     }
 
+    fn clearer(job: &str) -> String {
+        format!(
+            "@RequestRoute(\"/runs\")\n@Public\nclass RunsController {{\n  @DeleteRoute\n  @ClearsJobs(\"{job}\")\n  deleteRuns() {{ return null }}\n}}\n"
+        )
+    }
+
     fn controller(marker: &str) -> String {
         format!(
             "@RequestRoute(\"/runs\")\n@Public\nclass RunsController {{\n  @GetRoute\n  getRuns(@FromJobs(\"{marker}\") runs) {{ return {{}} }}\n}}\n"
@@ -862,6 +868,35 @@ fn a_route_that_reads_an_unknown_job_is_refused() {
         root.path(),
         "server/controllers/RunsController.js",
         JobSources::controller("ghost"),
+    );
+
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1504"), "{rendered}");
+    assert!(rendered.contains("'ghost'"), "{rendered}");
+}
+
+#[test]
+fn a_route_that_clears_a_declared_job_is_accepted() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(root.path(), "server/workers/mirror.py", JobSources::WORKER);
+    write_file(
+        root.path(),
+        "server/controllers/RunsController.js",
+        JobSources::clearer("mirror"),
+    );
+
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    assert_eq!(project.jobs().len(), 1);
+}
+
+#[test]
+fn a_route_that_clears_an_unknown_job_is_refused() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(root.path(), "server/workers/mirror.py", JobSources::WORKER);
+    write_file(
+        root.path(),
+        "server/controllers/RunsController.js",
+        JobSources::clearer("ghost"),
     );
 
     let rendered = discovery_error(root.path());

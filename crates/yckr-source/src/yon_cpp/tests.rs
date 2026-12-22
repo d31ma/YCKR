@@ -524,6 +524,18 @@ fn a_cpp_route_reads_methods_that_start_and_stop_a_job() {
 }
 
 #[test]
+fn a_cpp_route_reads_a_method_that_clears_jobs() {
+    let cleared = Sample::CONTROLLER.replace(
+        "[[PostRoute]] [[Allow(Admin, Editor)]]\n    void postOrder(",
+        "[[PostRoute]] [[Allow(Admin, Editor)]] [[ClearsJobs(\"mirror\")]]\n    void postOrder(",
+    );
+    let controller = Sample::read(&cleared).expect("controller");
+    assert_eq!(controller.routes[1].clears_jobs.as_deref(), Some("mirror"));
+    assert_eq!(controller.routes[1].stops_job, None);
+    assert_eq!(controller.routes[0].clears_jobs, None);
+}
+
+#[test]
 fn a_cpp_job_marker_is_refused_in_the_wrong_place_or_shape() {
     let post = "[[PostRoute]] [[Allow(Admin, Editor)]]\n    void postOrder(";
     let cases = [
@@ -550,6 +562,26 @@ fn a_cpp_job_marker_is_refused_in_the_wrong_place_or_shape() {
         (
             post,
             "[[PostRoute]] [[StartsJob(\"Mirror\")]]\n    MirrorInput postOrder(",
+            "take the name of a job in server/workers",
+        ),
+        (
+            "[[GetRoute(\"/{id}\")]] [[Public]]\n    Order getOrder(",
+            "[[GetRoute(\"/{id}\")]] [[Public]] [[ClearsJobs(\"mirror\")]]\n    Order getOrder(",
+            "[[ClearsJobs]] needs [[PostRoute]] or [[PutRoute]] or [[PatchRoute]] or [[DeleteRoute]] on the same method",
+        ),
+        (
+            post,
+            "[[PostRoute]] [[StartsJob(\"mirror\")]] [[ClearsJobs(\"mirror\")]]\n    MirrorInput postOrder(",
+            "ClearsJobs",
+        ),
+        (
+            post,
+            "[[PostRoute]] [[StopsJob(\"mirror\")]] [[ClearsJobs(\"mirror\")]]\n    std::string postOrder(",
+            "ClearsJobs",
+        ),
+        (
+            post,
+            "[[PostRoute]] [[ClearsJobs(\"Mirror\")]]\n    void postOrder(",
             "take the name of a job in server/workers",
         ),
     ];
