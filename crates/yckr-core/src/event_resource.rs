@@ -7,7 +7,7 @@ pub struct EventResource {
 }
 
 impl EventResource {
-    pub const CLIENT_NAMES: [&str; 31] = [
+    pub const CLIENT_NAMES: [&str; 32] = [
         "view",
         "lifecycle",
         "resourceLoader",
@@ -38,6 +38,7 @@ impl EventResource {
         "locks",
         "filePicker",
         "loginItem",
+        "application",
         "files",
     ];
     pub const RENAMED_NAMES: [(&str, &str); 4] = [
