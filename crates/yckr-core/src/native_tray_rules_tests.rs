@@ -8,11 +8,15 @@ struct NativeTrayRulesTests;
 
 impl NativeTrayRulesTests {
     fn discover(application: &Value, grants: &Value) -> Result<NativeApplication, String> {
-        let manifest = json!({ "tac": { "nativeCapabilities": grants, "application": application } });
+        let manifest =
+            json!({ "tac": { "nativeCapabilities": grants, "application": application } });
         let root = tempfile::tempdir().expect("project folder");
         std::fs::create_dir_all(root.path().join("client")).expect("client folder");
-        std::fs::write(root.path().join("client/manifest.json"), manifest.to_string())
-            .expect("manifest");
+        std::fs::write(
+            root.path().join("client/manifest.json"),
+            manifest.to_string(),
+        )
+        .expect("manifest");
         NativeApplication::discover(root.path()).map_err(|failure| failure.to_string())
     }
 
@@ -87,7 +91,9 @@ fn the_material_is_opaque_by_default() {
         &json!([]),
     )
     .expect("valid window");
-    let window = application.window_of(&application.trays[0]).expect("window");
+    let window = application
+        .window_of(&application.trays[0])
+        .expect("window");
     assert_eq!(window.material, NativeTrayMaterial::Opaque);
 }
 

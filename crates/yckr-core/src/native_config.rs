@@ -766,7 +766,9 @@ impl NativeApplication {
         &self,
         tray: &crate::native_tray::NativeTray,
     ) -> Option<&crate::native_tray_window::NativeTrayWindow> {
-        self.tray_window.as_ref().filter(|_| tray.uses_shared_window())
+        self.tray_window
+            .as_ref()
+            .filter(|_| tray.uses_shared_window())
     }
 
     pub fn content_security_policy(&self) -> String {
