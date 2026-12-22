@@ -24,5 +24,9 @@ same shape, so eight or more error types always tripped the duplicate-code rule 
 
 ## Consequences
 
-- C++ (its own parser) and Lua (no root error type entry yet) do not accept the list form yet; each has a ticket.
+- Each language accepts the root error types that its dispatcher accepts (for example Dart `Exception` or `Object`,
+  Python `Exception` or `BaseException`). Names are bare: Go may write one `*`, Rust one `&`, and no language writes
+  `::class` or `.class`.
+- C++ has its own parser and refuses a list with a clear message until it gets its own list reading (ticket).
+- Lua is read through the Ruby rules, so it takes the Ruby roots, but no test covers a Lua list yet (ticket).
 - KYCKR may map YC2016 to KY2016 (ADR 0001): the number is free in both products.

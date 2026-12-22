@@ -23,6 +23,7 @@ impl CppYonErrorMethod {
     const ERROR_STATUSES: std::ops::RangeInclusive<u16> = 400..=599;
     const STATUS: &'static str = "[[ResponseStatus]] on a [[HandlesError]] method takes an error status from 400 to 599, for example [[ResponseStatus(404)]]";
     const SHAPE: &'static str = "A [[HandlesError]] method is an instance method that takes the error and, optionally, the request: `Problem missing(const OrderNotFound& error)` or `Problem missing(const OrderNotFound& error, const yckr::http::HttpRequestMessage& request)`. The type of its first parameter is the error that it handles";
+    const LIST: &'static str = "C++ does not take a list of error types in [[HandlesError]] yet. Write [[HandlesError]] alone and declare the one error type on the first parameter, for example `Problem missing(const OrderNotFound& error)`";
     const RETURNS: &'static str =
         "A [[HandlesError]] method returns a model or a yckr::http::HttpResponseMessage";
 
@@ -63,6 +64,13 @@ impl CppYonErrorMethod {
         }
     }
 
+    fn lists_types(member: &CppMember) -> bool {
+        member
+            .markers
+            .iter()
+            .any(|marker| [marker.name == Self::MARKER, marker.has_arguments()] == [true, true])
+    }
+
     fn read(path: &Path, owner: &str, member: &CppMember) -> Result<Self, Failure> {
         let failure = |message: &str| {
             CppFailure::coded(
@@ -81,6 +89,9 @@ impl CppYonErrorMethod {
                 .is_none_or(|request| CppYonParameter::is_request(&request.type_text)),
         ] == [true, true, true];
         shaped.then_some(()).ok_or_else(|| failure(Self::SHAPE))?;
+        (!Self::lists_types(member))
+            .then_some(())
+            .ok_or_else(|| failure(Self::LIST))?;
         let returns = member.plain_type();
         (returns != "void")
             .then_some(())

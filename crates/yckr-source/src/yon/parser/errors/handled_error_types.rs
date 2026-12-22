@@ -41,7 +41,7 @@ impl HandledErrorTypes {
 
     fn key(extension: &str, error_type: &str) -> String {
         if extension == Self::PHP {
-            return error_type.to_ascii_lowercase();
+            return error_type.trim_start_matches('\\').to_ascii_lowercase();
         }
         error_type.to_owned()
     }
