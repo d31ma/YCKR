@@ -1315,7 +1315,7 @@ fn a_go_starter_keeps_the_written_error_in_its_route() {
         .route_graph()
         .routes()
         .iter()
-        .flat_map(|node| node.handlers())
+        .flat_map(super::RouteNode::handlers)
         .flat_map(|handler| handler.source().routes())
         .map(|route| (route.starts_job.as_deref(), route.returns.as_str()))
         .collect();
