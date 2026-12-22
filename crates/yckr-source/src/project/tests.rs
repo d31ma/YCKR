@@ -1121,3 +1121,123 @@ fn every_companion_has_a_view_name_with_the_same_kind() {
         assert_eq!(old, new, "{extension}");
     }
 }
+
+struct StartingWorker;
+
+impl StartingWorker {
+    const SCHEDULE: &str = "@Schedule({\"fixedDelaySeconds\":30})";
+
+    fn typescript(schedule: &str, returns: &str) -> String {
+        format!(
+            "{schedule}\nclass Handler {{\n  @StartsJob(\"mirror\")\n  static POST(): {returns} {{ return null; }}\n}}\n"
+        )
+    }
+
+    fn project(starter: &str) -> tempfile::TempDir {
+        let root = project_with_home_page("<main>Page</main>");
+        JobSources::write_models(root.path());
+        write_file(root.path(), "server/workers/beat.ts", starter);
+        root
+    }
+
+    fn with_job(starter: &str) -> tempfile::TempDir {
+        let root = Self::project(starter);
+        write_file(
+            root.path(),
+            "server/workers/mirror.ts",
+            JobSources::TYPED_WORKER,
+        );
+        root
+    }
+}
+
+#[test]
+fn a_scheduled_worker_that_returns_the_job_input_or_nothing_is_accepted() {
+    let starter = StartingWorker::typescript(StartingWorker::SCHEDULE, "Mirror | null");
+    let root = StartingWorker::with_job(&starter);
+    let found = ProjectDiscovery::discover(root.path()).map(|project| project.workers().len());
+    assert_eq!(found.map_err(|failure| failure.to_string()), Ok(1));
+}
+
+#[test]
+fn a_scheduled_worker_that_starts_an_unknown_job_is_refused() {
+    let starter = StartingWorker::typescript(StartingWorker::SCHEDULE, "Mirror | null");
+    let root = StartingWorker::project(&starter);
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1505"), "{rendered}");
+    assert!(rendered.contains("'mirror'"), "{rendered}");
+}
+
+#[test]
+fn a_scheduled_worker_that_returns_another_type_than_the_job_input_is_refused() {
+    let starter = StartingWorker::typescript(StartingWorker::SCHEDULE, "Order | null");
+    let root = StartingWorker::with_job(&starter);
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1505"), "{rendered}");
+    assert!(rendered.contains("Order"), "{rendered}");
+    assert!(rendered.contains("takes a Mirror"), "{rendered}");
+}
+
+#[test]
+fn a_scheduled_worker_that_starts_a_job_without_an_input_is_refused() {
+    let starter = StartingWorker::typescript(StartingWorker::SCHEDULE, "Mirror");
+    let root = StartingWorker::project(&starter);
+    write_file(root.path(), "server/workers/mirror.py", JobSources::WORKER);
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1505"), "{rendered}");
+    assert!(rendered.contains("takes no input"), "{rendered}");
+}
+
+#[test]
+fn a_scheduled_worker_that_starts_a_job_and_changes_outgoing_hosts_is_refused() {
+    let schedule = "@Schedule({\"fixedDelaySeconds\":30,\"changesOutgoingHosts\":\"buckets\"})";
+    let root = StartingWorker::with_job(&StartingWorker::typescript(schedule, "Mirror"));
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1505"), "{rendered}");
+    assert!(rendered.contains("changesOutgoingHosts"), "{rendered}");
+}
+
+#[test]
+fn a_worker_that_starts_a_job_needs_the_schedule_marker() {
+    let starter = StartingWorker::typescript("", "Mirror");
+    let root = StartingWorker::with_job(&starter);
+    write_file(
+        root.path(),
+        ".yckrrc",
+        r#"{"workers":{"server/workers/beat.ts":{"every_seconds":10}}}"#,
+    );
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC2015"), "{rendered}");
+    assert!(rendered.contains("@Schedule"), "{rendered}");
+}
+
+#[test]
+fn a_job_that_starts_with_the_server_takes_no_input() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(
+        root.path(),
+        "server/workers/mirror.ts",
+        JobSources::TYPED_WORKER.replace(
+            "{\"mostseconds\":60}",
+            "{\"mostseconds\":60,\"startwithserver\":true}",
+        ),
+    );
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1504"), "{rendered}");
+    assert!(rendered.contains("takes no input"), "{rendered}");
+}
+
+#[test]
+fn a_job_without_an_input_may_start_with_the_server() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(
+        root.path(),
+        "server/workers/mirror.py",
+        JobSources::WORKER.replace(
+            "{\"mostseconds\":60}",
+            "{\"mostseconds\":60,\"startwithserver\":true,\"restartafterseconds\":30}",
+        ),
+    );
+    let found = ProjectDiscovery::discover(root.path()).map(|project| project.jobs().len());
+    assert_eq!(found.map_err(|failure| failure.to_string()), Ok(1));
+}
