@@ -10,6 +10,8 @@ impl OutgoingHostsMarker {
     const GROUP: &'static str = "@ChangesOutgoingHosts takes the name of a group from outgoing.runtime in server/application.json, written in quotes, with only lowercase letters and digits, for example @ChangesOutgoingHosts(\"buckets\")";
     const PLACE: &'static str = "@ChangesOutgoingHosts belongs on a @PostRoute, @PutRoute, @PatchRoute or @DeleteRoute method, because it changes the list of outgoing hosts. Remove @ChangesOutgoingHosts or change the route annotation";
     const RETURNS: &'static str = "A @ChangesOutgoingHosts method returns the full new list of hosts of the group: a list of models with host, port and, if needed, networks. Change the return type to a list";
+    const GO_RETURNS: &'static str =
+        ". In Go it may also return the list and an error, for example ([]Model, error)";
 
     pub(super) fn is_name(name: &str) -> bool {
         name == Self::NAME
@@ -62,11 +64,18 @@ impl OutgoingHostsMarker {
             Self::PLACE,
         )?;
         Self::refuse_unless(
-            OutgoingHostsRule::returns_list(returns),
+            OutgoingHostsRule::returns_list_in(input.extension, returns),
             input,
             start,
-            Self::RETURNS,
+            &Self::returns_message(input.extension),
         )
+    }
+
+    fn returns_message(extension: &str) -> String {
+        if OutgoingHostsRule::is_go(extension) {
+            return format!("{}{}", Self::RETURNS, Self::GO_RETURNS);
+        }
+        Self::RETURNS.to_owned()
     }
 
     fn check_roles(input: &Input<'_>, route: &Route) -> Result<(), Failure> {
