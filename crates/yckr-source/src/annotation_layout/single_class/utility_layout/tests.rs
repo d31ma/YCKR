@@ -416,7 +416,7 @@ fn write(root: &Path, relative: &str, contents: &str) {
 }
 
 #[test]
-fn every_program_of_the_realm_gets_its_utility_classes_without_an_import() {
+fn every_program_of_the_realm_that_names_a_utility_gets_it_without_an_import() {
     let root = tempfile::tempdir().expect("project");
     write(
         root.path(),
@@ -433,17 +433,43 @@ fn every_program_of_the_realm_gets_its_utility_classes_without_an_import() {
         "server/utils/TextUtils.py",
         "class TextUtils:\n    @staticmethod\n    def slug(value):\n        return value\n",
     );
+    let script = "const slug = TextUtils;\n";
     let entries = [
-        ("client/services/ShellService.js", "tac", "clientSlug"),
-        ("client/tests/ShellServiceTest.js", "tac", "clientSlug"),
-        ("server/controllers/MoneyController.js", "yon", "serverSlug"),
-        ("server/tests/MoneyControllerTest.js", "yon", "serverSlug"),
-        ("server/controllers/MoneyController.py", "yon", "def slug"),
+        (
+            "client/services/ShellService.js",
+            "tac",
+            "clientSlug",
+            script,
+        ),
+        (
+            "client/tests/ShellServiceTest.js",
+            "tac",
+            "clientSlug",
+            script,
+        ),
+        (
+            "server/controllers/MoneyController.js",
+            "yon",
+            "serverSlug",
+            script,
+        ),
+        (
+            "server/tests/MoneyControllerTest.js",
+            "yon",
+            "serverSlug",
+            script,
+        ),
+        (
+            "server/controllers/MoneyController.py",
+            "yon",
+            "def slug",
+            "slug = TextUtils\n",
+        ),
     ];
-    for (entry, environment, wanted) in entries {
-        write(root.path(), entry, "");
+    for (entry, environment, wanted, source) in entries {
+        write(root.path(), entry, source);
         let composed =
-            crate::annotation_modules::assemble(root.path(), Path::new(entry), "", environment)
+            crate::annotation_modules::assemble(root.path(), Path::new(entry), source, environment)
                 .expect(entry)
                 .unwrap_or_default();
         assert!(composed.contains("class TextUtils"), "{entry}: {composed}");
@@ -453,6 +479,22 @@ fn every_program_of_the_realm_gets_its_utility_classes_without_an_import() {
             "{entry}: {composed}"
         );
     }
+}
+
+#[test]
+fn a_program_that_never_names_a_utility_does_not_get_it() {
+    let root = tempfile::tempdir().expect("project");
+    write(
+        root.path(),
+        "server/utils/TextUtils.py",
+        "class TextUtils:\n    @staticmethod\n    def slug(value):\n        return value\n",
+    );
+    let entry = "server/controllers/MoneyController.py";
+    write(root.path(), entry, "");
+    let composed = crate::annotation_modules::assemble(root.path(), Path::new(entry), "", "yon")
+        .expect(entry)
+        .unwrap_or_default();
+    assert!(!composed.contains("class TextUtils"), "{composed}");
 }
 
 #[test]
