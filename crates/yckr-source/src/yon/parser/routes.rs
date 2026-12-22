@@ -795,7 +795,26 @@ impl MethodMarkers {
     const FILE_ANSWER_VERBS: [&'static str; 2] = ["GetRoute", "PostRoute"];
     const FILE_PLACE: &'static str = "@FileAnswer belongs on a @GetRoute or @PostRoute method. The method returns the path of a file, and the server sends that file. Remove @FileAnswer or change the route annotation";
     const FILE_NAME: &'static str = "@FileAnswer takes the name of a folder from handlers.files in server/application.json, written in quotes, with only lowercase letters and digits, for example @FileAnswer(\"media\")";
-    const FILE_RETURNS: &'static str = "A @FileAnswer method returns the path of the file as text, or text that may be empty when there is no file. Change the return type to text";
+    const FILE_RETURNS: &'static str = "A @FileAnswer method returns the path of the file as text, or text that may be empty when there is no file";
+    const FILE_RETURNS_ADVICE: &'static str = "Change the return type to one of these";
+    const NATIVE_FILE_ANSWERS: [(&'static str, &'static [&'static str]); 6] = [
+        ("ts", &["Response"]),
+        ("py", &["tuple[HTTPStatus, dict[str, str], str]"]),
+        (
+            "cs",
+            &["HttpResponseMessage", "System.Net.Http.HttpResponseMessage"],
+        ),
+        ("rs", &["http::Response<Vec<u8>>", "Response<Vec<u8>>"]),
+        ("dart", &["Response"]),
+        (
+            "go",
+            &[
+                "(string, error)",
+                "*http.Response",
+                "(*http.Response, error)",
+            ],
+        ),
+    ];
     const TEXT_TYPES: [&'static str; 6] = ["string", "String", "str", "&str", "&'staticstr", "Str"];
     const OPTIONAL_WRAPPERS: [(&'static str, &'static str); 9] = [
         ("", ""),
@@ -845,18 +864,60 @@ impl MethodMarkers {
         RouteMarker::require(Self::FILE_ANSWER_VERBS.contains(&self.written), || {
             input.failure(start, Self::FILE_PLACE)
         })?;
-        RouteMarker::require(Self::returns_text(returns), || {
-            input.failure(start, Self::FILE_RETURNS)
+        let accepted = Self::returns_file_answer(input.extension, returns);
+        RouteMarker::require(accepted, || {
+            input.failure(start, Self::file_returns_message(input.extension))
         })
     }
 
-    fn returns_text(returns: &str) -> bool {
-        let written: String = returns
+    fn returns_file_answer(extension: &str, returns: &str) -> bool {
+        let plain = Self::without_spaces(returns).replace("|undefined", "|null");
+        [
+            plain.is_empty(),
+            Self::is_text_type(&plain),
+            Self::is_native_file_answer(extension, &plain),
+        ]
+        .contains(&true)
+    }
+
+    fn without_spaces(written: &str) -> String {
+        written
             .chars()
             .filter(|letter| !letter.is_whitespace())
-            .collect();
-        let plain = written.replace("|undefined", "|null");
-        [plain.is_empty(), Self::is_text_type(&plain)].contains(&true)
+            .collect()
+    }
+
+    fn native_file_answers(extension: &str) -> &'static [&'static str] {
+        Self::NATIVE_FILE_ANSWERS
+            .iter()
+            .find(|(written, _)| *written == extension)
+            .map_or(&[], |(_, forms)| forms)
+    }
+
+    fn is_native_file_answer(extension: &str, plain: &str) -> bool {
+        Self::native_file_answers(extension)
+            .iter()
+            .any(|form| Self::without_spaces(form) == plain)
+    }
+
+    fn file_returns_message(extension: &str) -> String {
+        let forms = Self::native_file_answers(extension);
+        let native = Self::native_file_sentence(forms);
+        format!(
+            "{}.{native} {}",
+            Self::FILE_RETURNS,
+            Self::FILE_RETURNS_ADVICE
+        )
+    }
+
+    fn native_file_sentence(forms: &[&str]) -> String {
+        if forms.is_empty() {
+            return String::new();
+        }
+        format!(
+            " In this language it may also return {}, with the path as the body",
+            forms.join(" or ")
+        )
     }
 
     fn is_text_type(written: &str) -> bool {
@@ -1705,8 +1766,16 @@ mod tests {
 
         const NATIVE_FILE_FORMS: [(&'static str, &'static str, &'static str); 8] = [
             ("ts", "): string {", "): Response {"),
-            ("py", "-> str:", "-> tuple[HTTPStatus, dict[str, str], str]:"),
-            ("cs", "public string GetMedia", "public HttpResponseMessage GetMedia"),
+            (
+                "py",
+                "-> str:",
+                "-> tuple[HTTPStatus, dict[str, str], str]:",
+            ),
+            (
+                "cs",
+                "public string GetMedia",
+                "public HttpResponseMessage GetMedia",
+            ),
             ("rs", "-> String {", "-> http::Response<Vec<u8>> {"),
             ("dart", "String getMedia", "Response getMedia"),
             ("go", ") string {", ") (string, error) {"),
@@ -1914,8 +1983,7 @@ mod tests {
 
     #[test]
     fn a_go_file_answer_with_a_number_and_an_error_is_refused_with_the_go_forms() {
-        let source =
-            MarkerSample::file_source("go").replace(") string {", ") (int, error) {");
+        let source = MarkerSample::file_source("go").replace(") string {", ") (int, error) {");
         let message = MarkerSample::refusal("go", &source);
         assert!(message.contains("(string, error)"), "{message}");
         assert!(message.contains("(*http.Response, error)"), "{message}");
