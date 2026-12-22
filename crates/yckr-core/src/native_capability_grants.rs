@@ -4,9 +4,9 @@ use crate::failure::Failure;
 pub struct NativeCapabilityGrants;
 
 impl NativeCapabilityGrants {
-    const KNOWN: [&'static str; 2] = ["filePicker", "loginItem"];
+    const KNOWN: [&'static str; 3] = ["filePicker", "loginItem", "quit"];
     const RULE: &'static str =
-        "Manifest tac.nativeCapabilities accepts filePicker and loginItem, each once.";
+        "Manifest tac.nativeCapabilities accepts filePicker, loginItem and quit, each once.";
 
     pub fn validate(grants: &[String]) -> Result<(), Failure> {
         Self::accepted(grants)
