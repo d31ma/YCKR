@@ -4,6 +4,11 @@ pub enum ViewKind {
 }
 
 impl ViewKind {
-    pub(super) const CLIENT_FILE_NAME: &'static str = "tac.html";
-    pub(super) const CLIENT_STEM: &'static str = "tac.";
+    pub(super) fn is_client_view(name: &str) -> bool {
+        yckr_core::page_file_name::PageFileName::is_view(name)
+    }
+
+    pub(super) fn is_client_file(name: &str) -> bool {
+        yckr_core::page_file_name::PageFileName::extension(name).is_some()
+    }
 }

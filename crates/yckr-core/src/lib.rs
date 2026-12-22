@@ -198,6 +198,7 @@ pub mod native_capability_grants;
 #[cfg(test)]
 mod native_capability_grants_tests;
 pub mod native_companion;
+pub mod page_file_name;
 pub mod native_config;
 pub mod native_display;
 pub mod native_links;

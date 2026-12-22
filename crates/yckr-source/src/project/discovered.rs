@@ -10,6 +10,7 @@ use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::Arc;
 use yckr_core::failure::{diagnostic, source_span};
+use yckr_core::page_file_name::PageFileName;
 use yckr_core::portable_path::PortablePath;
 use yckr_core::route_access::RouteAccess;
 use yckr_diagnostics::Diagnostic;
@@ -116,6 +117,25 @@ impl Discovered {
         for file in files {
             self.add_page(context, file);
         }
+        self.refuse_both_names(files);
+    }
+
+    fn refuse_both_names(&mut self, files: &[CapturedFile]) {
+        let paths: BTreeSet<&Path> = files.iter().map(|file| file.relative.as_path()).collect();
+        for file in files {
+            self.refuse_old_twin(&paths, &file.relative);
+        }
+    }
+
+    fn refuse_old_twin(&mut self, paths: &BTreeSet<&Path>, old: &Path) {
+        let new = old
+            .file_name()
+            .and_then(OsStr::to_str)
+            .and_then(PageFileName::new_name)
+            .map(|name| old.with_file_name(name));
+        if let Some(new) = new.filter(|new| paths.contains(new.as_path())) {
+            self.diagnostics.push(Self::both_names(old, &new));
+        }
     }
 
     fn add_controllers(&mut self, context: &SnapshotContext<'_>, files: &[CapturedFile]) {
@@ -127,7 +147,7 @@ impl Discovered {
     fn add_page(&mut self, context: &SnapshotContext<'_>, file: &CapturedFile) {
         match file.relative.file_name().and_then(OsStr::to_str) {
             None => self.diagnostics.push(Self::not_unicode()),
-            Some(name) if name == ViewKind::CLIENT_FILE_NAME => self.add_view(context, file),
+            Some(name) if ViewKind::is_client_view(name) => self.add_view(context, file),
             Some(name) if Self::is_stylesheet(&file.relative) => {
                 self.diagnostics
                     .push(Self::companion_beside_page(&file.relative, name));
@@ -137,7 +157,7 @@ impl Discovered {
                     .push(Self::companion_beside_page(&file.relative, name));
             }
             Some(name)
-                if name.starts_with(ViewKind::CLIENT_STEM)
+                if ViewKind::is_client_file(name)
                     && !RoleSource::is_module_manifest(name) =>
             {
                 self.diagnostics
@@ -271,9 +291,22 @@ impl Discovered {
             Failure::yckr_code(1309),
             format!("Pages compose components: '{path}' cannot sit beside a page."),
             Some(String::from(
-                "A page directory holds only tac.html. Move this file into a component under client/components/<name>/ and place <name /> in the page.",
+                "A page directory holds only view.html. Move this file into a component under client/components/<name>/ and place <name /> in the page.",
             )),
             source_span(&path, 0, name.len()),
+        )
+    }
+
+    fn both_names(old: &Path, new: &Path) -> Diagnostic {
+        let old_path = PortablePath::of(old);
+        let new_path = PortablePath::of(new);
+        let old_name = old.file_name().and_then(OsStr::to_str).unwrap_or_default();
+        let new_name = new.file_name().and_then(OsStr::to_str).unwrap_or_default();
+        diagnostic(
+            Failure::yckr_code(1309),
+            format!("'{old_path}' and '{new_path}' are the same page file under two names."),
+            Some(format!("Keep {new_name} and delete {old_name}.")),
+            source_span(&old_path, 0, old_name.len()),
         )
     }
 
@@ -283,7 +316,7 @@ impl Discovered {
             Failure::yckr_code(1008),
             format!("Companion source '{path}' has no available adapter."),
             Some(String::from(
-                "Supported Tac companions are tac.css, tac.js, tac.ts, tac.rs, tac.swift, tac.kt, and tac.cs.",
+                "Supported Client companions are view.css, view.js, view.ts, view.rs, view.swift, view.kt, and view.cs.",
             )),
             source_span(&path, 0, name.len()),
         )
@@ -305,7 +338,7 @@ impl Discovered {
             Failure::yckr_code(1002),
             "No yckr view or handler source was found.",
             Some(String::from(
-                "Add a client/pages/tac.html view, a controller in server/controllers/, or a component to tac.elements in client/manifest.json.",
+                "Add a client/pages/view.html view, a controller in server/controllers/, or a component to tac.elements in client/manifest.json.",
             )),
             None,
         ))

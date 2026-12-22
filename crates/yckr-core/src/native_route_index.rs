@@ -30,7 +30,7 @@ impl NativeRouteIndex {
             format!("Native entry route '{entry_route}' has no document to open."),
             Some(String::from(
                 "Point start_url in client/manifest.json at a route with a \
-                 tac.html, so the application has something to load.",
+                 view.html, so the application has something to load.",
             )),
             None,
         )))
