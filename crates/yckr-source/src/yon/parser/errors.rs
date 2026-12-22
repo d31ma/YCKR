@@ -1168,7 +1168,10 @@ mod tests {
         ];
         for (extension, types) in rows {
             let message = Lists::refused(extension, types);
-            assert!(message.contains("::class"), "{extension} {types}: {message}");
+            assert!(
+                message.contains("::class"),
+                "{extension} {types}: {message}"
+            );
         }
     }
 
@@ -1210,8 +1213,12 @@ mod tests {
     }
 
     #[test]
-    fn a_php_type_listed_twice_in_another_case_or_with_a_leading_slash_stops_the_build_with_yc2016() {
-        for types in ["OrderNotFound, ordernotfound", "OrderNotFound, \\OrderNotFound"] {
+    fn a_php_type_listed_twice_in_another_case_or_with_a_leading_slash_stops_the_build_with_yc2016()
+    {
+        for types in [
+            "OrderNotFound, ordernotfound",
+            "OrderNotFound, \\OrderNotFound",
+        ] {
             let message = Lists::refused("php", types);
             assert!(message.contains("YC2016"), "{types}: {message}");
         }

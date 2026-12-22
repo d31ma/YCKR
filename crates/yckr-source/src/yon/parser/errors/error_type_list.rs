@@ -27,7 +27,8 @@ impl ErrorTypeList {
 
     const CLASS_LITERAL_NEEDED: &'static str = "@HandlesError lists bare error type names: write OrderNotFound, not OrderNotFound::class or OrderNotFound.class";
 
-    const SINGLE_FORM: &'static str = "Or write @HandlesError alone and declare the one error type on the first parameter";
+    const SINGLE_FORM: &'static str =
+        "Or write @HandlesError alone and declare the one error type on the first parameter";
 
     const NO_LIST: &'static str = "This language does not take a list of error types yet. Write @HandlesError alone and declare the one error type on the first parameter";
 
