@@ -126,6 +126,48 @@ mod tests {
     }
 
     #[test]
+    fn a_go_list_with_an_error_is_a_list_in_go() {
+        for written in ["([]OutgoingHost, error)", "( []OutgoingHost ,error )"] {
+            assert!(
+                OutgoingHostsRule::returns_list_in("go", written),
+                "{written}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_go_error_form_without_a_list_is_refused() {
+        for written in [
+            "(string, error)",
+            "(OutgoingHost, error)",
+            "(map[string]OutgoingHost, error)",
+            "([]OutgoingHost, int, error)",
+            "([]OutgoingHost, string)",
+            "([], error)",
+        ] {
+            assert!(
+                !OutgoingHostsRule::returns_list_in("go", written),
+                "{written}"
+            );
+        }
+    }
+
+    #[test]
+    fn other_languages_keep_the_plain_list_rule() {
+        for extension in ["ts", "py", "rs", "cs", "java", "kt", "dart", "rb", "php"] {
+            assert!(
+                !OutgoingHostsRule::returns_list_in(extension, "([]OutgoingHost, error)"),
+                "{extension}"
+            );
+            assert!(
+                OutgoingHostsRule::returns_list_in(extension, "List<OutgoingHost>"),
+                "{extension}"
+            );
+        }
+        assert!(OutgoingHostsRule::returns_list_in("go", "[]OutgoingHost"));
+    }
+
+    #[test]
     fn only_a_role_may_change_outgoing_hosts() {
         let allow = RouteAccess::Allow(vec![String::from("Admin")]);
         assert!(OutgoingHostsRule::may_change(&allow));

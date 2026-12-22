@@ -2198,6 +2198,14 @@ mod tests {
             }
         }
 
+        fn go() -> String {
+            Self::CONTROLLERS
+                .iter()
+                .find(|(extension, _)| *extension == "go")
+                .map(|(_, source)| (*source).to_owned())
+                .unwrap_or_default()
+        }
+
         fn ts(markers: &str, method: &str) -> String {
             format!(
                 "@RequestRoute(\"/hosts\")\nclass HostsController {{\n  {markers}\n  {method}\n}}\n"
@@ -2232,6 +2240,37 @@ mod tests {
                 "{extension}: {stripped}"
             );
         }
+    }
+
+    #[test]
+    fn a_go_method_may_return_the_hosts_and_an_error() {
+        let source = OutgoingSample::go()
+            .replace(" []OutgoingHost) []OutgoingHost {", " []OutgoingHost) ([]OutgoingHost, error) {")
+            .replace("return hosts\n", "return hosts, nil\n");
+        let (routes, _) =
+            OutgoingSample::parse("go", &source).unwrap_or_else(|message| panic!("{message}"));
+        assert_eq!(routes[0].changes_outgoing_hosts.as_deref(), Some("buckets"));
+    }
+
+    #[test]
+    fn a_go_method_with_text_and_an_error_is_refused_with_the_go_form() {
+        let source = OutgoingSample::go()
+            .replace(" []OutgoingHost) []OutgoingHost {", " []OutgoingHost) (string, error) {");
+        let message = OutgoingSample::parse("go", &source)
+            .err()
+            .unwrap_or_default();
+        assert!(message.contains("([]Model, error)"), "{message}");
+    }
+
+    #[test]
+    fn a_typescript_method_with_a_go_error_form_names_no_go_form() {
+        let source = OutgoingSample::ts(
+            "@PutRoute(\"/list\")\n  @Allow(Admin)\n  @ChangesOutgoingHosts(\"buckets\")",
+            "putHosts(@FromBody hosts: OutgoingHost[]): string { return '' }",
+        );
+        let message = OutgoingSample::refusal(&source);
+        assert!(message.contains("Change the return type to a list"), "{message}");
+        assert!(!message.contains("error)"), "{message}");
     }
 
     #[test]
