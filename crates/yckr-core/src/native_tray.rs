@@ -57,8 +57,10 @@ impl NativeTray {
     }
 
     fn require_window(&self) -> Result<(), Failure> {
-        self.own_window()
-            .map_or(Ok(()), crate::native_tray_window::NativeTrayWindow::validate)
+        self.own_window().map_or(
+            Ok(()),
+            crate::native_tray_window::NativeTrayWindow::validate,
+        )
     }
 
     pub fn own_window(&self) -> Option<&crate::native_tray_window::NativeTrayWindow> {
