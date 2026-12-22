@@ -1,4 +1,4 @@
-use super::{CppYon, CppYonController, CppYonModels};
+use super::{CppYon, CppYonController, CppYonErrors, CppYonModels};
 use crate::route_types::{Model, TypeText};
 use std::path::Path;
 use yckr_core::plan::ParameterSource;
@@ -557,4 +557,28 @@ fn a_cpp_job_marker_is_refused_in_the_wrong_place_or_shape() {
         let failure = Sample::refusal(from, to);
         assert!(failure.contains(expected), "{to}: {failure}");
     }
+}
+
+#[test]
+fn a_cpp_error_method_refuses_a_list_of_error_types_for_now() {
+    let root = tempfile::tempdir().expect("root");
+    let errors = root.path().join("server/errors");
+    let controllers = root.path().join("server/controllers");
+    std::fs::create_dir_all(&errors).expect("errors folder");
+    std::fs::create_dir_all(&controllers).expect("controllers folder");
+    std::fs::write(
+        errors.join("PriceMissing.hpp"),
+        "#pragma once\n#include <stdexcept>\n\nclass PriceMissing : public std::runtime_error {\npublic:\n    using std::runtime_error::runtime_error;\n};\n",
+    )
+    .expect("error type");
+    std::fs::write(
+        controllers.join("PriceErrors.hpp"),
+        "#pragma once\n#include <string>\n\nclass [[ErrorHandler]] PriceErrors {\npublic:\n    [[HandlesError(PriceMissing, PriceLocked)]] [[ResponseStatus(404)]]\n    std::string missing(const std::exception& error) { return error.what(); }\n};\n",
+    )
+    .expect("handler");
+    let failure = CppYonErrors::every(root.path())
+        .err()
+        .expect("the list is refused")
+        .to_string();
+    assert!(failure.contains("C++ does not take a list"), "{failure}");
 }

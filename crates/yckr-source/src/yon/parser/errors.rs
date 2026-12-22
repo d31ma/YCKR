@@ -975,6 +975,31 @@ mod tests {
                 .expect("annotated plan")
         }
 
+        fn source(extension: &str) -> String {
+            Self::cases()
+                .into_iter()
+                .find(|case| case.0 == extension)
+                .expect("language case")
+                .1
+                .to_owned()
+        }
+
+        fn listed_as_written(source: &str, types: &str) -> String {
+            source
+                .replacen("HandlesError\n", &format!("HandlesError({types})\n"), 1)
+                .replacen("HandlesError]", &format!("HandlesError({types})]"), 1)
+        }
+
+        fn refused(extension: &str, types: &str) -> String {
+            let source = Self::source(extension);
+            let listed = match extension {
+                "go" => Self::listed_as_written(&source, types),
+                _ => Self::listed(extension, &source, types),
+            };
+            Refusals::parse_message(extension, &listed)
+                .unwrap_or_else(|| panic!("{extension}: accepted {listed}"))
+        }
+
         fn typescript_handler(methods: &str) -> String {
             format!(
                 "@RequestRoute\nclass OrdersController {{\n@GetRoute\ngetOrder() {{}}\n}}\n@ErrorHandler\nclass OrdersErrorHandler {{\n{methods}}}\n"
@@ -1115,6 +1140,80 @@ mod tests {
             let message = Refusals::parse_message("ts", &listed)
                 .unwrap_or_else(|| panic!("accepted {types}"));
             assert!(message.contains("without quotes"), "{types}: {message}");
+        }
+    }
+
+    #[test]
+    fn a_list_refuses_pointer_marks_that_the_language_does_not_use() {
+        let rows = [
+            ("ts", "*OrderNotFound, OrderConflict"),
+            ("java", "OrderNotFound, *OrderConflict"),
+            ("go", "&OrderNotFound, *OrderConflict"),
+            ("go", "**OrderNotFound, *OrderConflict"),
+            ("rs", "*OrderNotFound, OrderConflict"),
+            ("rs", "&&OrderNotFound, OrderConflict"),
+        ];
+        for (extension, types) in rows {
+            let message = Lists::refused(extension, types);
+            assert!(message.contains("mark"), "{extension} {types}: {message}");
+        }
+    }
+
+    #[test]
+    fn a_list_refuses_class_literals() {
+        let rows = [
+            ("java", "OrderNotFound.class, OrderConflict"),
+            ("kt", "OrderNotFound::class, OrderConflict"),
+            ("php", "OrderNotFound::class, OrderConflict"),
+        ];
+        for (extension, types) in rows {
+            let message = Lists::refused(extension, types);
+            assert!(message.contains("::class"), "{extension} {types}: {message}");
+        }
+    }
+
+    #[test]
+    fn a_list_accepts_every_root_error_type_that_the_dispatcher_accepts() {
+        let rows = [
+            ("dart", "Exception error", "Object error"),
+            ("py", "error: Exception", "error: BaseException"),
+            ("php", "Throwable $error", "throwable $error"),
+            ("kt", "error: Exception", "error: java.lang.Exception"),
+            (
+                "rs",
+                "error: &std::io::Error",
+                "error: &(dyn std::error::Error + Send + Sync)",
+            ),
+        ];
+        for (extension, from, to) in rows {
+            let source = Lists::source(extension).replacen(from, to, 1);
+            assert!(source.contains(to), "{extension}: {to}");
+            let listed = Lists::listed_as_written(&source, "OrderNotFound, OrderConflict");
+            let parsed = Lists::parse(extension, &listed);
+            assert_eq!(parsed.plan.errors.len(), 2, "{extension}");
+        }
+    }
+
+    #[test]
+    fn a_list_with_a_specific_parameter_type_names_the_single_form() {
+        let source = Lists::source("ts").replacen("error: Error", "error: OrderNotFound", 1);
+        let listed = Lists::listed("ts", &source, "OrderNotFound");
+        let message = Refusals::parse_message("ts", &listed).expect("refused");
+        assert!(message.contains("@HandlesError alone"), "{message}");
+    }
+
+    #[test]
+    fn a_go_type_listed_twice_stops_the_build_with_yc2016() {
+        let source = "package main\n// @RequestRoute\ntype OrdersController struct{}\n// @GetRoute\nfunc (controller *OrdersController) GetOrder() any { return nil }\n// @ErrorHandler\ntype OrdersErrorHandler struct{}\n// @HandlesError(*OrderNotFound, *OrderNotFound)\nfunc (handler *OrdersErrorHandler) Answer(failure error) string { return \"\" }\n";
+        let message = Refusals::parse_message("go", source).expect("refused");
+        assert!(message.contains("YC2016"), "{message}");
+    }
+
+    #[test]
+    fn a_php_type_listed_twice_in_another_case_or_with_a_leading_slash_stops_the_build_with_yc2016() {
+        for types in ["OrderNotFound, ordernotfound", "OrderNotFound, \\OrderNotFound"] {
+            let message = Lists::refused("php", types);
+            assert!(message.contains("YC2016"), "{types}: {message}");
         }
     }
 
