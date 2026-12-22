@@ -26,6 +26,7 @@ impl WorkerSchedules {
                 let schedule = Schedule {
                     every_seconds,
                     initial_seconds: every_seconds,
+                    changes_outgoing_hosts: None,
                 };
                 (relative.clone(), schedule)
             })
@@ -123,6 +124,7 @@ impl WorkerSchedules {
             relative,
             every_seconds: schedule.every_seconds,
             initial_seconds: schedule.initial_seconds,
+            changes_outgoing_hosts: schedule.changes_outgoing_hosts,
             source,
         })
     }

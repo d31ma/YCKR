@@ -1,17 +1,24 @@
 use crate::Failure;
 use serde_json::{Map, Value};
 use yckr_core::failure::{diagnostic, source_span};
+use yckr_core::outgoing_hosts_rule::OutgoingHostsRule;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Schedule {
     pub every_seconds: u64,
     pub initial_seconds: u64,
+    pub changes_outgoing_hosts: Option<String>,
 }
 
 impl Schedule {
     const MIN_SECONDS: u64 = 1;
     const MAX_SECONDS: u64 = 86_400;
-    const KEYS: [&str; 2] = ["fixedDelaySeconds", "initialDelaySeconds"];
+    const OUTGOING_HOSTS: &'static str = "changesOutgoingHosts";
+    const KEYS: [&str; 3] = [
+        "fixedDelaySeconds",
+        "initialDelaySeconds",
+        Self::OUTGOING_HOSTS,
+    ];
     const NAMES: [&str; 2] = ["Schedule", "schedule"];
 
     pub fn declared(relative: &str, source: &str) -> Result<Option<Self>, Failure> {
@@ -21,6 +28,25 @@ impl Schedule {
 
     pub fn written(relative: &str, at: usize, arguments: &str) -> Result<Self, Failure> {
         parse(relative, at, &format!("({arguments})"))
+    }
+
+    fn outgoing_hosts(
+        relative: &str,
+        at: usize,
+        object: &Map<String, Value>,
+    ) -> Result<Option<String>, Failure> {
+        object
+            .get(Self::OUTGOING_HOSTS)
+            .map(|group| {
+                OutgoingHostsRule::group_name(&group.to_string()).ok_or_else(|| {
+                    failure(
+                        relative,
+                        at,
+                        "Schedule.changesOutgoingHosts must be the name of a group from outgoing.runtime, with only lowercase letters and digits",
+                    )
+                })
+            })
+            .transpose()
     }
 
     fn routed(cpp: bool, relative: &str, source: &str) -> Result<Option<Self>, Failure> {
@@ -68,7 +94,7 @@ fn parse(relative: &str, at: usize, line: &str) -> Result<Schedule, Failure> {
         return Err(failure(
             relative,
             at,
-            "Schedule accepts fixedDelaySeconds and the optional initialDelaySeconds",
+            "Schedule accepts fixedDelaySeconds and the optional initialDelaySeconds and changesOutgoingHosts",
         ));
     }
     let every = seconds(&object, "fixedDelaySeconds", Schedule::MIN_SECONDS);
@@ -79,10 +105,12 @@ fn parse(relative: &str, at: usize, line: &str) -> Result<Schedule, Failure> {
             "Schedule.fixedDelaySeconds must be an integer from 1 to 86400",
         ));
     };
+    let changes_outgoing_hosts = Schedule::outgoing_hosts(relative, at, &object)?;
     if !object.contains_key("initialDelaySeconds") {
         return Ok(Schedule {
             every_seconds,
             initial_seconds: every_seconds,
+            changes_outgoing_hosts,
         });
     }
     let Some(initial_seconds) = seconds(&object, "initialDelaySeconds", 0) else {
@@ -95,6 +123,7 @@ fn parse(relative: &str, at: usize, line: &str) -> Result<Schedule, Failure> {
     Ok(Schedule {
         every_seconds,
         initial_seconds,
+        changes_outgoing_hosts,
     })
 }
 
@@ -203,8 +232,57 @@ mod tests {
                 Schedule {
                     every_seconds: 30,
                     initial_seconds: 30,
+                    changes_outgoing_hosts: None,
                 },
                 "{relative}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_worker_names_the_outgoing_host_group_that_it_changes() {
+        let cases = [
+            (
+                "server/workers/hosts.go",
+                "// @Schedule({\"fixedDelaySeconds\":30,\"changesOutgoingHosts\":\"buckets\"})\ntype Handler struct{}",
+            ),
+            (
+                "server/workers/hosts.hpp",
+                "#pragma once\n#include <vector>\n\nclass [[Schedule({\"fixedDelaySeconds\":30,\"changesOutgoingHosts\":\"buckets\"})]] Handler {\npublic:\n    std::vector<int> POST() { return {}; }\n};\n",
+            ),
+        ];
+        for (relative, source) in cases {
+            let schedule = Schedule::declared(relative, source)
+                .expect("valid marker")
+                .expect("a schedule");
+            assert_eq!(
+                schedule.changes_outgoing_hosts.as_deref(),
+                Some("buckets"),
+                "{relative}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_wrong_outgoing_host_group_name_is_refused() {
+        for group in [
+            "\"\"",
+            "\"Buckets\"",
+            "\"a-b\"",
+            "7",
+            "null",
+            "[\"buckets\"]",
+        ] {
+            let source = format!(
+                "// @Schedule({{\"fixedDelaySeconds\":30,\"changesOutgoingHosts\":{group}}})\ntype Handler struct{{}}"
+            );
+            let failure = Schedule::declared("server/workers/hosts.go", &source)
+                .expect_err("refused")
+                .to_string();
+            assert!(failure.contains("YC1502"), "{group}: {failure}");
+            assert!(
+                failure.contains("changesOutgoingHosts"),
+                "{group}: {failure}"
             );
         }
     }

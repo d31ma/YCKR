@@ -126,6 +126,23 @@ fn a_worker_schedules_itself_with_the_scheduled_marker() {
 }
 
 #[test]
+fn a_scheduled_worker_keeps_the_outgoing_host_group_that_it_changes() {
+    let root = project_with_home_page("<main>Page</main>");
+    write_file(
+        root.path(),
+        "server/workers/beat.py",
+        format!(
+            "@schedule({{\"fixedDelaySeconds\":45,\"changesOutgoingHosts\":\"buckets\"}})\n{}",
+            Sources::PYTHON_NO_CONTENT
+        ),
+    );
+
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    let worker = project.workers().first().expect("scheduled worker");
+    assert_eq!(worker.changes_outgoing_hosts(), Some("buckets"));
+}
+
+#[test]
 fn a_worker_cannot_declare_its_cadence_twice() {
     let root = project_with_home_page("<main>Page</main>");
     write_file(

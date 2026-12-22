@@ -294,7 +294,8 @@ fn a_worker_is_a_handler_with_a_post_method_and_its_own_schedule() {
         schedule,
         Some(Schedule {
             every_seconds: 30,
-            initial_seconds: 0
+            initial_seconds: 0,
+            changes_outgoing_hosts: None,
         })
     );
     let wrong = CppYonController::read(Path::new(path), &worker.replace("POST()", "post()"))
