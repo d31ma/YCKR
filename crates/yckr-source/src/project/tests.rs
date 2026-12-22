@@ -1246,3 +1246,142 @@ fn a_job_without_an_input_may_start_with_the_server() {
     let found = ProjectDiscovery::discover(root.path()).map(|project| project.jobs().len());
     assert_eq!(found.map_err(|failure| failure.to_string()), Ok(1));
 }
+
+struct GoStarter;
+
+impl GoStarter {
+    const JOB: &str = "// @Job({\"mostseconds\":60})\ntype Handler struct{}\n\nfunc (Handler) POST(mirror Mirror) { }\n";
+    const MIRROR: &str = "package main\n\ntype Mirror struct {\n\tName string `json:\"name\"`\n}\n";
+    const ORDER: &str = "package main\n\ntype Order struct {\n\tCount int `json:\"count\"`\n}\n";
+    const ROUTE_FORMS: &str = "In Go the method returns Model or (Model, error)";
+    const WORKER_FORMS: &str =
+        "In Go, POST returns Model, *Model, (Model, error) or (*Model, error)";
+
+    fn route(returns: &str) -> tempfile::TempDir {
+        let root = Self::project();
+        let source = format!(
+            "// @RequestRoute(\"/mirrors\")\n// @Public\ntype MirrorsController struct {{\n}}\n\n// @PostRoute(\"/run\")\n// @StartsJob(\"mirror\")\nfunc (controller *MirrorsController) PostMirror() {returns} {{\n\tpanic(\"not run\")\n}}\n"
+        );
+        write_file(
+            root.path(),
+            "server/controllers/MirrorsController.go",
+            source,
+        );
+        root
+    }
+
+    fn worker(returns: &str) -> tempfile::TempDir {
+        let root = Self::project();
+        let source = format!(
+            "// @Schedule({{\"fixedDelaySeconds\":30}})\ntype Handler struct{{}}\n\n// @StartsJob(\"mirror\")\nfunc (Handler) POST() {returns} {{ panic(\"not run\") }}\n"
+        );
+        write_file(root.path(), "server/workers/beat.go", source);
+        root
+    }
+
+    fn project() -> tempfile::TempDir {
+        let root = project_with_home_page("<main>Page</main>");
+        write_file(root.path(), "server/models/Mirror.go", Self::MIRROR);
+        write_file(root.path(), "server/models/Order.go", Self::ORDER);
+        write_file(root.path(), "server/workers/mirror.go", Self::JOB);
+        root
+    }
+
+    fn jobs(root: &tempfile::TempDir) -> Result<usize, String> {
+        ProjectDiscovery::discover(root.path())
+            .map(|project| project.jobs().len())
+            .map_err(|failure| failure.to_string())
+    }
+}
+
+#[test]
+fn a_go_starter_may_return_the_job_input_and_an_error() {
+    for returns in [
+        "Mirror",
+        "(Mirror, error)",
+        "( Mirror ,error )",
+        "(Mirror,\n\terror)",
+    ] {
+        let root = GoStarter::route(returns);
+        assert_eq!(GoStarter::jobs(&root), Ok(1), "{returns}");
+    }
+}
+
+#[test]
+fn a_go_starter_keeps_the_written_error_in_its_route() {
+    let root = GoStarter::route("(Mirror, error)");
+    let project = ProjectDiscovery::discover(root.path()).expect("discovery");
+    let written: Vec<(Option<&str>, &str)> = project
+        .route_graph()
+        .routes()
+        .iter()
+        .flat_map(|node| node.handlers())
+        .flat_map(|handler| handler.source().routes())
+        .map(|route| (route.starts_job.as_deref(), route.returns.as_str()))
+        .collect();
+    assert_eq!(written, [(Some("mirror"), "(Mirror, error)")]);
+}
+
+#[test]
+fn a_go_starter_with_another_form_is_refused_with_the_go_forms() {
+    for returns in [
+        "(Order, error)",
+        "([]Mirror, error)",
+        "(string, error)",
+        "(Mirror, string)",
+        "(Mirror, int, error)",
+        "(error, Mirror)",
+        "(*Mirror, error)",
+        "*Mirror",
+        "error",
+    ] {
+        let rendered = discovery_error(GoStarter::route(returns).path());
+        assert!(rendered.contains("YC1504"), "{returns}: {rendered}");
+        assert!(rendered.contains(returns), "{returns}: {rendered}");
+        assert!(rendered.contains("takes a Mirror"), "{returns}: {rendered}");
+        assert!(
+            rendered.contains(GoStarter::ROUTE_FORMS),
+            "{returns}: {rendered}"
+        );
+    }
+}
+
+#[test]
+fn a_typescript_starter_with_another_type_names_no_go_form() {
+    let root = project_with_home_page("<main>Page</main>");
+    JobSources::write_models(root.path());
+    write_file(
+        root.path(),
+        "server/workers/mirror.ts",
+        JobSources::TYPED_WORKER,
+    );
+    write_file(
+        root.path(),
+        "server/controllers/MirrorsController.ts",
+        JobSources::starter("Order"),
+    );
+    let rendered = discovery_error(root.path());
+    assert!(rendered.contains("YC1504"), "{rendered}");
+    assert!(!rendered.contains("In Go"), "{rendered}");
+}
+
+#[test]
+fn a_go_scheduled_worker_may_return_the_job_input_and_an_error() {
+    for returns in ["Mirror", "*Mirror", "(Mirror, error)", "(*Mirror, error)"] {
+        let root = GoStarter::worker(returns);
+        assert_eq!(GoStarter::jobs(&root), Ok(1), "{returns}");
+    }
+}
+
+#[test]
+fn a_go_scheduled_worker_with_another_form_is_refused_with_the_go_forms() {
+    for returns in ["(Order, error)", "(Mirror, string)", "(Mirror, int, error)"] {
+        let rendered = discovery_error(GoStarter::worker(returns).path());
+        assert!(rendered.contains("YC1505"), "{returns}: {rendered}");
+        assert!(rendered.contains("takes a Mirror"), "{returns}: {rendered}");
+        assert!(
+            rendered.contains(GoStarter::WORKER_FORMS),
+            "{returns}: {rendered}"
+        );
+    }
+}
