@@ -120,3 +120,20 @@ fn a_host_built_while_the_code_runs_is_refused() {
     assert_eq!(found.len(), 1);
     assert!(found[0].contains("builds while it runs"), "{found:?}");
 }
+
+#[test]
+fn the_help_says_how_a_test_builds_an_incoming_request() {
+    let source =
+        "func TestAdd(t *testing.T) { http.NewRequest(\"POST\", \"http://localhost/\", body) }\n";
+    let declared = DeclaredHosts::listed(&[], "outgoing.hosts");
+    let path = Path::new("server/tests/league_controller_test.go");
+    let found =
+        HostCheck::new(&declared, &declared).diagnostics([(path, source.as_bytes())].into_iter());
+    let help = found[0].help.as_deref().unwrap_or("");
+    assert!(
+        help.contains("httptest.NewRequest(\"POST\", \"/\", body)"),
+        "{help}"
+    );
+    let advised = "func TestAdd(t *testing.T) { httptest.NewRequest(\"POST\", \"/\", body) }\n";
+    assert!(refusals("server/tests/league_controller_test.go", advised, &[]).is_empty());
+}

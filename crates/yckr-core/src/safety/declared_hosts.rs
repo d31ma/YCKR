@@ -15,6 +15,9 @@ impl DeclaredHosts {
     const MANIFEST: &'static str = "client/manifest.json";
     const PUBLISHED_MANIFEST: &'static str = "manifest.webmanifest";
     const APPLICATION: &'static str = "server/application.json";
+    const SERVER_FOLDER: &'static str = "server";
+    const PROFILE_START: &'static str = "application.";
+    const PROFILE_END: &'static str = ".json";
     const CLIENT_POINTER: &'static str = "/tac/outgoing/hosts";
     const SERVER_POINTER: &'static str = "/outgoing/hosts";
     const CLIENT_SETTING: &'static str = "tac.outgoing.hosts in client/manifest.json";
@@ -56,6 +59,38 @@ impl DeclaredHosts {
             Self::SERVER_POINTER,
             Self::SERVER_SETTING,
         )
+    }
+
+    pub fn server_in_every_profile(project: &Dir) -> Self {
+        let own = Self::yon(project);
+        let profiles = Self::profile_files(project)
+            .iter()
+            .flat_map(|file| {
+                Self::read(project, file, Self::SERVER_POINTER, Self::SERVER_SETTING).hosts
+            })
+            .collect::<Vec<_>>();
+        Self {
+            hosts: own.hosts.into_iter().chain(profiles).collect(),
+            ..own
+        }
+    }
+
+    fn profile_files(project: &Dir) -> Vec<String> {
+        let entries = project.read_dir(Self::SERVER_FOLDER);
+        entries
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| Self::is_profile_file(name))
+            .map(|name| format!("{}/{name}", Self::SERVER_FOLDER))
+            .collect()
+    }
+
+    fn is_profile_file(name: &str) -> bool {
+        name.strip_prefix(Self::PROFILE_START)
+            .and_then(|rest| rest.strip_suffix(Self::PROFILE_END))
+            .is_some_and(|profile| !profile.is_empty())
     }
 
     pub fn named(hosts: &[String], setting: &'static str) -> Self {
