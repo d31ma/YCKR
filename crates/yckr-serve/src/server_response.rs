@@ -177,13 +177,17 @@ impl ServerResponse {
             Self::with_handler_headers(Response::builder().status(status), &response.headers);
         Self::body_bytes(response.body)
             .and_then(|body| builder.body(Body::from(body)).ok())
-            .map(Self::empty_when_not_modified)
-            .unwrap_or_else(|| {
-                Self::text(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "Invalid middleware response.",
-                )
-            })
+            .map_or_else(
+                Self::invalid_middleware_answer,
+                Self::empty_when_not_modified,
+            )
+    }
+
+    fn invalid_middleware_answer() -> Response<Body> {
+        Self::text(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Invalid middleware response.",
+        )
     }
 
     fn body_bytes(body: Option<HandlerBody>) -> Option<Vec<u8>> {
