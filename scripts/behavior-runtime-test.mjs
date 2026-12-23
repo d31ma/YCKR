@@ -438,6 +438,27 @@ await test('required argument factory constructs only exact declared fields', as
   assert.throws(() => Behaviors.construct(Service, Object.create({ behaviors: context, repository })), /argument/i)
 })
 
+await test('a Fake of one class does not stop constructWith for another class', async () => {
+  class Configuration { static configure() { return {} } }
+  class Reader { constructor(parser) { this.parser = parser } }
+  class Parser { parse(text) { return text.length } }
+  class Loader { parser = undefined; limit = 3 }
+  const Behaviors = BehaviorRuntimeTest.createBehaviors([
+    { type: Configuration, name: 'Configuration', configuration: true, methods: [] },
+    { type: Reader, name: 'Reader', configuration: false, requiredArgs: ['parser'], methods: [] },
+  ], 'yon', BehaviorRuntimeTest.moduleId)
+  const context = await Behaviors.create(Configuration, { partition: 'test', signal: new AbortController().signal })
+  const parser = { parse: () => 7 }
+  try {
+    assert.equal(Behaviors.constructWith(Parser, context, { parser }).parse('abc'), 3)
+    assert.equal(Object.hasOwn(Behaviors.constructWith(Parser, context, { parser }), 'parser'), false)
+    assert.equal(Behaviors.constructWith(Reader, context, { parser }).parser, parser)
+    assert.equal(Behaviors.constructWith(Loader, context, { parser, limit: 9 }).parser, parser)
+    assert.equal(Behaviors.constructWith(Loader, context, { parser, limit: 9 }).limit, 3)
+    assert.throws(() => Behaviors.constructWith(Reader, context, { parsr: parser }), /needs 'parser'/)
+  } finally { context.dispose() }
+})
+
 await test('metadata rejects unsafe outbound paths, mutable policy, duplicate and endpoint caching', async () => {
   class Client { async request() { return {} } }
   for (const path of ['//host/path', '/../private', '/a/../private', '/%2e%2e/private', '/%252e%252e/private', '/path?query=x', '/\\host', '/%2fhost']) {
