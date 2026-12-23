@@ -567,6 +567,33 @@ fn an_error_file_with_a_reserved_name_is_reported_once() {
 }
 
 #[test]
+fn a_python_identity_provider_gets_its_needs_fields() {
+    let root = tempfile::tempdir().expect("project");
+    for (relative, contents) in [
+        (
+            "server/models/Identity.py",
+            "from dataclasses import dataclass\n\n\n@dataclass\nclass Identity:\n    user: str\n    roles: list[str]\n",
+        ),
+        (
+            "server/services/SessionService.py",
+            "@service\nclass SessionService:\n    def name(self) -> str:\n        return \"ann\"\n",
+        ),
+        (
+            "server/controllers/SessionIdentityProvider.py",
+            "from typing import Annotated\nfrom models import Identity\n\n\n@identity_provider\nclass SessionIdentityProvider:\n    session_service: Annotated[SessionService, needs]\n\n    def identify(self, request: YonRequest) -> Identity | None:\n        return Identity(self.session_service.name(), [])\n",
+        ),
+        (
+            "server/controllers/ObjectsController.py",
+            "@request_route(\"/objects\")\n@signed_in\nclass ObjectsController:\n    @get_route\n    def get_object(self) -> str:\n        return \"a\"\n",
+        ),
+    ] {
+        write_file(root.path(), relative, contents);
+    }
+    let project = ProjectDiscovery::discover(root.path()).expect("identity provider");
+    assert!(project.identity_provider().is_some());
+}
+
+#[test]
 fn a_rest_variable_is_listed_by_its_plain_name() {
     let root = tempfile::tempdir().expect("project");
     write_file(

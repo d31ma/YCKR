@@ -624,6 +624,8 @@ fn managed_role(name: &str) -> bool {
             | "httpclient"
             | "delegate"
             | "converter"
+            | "identityprovider"
+            | "errorhandler"
     )
 }
 
@@ -821,6 +823,34 @@ mod tests {
             "{output}"
         );
         assert!(!output.contains("needs"), "{output}");
+    }
+
+    #[test]
+    fn an_identity_provider_and_an_error_handler_get_their_needs_fields() {
+        for role in ["identity_provider", "error_handler"] {
+            let source = format!(
+                "from typing import Annotated\n\n@service\nclass SessionService:\n    pass\n\n@{role}\nclass SessionGuard:\n    session_service: Annotated[SessionService, needs]\n"
+            );
+            let output = prepared("py", &source);
+            assert!(
+                output.contains("@Needs(SessionService)"),
+                "{role}: {output}"
+            );
+            assert!(
+                output.contains("@NeedsAll(\"session_service\")"),
+                "{role}: {output}"
+            );
+        }
+        for role in ["IdentityProvider", "ErrorHandler"] {
+            let source = format!(
+                "@Service\nclass SessionService {{}}\n@{role}\nclass SessionGuard {{\n  @Needs\n  sessionService: SessionService;\n}}\n"
+            );
+            let output = prepared("ts", &source);
+            assert!(
+                output.contains("@Needs(SessionService)"),
+                "{role}: {output}"
+            );
+        }
     }
 
     fn prepared(extension: &str, source: &str) -> String {
