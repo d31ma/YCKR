@@ -159,8 +159,11 @@ fn python(
         .unwrap_or(0);
     let mut output = Vec::new();
     let mut offset = 0;
+    let mut open = 0;
     for line in plain.split_inclusive('\n') {
-        if line.len() - line.trim_start().len() == indent {
+        let starts_member = open == 0 && line.len() - line.trim_start().len() == indent;
+        open = open_brackets(line, open);
+        if starts_member {
             for marker in &injection.markers {
                 if (offset..offset + line.len()).contains(&marker.declaration) {
                     record(
@@ -177,6 +180,14 @@ fn python(
         offset += line.len();
     }
     Ok(output)
+}
+
+fn open_brackets(line: &str, open: usize) -> usize {
+    line.bytes().fold(open, |depth, byte| match byte {
+        b'(' | b'[' | b'{' => depth + 1,
+        b')' | b']' | b'}' => depth.saturating_sub(1),
+        _ => depth,
+    })
 }
 
 fn normalized(written: &str) -> String {

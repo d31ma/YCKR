@@ -890,6 +890,12 @@ mod tests {
     }
 
     #[test]
+    fn a_python_signature_may_use_several_lines() {
+        let python = "@service()\nclass MoneyService:\n    pass\n@request_route(\"/money\")\n@needs_all()\nclass MoneyController:\n    money: MoneyService\n\n    @post_route(\n        \"/{id}\",\n    )\n    async def pay(\n        self,\n        id: int,\n        amounts: dict[str, int],\n    ) -> Task:\n        return self.money.pay(id)\n";
+        assert!(prepared("py", python).contains("@NeedsAll(\"money\")"));
+    }
+
+    #[test]
     fn a_needs_field_finds_a_converter() {
         for (extension, field) in [
             ("java", "ProductConverter converter;"),
