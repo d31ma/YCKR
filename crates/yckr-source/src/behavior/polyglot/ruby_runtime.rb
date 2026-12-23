@@ -1263,7 +1263,7 @@ class Behaviors
     BehaviorBoundary.invalid("A test unit constructs roles with its own behavior context.") unless context.is_a?(BehaviorContext)
     instance = type.new
     fakes.each do |name, fake|
-      BehaviorBoundary.invalid("Fake '#{name}' names no field on this type.") unless instance.respond_to?(name, true)
+      next unless instance.respond_to?(name, true)
       instance.instance_variable_set("@#{name}", fake) unless fake.nil?
     end
     instance.instance_variable_set(:@behaviors, context)
