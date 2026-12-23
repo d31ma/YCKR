@@ -75,7 +75,9 @@ impl VendorProvenance {
         Self::require(
             actual == self.sha256,
             path,
-            "Captured vendor bytes do not match the declared sha256.",
+            &format!(
+                "Captured vendor bytes do not match the declared sha256. The file has the sha256 {actual}."
+            ),
         )
     }
 
@@ -91,5 +93,30 @@ impl VendorProvenance {
             )));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used)]
+
+    use super::VendorProvenance;
+
+    #[test]
+    fn a_wrong_hash_names_the_hash_of_the_file() {
+        let declared = VendorProvenance {
+            package: String::from("example"),
+            version: String::from("1.0.0"),
+            license: String::from("MIT"),
+            sha256: "0".repeat(64),
+        };
+        let failure = declared
+            .verify("client/shared/scripts/example.js", b"abc")
+            .expect_err("the hash is wrong")
+            .to_string();
+        assert!(
+            failure.contains("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+            "{failure}"
+        );
     }
 }
