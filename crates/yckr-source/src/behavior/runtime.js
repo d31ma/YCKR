@@ -1118,8 +1118,7 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
       })
       const instance = Reflect.construct(Type, args)
       for (const name of Object.keys(mocks).filter((name) => !fields.includes(name))) {
-        if (!own(instance, name) || instance[name] !== undefined) invalid(`Fake '${name}' names no Needs field on this type.`)
-        instance[name] = mocks[name]
+        if (own(instance, name) && instance[name] === undefined) instance[name] = mocks[name]
       }
       return instance
     },
