@@ -1,5 +1,6 @@
 use super::name_refusal::NameRefusal;
 use super::secrets::Secrets;
+use super::setting_path::SettingPath;
 use super::{Failure, bounded_value, invalid};
 use serde_json::{Map, Value};
 use yckr_core::sorted_json::SortedJson;
@@ -91,9 +92,10 @@ fn visit_object<'a>(
 ) -> Result<(), Failure> {
     for (key, value) in SortedJson::entries(object) {
         if !is_path_segment(key) {
-            return Err(invalid(
-                "Configuration path segments must begin with a lowercase ASCII letter and contain only lowercase letters or digits; underscores and dots are path separators, not JSON keys.",
-            ));
+            let setting = SettingPath::written(path, key);
+            return Err(invalid(format!(
+                "The settings key '{setting}' is not valid. Each key must begin with a lowercase ASCII letter and contain only lowercase letters or digits; underscores and dots are path separators, not JSON keys.",
+            )));
         }
         path.push(key);
         if is_credential_path(path) && !is_placeholder(value) {

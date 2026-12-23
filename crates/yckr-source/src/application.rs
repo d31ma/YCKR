@@ -17,6 +17,7 @@ mod name_refusal;
 mod parser;
 mod secrets;
 mod server_overrides;
+mod setting_path;
 mod shape;
 #[cfg(test)]
 mod tests;
