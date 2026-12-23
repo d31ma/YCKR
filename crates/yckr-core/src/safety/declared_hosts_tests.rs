@@ -59,3 +59,25 @@ fn an_unreadable_yon_origin_adds_nothing() {
         );
     }
 }
+
+#[test]
+fn the_build_check_reads_the_hosts_of_every_profile() {
+    let (root, directory) = project(&serde_json::json!({}));
+    let server = root.path().join("server");
+    std::fs::create_dir_all(&server).expect("server");
+    for (file, host) in [
+        ("application.json", "api.example.com"),
+        ("application.test.json", "127.0.0.1"),
+        ("applicationtest.json", "other.example.com"),
+        ("application.test.txt", "text.example.com"),
+    ] {
+        let settings = serde_json::json!({ "outgoing": { "hosts": [host] } });
+        std::fs::write(server.join(file), settings.to_string()).expect("settings");
+    }
+    let every = DeclaredHosts::server_in_every_profile(&directory);
+    assert!(every.allows("api.example.com"));
+    assert!(every.allows("127.0.0.1"));
+    assert!(!every.allows("other.example.com"));
+    assert!(!every.allows("text.example.com"));
+    assert!(!DeclaredHosts::yon(&directory).allows("127.0.0.1"));
+}
