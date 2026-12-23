@@ -233,6 +233,43 @@ fn javascript_computed_and_instance_fields_still_count_as_code() {
     }
 }
 
+fn word_file(class: &str, word: &str) -> String {
+    let entry = |line: usize| {
+        format!(
+            "    {{ title: \"{word} title {line}\", copy: \"{word} copy {line}\", href: \"/\" }},\n"
+        )
+    };
+    let entries: String = (0..20).map(entry).collect();
+    format!("export default class {class} {{\n  all = [\n{entries}  ]\n}}\n")
+}
+
+#[test]
+fn files_of_translated_words_are_not_duplicates_but_a_copied_file_is() {
+    for extension in ["js", "ts"] {
+        let english = word_file("EnglishService", "clear");
+        let french = word_file("FrenchService", "claire");
+        let copied = word_file("FrenchService", "clear");
+        let first = format!("client/services/EnglishService.{extension}");
+        let second = format!("client/services/FrenchService.{extension}");
+        let translated = found(&[(&first, &english), (&second, &french)]);
+        assert!(translated.is_empty(), "{extension}: {translated:?}");
+        let repeated = found(&[(&first, &english), (&second, &copied)]);
+        assert_eq!(repeated.len(), 1, "{extension}: {repeated:?}");
+        assert_eq!(repeated[0].code.number(), 1315);
+    }
+}
+
+#[test]
+fn a_table_that_calls_code_still_counts_as_code() {
+    let english = word_file("EnglishService", "clear").replace("\"/\"", "link(1)");
+    let french = word_file("FrenchService", "claire").replace("\"/\"", "link(2)");
+    let problems = found(&[
+        ("client/services/EnglishService.js", &english),
+        ("client/services/FrenchService.js", &french),
+    ]);
+    assert!(problems[0].message.contains("lines 1-24"), "{problems:?}");
+}
+
 fn rust_calculation() -> String {
     (0..12)
         .map(|step| {

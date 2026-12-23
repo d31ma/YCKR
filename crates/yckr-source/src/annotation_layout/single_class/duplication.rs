@@ -23,6 +23,7 @@ mod project_source;
 mod rust_declarations;
 mod script_declarations;
 mod utility_name;
+mod word_tables;
 
 #[cfg(test)]
 mod tests;
