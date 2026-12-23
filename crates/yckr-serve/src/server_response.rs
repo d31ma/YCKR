@@ -1,6 +1,6 @@
 use crate::header_names::HeaderNames;
 use axum::Router;
-use axum::body::Body;
+use axum::body::{Body, HttpBody as _};
 use axum::http::header::{
     CACHE_CONTROL, CONTENT_LENGTH, CONTENT_TYPE, HeaderValue, REFERRER_POLICY, RETRY_AFTER,
     X_CONTENT_TYPE_OPTIONS,
@@ -8,6 +8,7 @@ use axum::http::header::{
 use axum::http::response::Builder;
 use axum::http::{Response, StatusCode};
 use base64::Engine as _;
+use tokio_util::io::ReaderStream;
 use tower_http::set_header::SetResponseHeaderLayer;
 use yckr_contracts::{HandlerBody, HandlerBodyEncoding, HandlerHeaders, HandlerResponse};
 use yckr_core::failure::Failure;
@@ -67,21 +68,30 @@ impl ServerResponse {
 
     #[must_use]
     pub fn from_handler(response: HandlerResponse) -> Response<Body> {
+        Self::readable_answer(response).unwrap_or_else(Self::invalid_handler_answer)
+    }
+
+    fn readable_answer(response: HandlerResponse) -> Option<Response<Body>> {
         let status =
             StatusCode::from_u16(response.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-        let has_content_type = Self::has_content_type(&response.headers);
+        let keeps_types = [
+            status == StatusCode::NOT_MODIFIED,
+            Self::has_content_type(&response.headers),
+        ]
+        .contains(&true);
         let builder =
             Self::with_handler_headers(Response::builder().status(status), &response.headers);
-        let builder = Self::with_default_content_type(builder, has_content_type);
-        let answer = Self::body_bytes(response.body)
+        let builder = Self::with_default_content_type(builder, keeps_types);
+        Self::body_bytes(response.body)
             .and_then(|body| builder.body(Body::from(body)).ok())
-            .unwrap_or_else(|| {
-                Self::text(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "Invalid handler response.",
-                )
-            });
-        Self::empty_when_no_content(answer)
+            .map(Self::empty_when_no_content)
+    }
+
+    fn invalid_handler_answer() -> Response<Body> {
+        Self::text(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Invalid handler response.",
+        )
     }
 
     fn empty_when_no_content(answer: Response<Body>) -> Response<Body> {
@@ -96,9 +106,23 @@ impl ServerResponse {
     #[must_use]
     pub fn from_head_handler(response: HandlerResponse) -> Response<Body> {
         let length = Self::plain_length(&response.headers);
-        let mut answer = Self::from_handler(response);
-        Self::insert_length(&mut answer, length);
+        Self::readable_answer(response)
+            .map(|answer| Self::with_known_length(answer, length))
+            .unwrap_or_else(Self::invalid_handler_answer)
+    }
+
+    fn with_known_length(answer: Response<Body>, length: Option<HeaderValue>) -> Response<Body> {
+        let sendable = length.filter(|_| answer.status() != StatusCode::NO_CONTENT);
+        let mut answer = Self::unsized_when_empty(answer);
+        Self::insert_length(&mut answer, sendable);
         answer
+    }
+
+    fn unsized_when_empty(answer: Response<Body>) -> Response<Body> {
+        if answer.body().size_hint().exact() != Some(0) {
+            return answer;
+        }
+        answer.map(|_| Body::from_stream(ReaderStream::new(tokio::io::empty())))
     }
 
     fn plain_length(headers: &HandlerHeaders) -> Option<HeaderValue> {
@@ -225,8 +249,8 @@ impl ServerResponse {
         name.eq_ignore_ascii_case("content-type") && !values.is_empty()
     }
 
-    fn with_default_content_type(builder: Builder, has_content_type: bool) -> Builder {
-        if has_content_type {
+    fn with_default_content_type(builder: Builder, keeps_types: bool) -> Builder {
+        if keeps_types {
             return builder;
         }
         builder.header(CONTENT_TYPE, "application/json; charset=utf-8")
