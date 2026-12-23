@@ -14,6 +14,8 @@ pub(super) struct VisibilityRule;
 
 impl VisibilityRule {
     const FOLDERS: [&'static str; 4] = ["services", "delegates", "controllers", "utils"];
+    const CLIENT: &'static str = "client/";
+    const VIEW_FOLDER: &'static str = "services";
     const KINDS: [&'static str; 2] = ["method", "field"];
 
     pub(super) fn problems(classes: &[ClassFile], sources: &[ProjectSource]) -> Vec<DesignProblem> {
@@ -67,6 +69,17 @@ impl VisibilityRule {
         }
     }
 
+    fn view_name_help(class: &ClassFile) -> String {
+        if class.folder != Self::VIEW_FOLDER || !class.path.starts_with(Self::CLIENT) {
+            return String::new();
+        }
+        format!(
+            " If a view should read it, check the name in the view: a view reads {} only as `{}`, and another name reads nothing.",
+            class.name,
+            Self::view_name(class.name)
+        )
+    }
+
     fn problem(class: &ClassFile, member: &ClassMember) -> DesignProblem {
         let kind = Self::KINDS[usize::from(member.field)];
         let message = format!(
@@ -74,8 +87,9 @@ impl VisibilityRule {
             member.name, class.name, class.name
         );
         let help = format!(
-            "Make it private: {}. A member stays public only when the view reads it, another class calls it, or yckr calls it because of an annotation. `yckr --kw migrate fix --write` makes simple cases private for you.",
-            PrivateForm::of(class.extension)
+            "Make it private: {}.{} A member stays public only when the view reads it, another class calls it, or yckr calls it because of an annotation. `yckr --kw migrate fix --write` makes simple cases private for you.",
+            PrivateForm::of(class.extension),
+            Self::view_name_help(class)
         );
         class.problem(DesignRule::Visibility, member.at, message, help)
     }
