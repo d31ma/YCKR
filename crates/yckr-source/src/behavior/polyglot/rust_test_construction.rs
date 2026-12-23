@@ -1,5 +1,9 @@
 use super::super::testing::Unit;
+use super::service_argument::ServiceArgument;
+use super::service_planner::ServicePlanner;
+use super::service_step::ServiceStep;
 use super::test_clients::TestClients;
+use super::typed_test_fakes::TypedTestFakes;
 use super::{Module, Type};
 
 pub(super) struct RustTestConstruction<'a> {
@@ -11,7 +15,7 @@ pub(super) struct RustTestConstruction<'a> {
 impl<'a> RustTestConstruction<'a> {
     const FAKE_START: &'static str = "std::cell::RefCell<Option<";
     const FAKE_END: &'static str = ">>";
-    const SHARED_START: &'static str = "std::sync::Arc<";
+    const SHARED_STARTS: [&'static str; 2] = ["std::sync::Arc<", "Arc<"];
     const SHARED_END: &'static str = ">";
     const CASE_INPUT: char = '[';
     const NO_SETUP: &'static str = "Test.construct needs an active test setup.";
@@ -58,13 +62,15 @@ impl<'a> RustTestConstruction<'a> {
     }
 
     fn source(&self) -> String {
+        let fakes = TypedTestFakes::new(self.owner, self.unit, Self::faked);
+        let planner = ServicePlanner::new(self.module, fakes, Self::shared);
         let implementations = self
             .module
             .types
             .iter()
             .filter(|target| self.constructible(target))
-            .filter_map(|target| target.constructor.as_ref().map(|fields| (target, fields)))
-            .map(|(target, fields)| self.implementation(target, fields))
+            .filter(|target| target.constructor.is_some())
+            .map(|target| self.implementation(target, &planner))
             .collect::<String>();
         format!("{}{implementations}", Self::CONSTRUCT_TRAIT)
     }
@@ -77,29 +83,54 @@ impl<'a> RustTestConstruction<'a> {
         ] == [true; 3]
     }
 
-    fn implementation(&self, target: &Type, fields: &[String]) -> String {
+    fn implementation(&self, target: &Type, planner: &ServicePlanner<'_>) -> String {
         format!(
             "impl BehaviorConstruct<{0}> for {1} {{ fn construct(&self) -> {0} {{ {2} }} }}\n",
             target.name,
             self.owner.name,
-            self.body(target, fields)
+            self.body(target, planner)
         )
     }
 
-    fn body(&self, target: &Type, fields: &[String]) -> String {
-        super::typed_test_fakes::TypedTestFakes::new(self.owner, self.unit, Self::faked)
-            .names(target, fields)
-            .map_or_else(
-                |message| format!("panic!({message:?})"),
-                |names| {
-                    let arguments = names
-                        .iter()
-                        .map(|name| self.fake(target, name))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    format!("{}::new({arguments})", target.name)
-                },
-            )
+    fn body(&self, target: &Type, planner: &ServicePlanner<'_>) -> String {
+        planner.steps(target).map_or_else(
+            |message| format!("panic!({message:?})"),
+            |steps| self.creation(&steps),
+        )
+    }
+
+    fn creation(&self, steps: &[ServiceStep]) -> String {
+        ServiceStep::written(
+            steps,
+            |local, step| {
+                format!(
+                    "let {local} = std::sync::Arc::new({}); ",
+                    self.created(step)
+                )
+            },
+            |step| self.created(step),
+        )
+    }
+
+    fn created(&self, step: &ServiceStep) -> String {
+        let name = &step.service.name;
+        let arguments = step
+            .arguments
+            .iter()
+            .map(|argument| self.argument(&step.service, argument))
+            .collect::<Vec<_>>()
+            .join(", ");
+        step.service.constructor.as_ref().map_or_else(
+            || format!("{name} {{}}"),
+            |_| format!("{name}::new({arguments})"),
+        )
+    }
+
+    fn argument(&self, target: &Type, argument: &ServiceArgument) -> String {
+        argument.built.map_or_else(
+            || self.fake(target, &argument.field),
+            |position| format!("{}.clone()", ServiceStep::local(position)),
+        )
     }
 
     fn fake(&self, target: &Type, name: &str) -> String {
@@ -115,14 +146,8 @@ impl<'a> RustTestConstruction<'a> {
             .fields
             .iter()
             .find(|field| field.name == name)
-            .and_then(|field| {
-                field
-                    .type_source
-                    .trim()
-                    .strip_prefix(Self::SHARED_START)?
-                    .strip_suffix(Self::SHARED_END)
-                    .map(str::to_owned)
-            })
+            .and_then(|field| Self::shared(&field.type_source))
+            .map(str::to_owned)
             .filter(|client| TestClients::is_client(self.module, client))
     }
 
@@ -136,6 +161,14 @@ impl<'a> RustTestConstruction<'a> {
             "{assigned}.unwrap_or_else(|| std::sync::Arc::new({client}::with_context(self.behaviors.borrow().clone().expect({:?}))))",
             Self::NO_SETUP
         )
+    }
+
+    fn shared(kind: &str) -> Option<&str> {
+        Self::SHARED_STARTS
+            .iter()
+            .find_map(|start| kind.trim().strip_prefix(start))?
+            .strip_suffix(Self::SHARED_END)
+            .map(str::trim)
     }
 
     fn faked(kind: &str) -> &str {

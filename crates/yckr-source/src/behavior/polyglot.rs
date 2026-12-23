@@ -57,6 +57,7 @@ pub use native_storage::NativeStorage;
 #[cfg(test)]
 mod parser_tests;
 mod php;
+mod plain_constructor;
 mod python;
 mod python_annotated_type;
 use python_annotated_type::PythonAnnotatedType;
@@ -70,12 +71,20 @@ pub use python_members::PythonMembers;
 mod python_members_tests;
 mod query_frontend;
 mod ruby;
+mod ruby_needs;
 mod ruby_syntax;
 mod rust;
 mod rust_async_client;
 #[cfg(test)]
 mod rust_runtime_map_tests;
 mod rust_test_construction;
+mod service_argument;
+mod service_classes;
+mod service_planner;
+#[cfg(test)]
+mod service_planner_tests;
+mod service_step;
+mod service_walk;
 mod string_literal;
 mod swift;
 mod test_clients;

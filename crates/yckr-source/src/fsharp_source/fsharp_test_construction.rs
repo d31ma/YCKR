@@ -4,10 +4,17 @@ use crate::behavior::HttpClientSourceExt;
 use std::fmt::Write as _;
 use yckr_core::http_client_source::HttpClientSource;
 
+mod fsharp_plain_types;
+mod fsharp_test_services;
+
+use fsharp_plain_types::FsharpPlainTypes;
+use fsharp_test_services::FsharpTestServices;
+
 pub struct FsharpTestConstruction<'a> {
     unit: &'a str,
     fakes: Vec<(String, String)>,
     clients: Vec<String>,
+    plain: Vec<String>,
 }
 
 impl<'a> FsharpTestConstruction<'a> {
@@ -19,13 +26,14 @@ impl<'a> FsharpTestConstruction<'a> {
     pub fn members(unit: &'a str, contents: &str, view: &FsharpView) -> Result<String, Failure> {
         let owners = FieldNeeds::settable_owners(contents, Self::NEEDS);
         let fakes = Self::fakes(unit, contents);
-        let wanted = [owners.is_empty(), fakes.is_empty()] == [false, false];
-        let written = wanted.then(|| Self::with_clients((unit, fakes), view, &owners));
+        let plain = FsharpPlainTypes::names(contents);
+        let written =
+            (!owners.is_empty()).then(|| Self::with_clients((unit, fakes, plain), view, &owners));
         written.transpose().map(Option::unwrap_or_default)
     }
 
     fn with_clients(
-        (unit, fakes): (&'a str, Vec<(String, String)>),
+        (unit, fakes, plain): (&'a str, Vec<(String, String)>, Vec<String>),
         view: &FsharpView,
         owners: &[(String, Vec<(String, String)>)],
     ) -> Result<String, Failure> {
@@ -33,6 +41,7 @@ impl<'a> FsharpTestConstruction<'a> {
             unit,
             fakes,
             clients: Self::clients(view, owners)?,
+            plain,
         };
         Ok(construction.written(owners))
     }
@@ -66,14 +75,13 @@ impl<'a> FsharpTestConstruction<'a> {
             "\ntype {} with\n    member this.construct<'T>() : 'T =\n",
             self.unit
         );
-        for (index, (owner, needs)) in owners.iter().enumerate() {
+        for (index, (owner, _)) in owners.iter().enumerate() {
             let keyword = ["elif", "if"][usize::from(index == 0)];
             let _ = writeln!(
                 members,
-                "{}{keyword} typeof<'T> = typeof<{owner}> then\n{}    box ({owner}({})) :?> 'T",
+                "{}{keyword} typeof<'T> = typeof<{owner}> then\n{}",
                 Self::INDENT,
-                Self::INDENT,
-                self.arguments(owner, needs)
+                self.branch(owners, owner)
             );
         }
         let _ = writeln!(
@@ -86,12 +94,68 @@ impl<'a> FsharpTestConstruction<'a> {
         members
     }
 
-    fn arguments(&self, owner: &str, needs: &[(String, String)]) -> String {
+    fn branch(&self, owners: &[(String, Vec<(String, String)>)], owner: &str) -> String {
+        let services = FsharpTestServices::new(owners, &self.plain, &self.fakes);
+        services.order(owner).map_or_else(
+            |message| format!("{}    invalidOp {}", Self::INDENT, Self::quoted(&message)),
+            |order| self.construction(owners, owner, &order),
+        )
+    }
+
+    fn construction(
+        &self,
+        owners: &[(String, Vec<(String, String)>)],
+        owner: &str,
+        order: &[String],
+    ) -> String {
+        let services = FsharpTestServices::new(owners, &self.plain, &self.fakes);
+        let locals: String = order
+            .iter()
+            .enumerate()
+            .map(|(position, service)| {
+                let arguments = self.arguments(service, services.needs(service), order);
+                Self::local_line(position, service, &arguments)
+            })
+            .collect();
+        format!(
+            "{locals}{}    box ({owner}({})) :?> 'T",
+            Self::INDENT,
+            self.arguments(owner, services.needs(owner), order)
+        )
+    }
+
+    fn local_line(position: usize, service: &str, arguments: &str) -> String {
+        format!(
+            "{}    let {} = {service}({arguments})\n",
+            Self::INDENT,
+            Self::local(position)
+        )
+    }
+
+    fn local(position: usize) -> String {
+        format!("built{}", position + 1)
+    }
+
+    fn arguments(&self, owner: &str, needs: &[(String, String)], order: &[String]) -> String {
         let values: Vec<String> = needs
             .iter()
-            .map(|(name, provider)| format!("{name} = {}", self.value(owner, name, provider)))
+            .map(|(name, provider)| {
+                let value = self
+                    .built(name, provider, order)
+                    .unwrap_or_else(|| self.value(owner, name, provider));
+                format!("{name} = {value}")
+            })
             .collect();
         values.join(", ")
+    }
+
+    fn built(&self, name: &str, provider: &str, order: &[String]) -> Option<String> {
+        let faked = self.fakes.iter().any(|(fake, _)| fake == name);
+        order
+            .iter()
+            .position(|service| service == provider)
+            .filter(|_| !faked)
+            .map(Self::local)
     }
 
     fn value(&self, owner: &str, name: &str, provider: &str) -> String {
@@ -163,6 +227,39 @@ mod tests {
         let members = members(&format!("{controller}{SOURCE}"));
         assert!(!members.contains("StockController"), "{members}");
         assert!(members.contains("typeof<CounterService>"), "{members}");
+    }
+
+    const CAR: &str = "[<Service>]\ntype MotionService() =\n    member this.Move() = 1\n\n[<Service>]\ntype CarService() =\n    [<Needs>]\n    member val MotionService : MotionService = Unchecked.defaultof<MotionService> with get, set\n\n[<Service>]\ntype BankService() =\n    [<Needs>]\n    member val CarService : CarService = Unchecked.defaultof<CarService> with get, set\n\n    [<Needs>]\n    member val MotionService : MotionService = Unchecked.defaultof<MotionService> with get, set\n\n";
+
+    fn unit(body: &str) -> String {
+        format!("[<Test(typeof<HelloTestSetup>)>]\ntype CounterServiceTest() =\n{body}\n")
+    }
+
+    #[test]
+    fn needed_services_are_built_once_and_shared_without_any_fake() {
+        let members = members(&format!(
+            "{CAR}{}",
+            unit("    member this.testOne() : unit = ()")
+        ));
+        assert!(members.contains("typeof<BankService> then\n            let built1 = MotionService()\n            let built2 = CarService(MotionService = built1)\n            box (BankService(CarService = built2, MotionService = built1)) :?> 'T"), "{members}");
+    }
+
+    #[test]
+    fn a_matching_fake_wins_over_the_real_service() {
+        let fake = "    [<Fake>]\n    member val MotionService : MotionService = Unchecked.defaultof<MotionService> with get, set";
+        let members = members(&format!("{CAR}{}", unit(fake)));
+        assert!(!members.contains("= MotionService()"), "{members}");
+        assert!(members.contains("let built1 = CarService(MotionService = (if isNull (box this.MotionService) then invalidOp"), "{members}");
+    }
+
+    #[test]
+    fn services_that_need_each_other_are_refused_with_the_circle() {
+        let circle = "type A() =\n    [<Needs>]\n    member val B : B = Unchecked.defaultof<B> with get, set\n\nand B() =\n    [<Needs>]\n    member val A : A = Unchecked.defaultof<A> with get, set\n\n";
+        let members = members(&format!(
+            "{circle}{}",
+            unit("    member this.testOne() : unit = ()")
+        ));
+        assert!(members.contains("typeof<A> then\n            invalidOp \"Test.construct cannot build A: A needs B, B needs A. Declare one as a Fake.\""), "{members}");
     }
 
     #[test]

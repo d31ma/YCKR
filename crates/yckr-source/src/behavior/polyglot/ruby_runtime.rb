@@ -1259,16 +1259,9 @@ class Behaviors
     instance
   end
 
-  def self.construct_with(type, context, fakes)
+  def self.construct_with(type, context, fakes, needs = {})
     BehaviorBoundary.invalid("A test unit constructs roles with its own behavior context.") unless context.is_a?(BehaviorContext)
-    instance = type.new
-    fakes.each do |name, fake|
-      next unless instance.respond_to?(name, true)
-      instance.instance_variable_set("@#{name}", fake) unless fake.nil?
-    end
-    instance.instance_variable_set(:@behaviors, context)
-    instance.instance_variable_set(:@tachyon_test_context, context)
-    instance
+    BehaviorTestConstruction.new(context, fakes, needs).build(type)
   end
 
   def self.properties(type, values)
@@ -1281,6 +1274,63 @@ class Behaviors
 
   def self.validate(type, value)
     BehaviorValidation.apply((@records[BehaviorBoundary.short_name(type)] || {})["validated"], value)
+  end
+end
+
+class BehaviorTestConstruction
+  def initialize(context, fakes, needs)
+    @context = context
+    @fakes = fakes
+    @needs = needs
+    @built = {}
+    @open = []
+  end
+
+  def build(type)
+    @open.push(BehaviorBoundary.short_name(type))
+    instance = type.new
+    set_fakes(instance)
+    set_services(instance)
+    instance.instance_variable_set(:@behaviors, @context)
+    instance.instance_variable_set(:@tachyon_test_context, @context)
+    @open.pop
+    instance
+  end
+
+  private
+
+  def set_fakes(instance)
+    @fakes.each do |name, fake|
+      next unless instance.respond_to?(name, true)
+      instance.instance_variable_set("@#{name}", fake) unless fake.nil?
+    end
+  end
+
+  def set_services(instance)
+    needed_services.each do |field, provider|
+      next unless instance.instance_variable_get("@#{field}").nil?
+      instance.instance_variable_set("@#{field}", shared(provider))
+    end
+  end
+
+  def needed_services
+    fields = @needs[@open.last] || {}
+    fields.reject { |field, provider| @fakes.key?(field) || takes_values?(provider) }
+  end
+
+  def takes_values?(provider)
+    ![0, -1].include?(Object.const_get(provider).instance_method(:initialize).arity)
+  end
+
+  def shared(provider)
+    refuse_circle(provider) if @open.include?(provider)
+    @built[provider] ||= build(Object.const_get(provider))
+  end
+
+  def refuse_circle(provider)
+    circle = @open.drop(@open.index(provider)) + [provider]
+    needs = circle.each_cons(2).map { |name, needed| "#{name} needs #{needed}" }.join(", ")
+    BehaviorBoundary.invalid("Test.construct cannot build #{@open.first}: #{needs}. Declare one as a Fake.")
   end
 end
 

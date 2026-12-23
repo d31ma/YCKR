@@ -268,7 +268,7 @@ fn field_provider(
     Ok(Some(candidates[0].clone()))
 }
 
-fn matching_providers<'providers>(
+pub(super) fn matching_providers<'providers>(
     providers: &'providers BTreeSet<String>,
     qualifier: Option<&str>,
     field_type: &str,

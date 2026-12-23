@@ -16,39 +16,30 @@ impl<'a> TypedTestFakes<'a> {
         }
     }
 
-    pub(super) fn names<'b>(
-        &self,
-        target: &Type,
-        fields: &'b [String],
-    ) -> Result<Vec<&'b str>, String> {
-        self.bindings(target, fields)
+    pub(super) fn declares(&self, name: &str) -> bool {
+        self.unit.mocks.iter().any(|field| field == name)
     }
 
-    fn bindings<'b>(&self, target: &Type, fields: &'b [String]) -> Result<Vec<&'b str>, String> {
-        fields
-            .iter()
-            .map(|name| self.binding(target, name))
-            .collect()
-    }
-
-    fn binding<'b>(&self, target: &Type, name: &'b str) -> Result<&'b str, String> {
-        let expected = target.fields.iter().find(|field| field.name == name);
-        let actual = self.owner.fields.iter().find(|field| field.name == name);
-        match (
-            self.unit.mocks.iter().any(|field| field == name),
-            expected,
-            actual,
-        ) {
-            (true, Some(expected), Some(actual))
-                if (self.normalize)(&expected.type_source)
-                    == (self.normalize)(&actual.type_source) =>
-            {
-                Ok(name)
-            }
-            _ => Err(format!(
+    pub(super) fn matching(&self, target: &Type, name: &str) -> Result<(), String> {
+        let expected = self.kind(target, name);
+        let matches = [
+            self.declares(name),
+            expected.is_some(),
+            expected == self.kind(self.owner, name),
+        ] == [true; 3];
+        matches.then_some(()).ok_or_else(|| {
+            format!(
                 "Test.construct needs a matching typed Fake named {name} for {}.",
                 target.name
-            )),
-        }
+            )
+        })
+    }
+
+    fn kind<'t>(&self, declared: &'t Type, name: &str) -> Option<&'t str> {
+        declared
+            .fields
+            .iter()
+            .find(|field| field.name == name)
+            .map(|field| (self.normalize)(&field.type_source))
     }
 }

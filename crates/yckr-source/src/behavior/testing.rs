@@ -267,6 +267,35 @@ mod tests {
     }
 
     #[test]
+    fn a_test_module_names_the_real_provider_of_each_needed_field() {
+        let javascript = "@Service\nclass MotionService {}\n@Service\nclass CarService {\n  @Needs\n  motionService;\n}\n@Service\nclass BankService {\n  /** @type {CarService} */\n  @Needs\n  car;\n  @Needs\n  /** @type {MotionService} */\n  motion;\n  @Needs\n  other;\n}\n@Test(CatalogConfiguration)\nexport default class BankServiceTest {\n  testReady() {}\n}\n";
+        let typescript = javascript
+            .replace("  motionService;", "  motionService!: MotionService;")
+            .replace("  car;", "  car!: CarService;")
+            .replace("  motion;", "  motion!: MotionService;")
+            .replace("  other;", "  other!: OtherService;");
+        for (extension, body) in [("js", javascript), ("ts", typescript.as_str())] {
+            let path = format!("tac.{extension}");
+            let output = lower(Path::new(&path), &with_configuration(body), "tac")
+                .unwrap_or_else(|failure| panic!("{extension}: {failure}"))
+                .expect("lowered");
+            for expected in [
+                "\"providers\":{\"car\":\"CarService\",\"motion\":\"MotionService\"}",
+                "\"providers\":{\"motionService\":\"MotionService\"}",
+            ] {
+                assert!(output.contains(expected), "{extension}: {expected} missing");
+            }
+        }
+    }
+
+    #[test]
+    fn a_module_without_a_test_names_no_providers() {
+        let source = "@Service\nclass CarService {}\n@Service\nexport default class BankService {\n  @Needs\n  carService;\n}\n";
+        let output = lower_tac_js(source).expect("services").expect("lowered");
+        assert!(!output.contains("\"providers\""), "{output}");
+    }
+
+    #[test]
     fn invalid_test_declarations_fail_closed() {
         for body in [
             "@Test()\nclass CatalogServiceTest {}\n",

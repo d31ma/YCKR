@@ -1,4 +1,6 @@
 use super::super::testing::Unit;
+use super::service_planner::ServicePlanner;
+use super::service_step::ServiceStep;
 use super::test_clients::TestClients;
 use super::typed_test_fakes::TypedTestFakes;
 use super::{Module, Type};
@@ -15,7 +17,8 @@ impl TypedTestConstruction {
 
     fn compose(module: &Module, owner: &Type, unit: &Unit, language: &str) -> String {
         let fakes = TypedTestFakes::new(owner, unit, Self::kind);
-        let cases = Self::cases(module, &fakes, language);
+        let planner = ServicePlanner::new(module, fakes, |kind| Some(Self::kind(kind)));
+        let cases = Self::cases(module, &planner, language);
         Self::source(&cases, language)
     }
 
@@ -54,33 +57,48 @@ impl TypedTestConstruction {
         }
     }
 
-    fn cases(module: &Module, fakes: &TypedTestFakes<'_>, language: &str) -> String {
+    fn cases(module: &Module, planner: &ServicePlanner<'_>, language: &str) -> String {
         module
             .types
             .iter()
-            .filter_map(|target| Self::construction(module, target, fakes, language))
+            .filter(|target| target.constructor.is_some())
+            .map(|target| Self::factory(module, target, planner, language))
             .collect()
     }
 
-    fn construction(
+    fn factory(
         module: &Module,
         target: &Type,
-        fakes: &TypedTestFakes<'_>,
+        planner: &ServicePlanner<'_>,
         language: &str,
-    ) -> Option<String> {
-        let fields = target.constructor.as_ref()?;
-        let arguments = fakes
-            .names(target, fields)
-            .map(|names| Self::arguments(module, target, names, language));
-        Some(Self::factory(&target.name, arguments, language))
+    ) -> String {
+        let action = planner.steps(target).map_or_else(
+            |error| Self::refusal(&error, language),
+            |steps| Self::written(module, &steps, language),
+        );
+        Self::selection(&target.name, &action, language)
     }
 
-    fn factory(name: &str, arguments: Result<String, String>, language: &str) -> String {
-        let action = arguments.map_or_else(
-            |error| Self::refusal(&error, language),
-            |values| Self::creation(name, &values, language),
-        );
-        Self::selection(name, &action, language)
+    fn written(module: &Module, steps: &[ServiceStep], language: &str) -> String {
+        ServiceStep::written(
+            steps,
+            |local, step| {
+                let values = Self::arguments(module, step, language);
+                Self::local(local, &step.service.name, &values, language)
+            },
+            |step| {
+                let values = Self::arguments(module, step, language);
+                Self::creation(&step.service.name, &values, language)
+            },
+        )
+    }
+
+    fn local(local: &str, name: &str, values: &str, language: &str) -> String {
+        match language {
+            "cs" => format!("var {local} = new {name}({values});\n"),
+            "swift" => format!("let {local} = {name}({values})\n"),
+            _ => format!("val {local} = {name}({values})\n"),
+        }
     }
 
     fn refusal(error: &str, language: &str) -> String {
@@ -114,16 +132,21 @@ impl TypedTestConstruction {
         }
     }
 
-    fn arguments(module: &Module, target: &Type, names: Vec<&str>, language: &str) -> String {
-        names
-            .into_iter()
-            .map(|name| {
-                let value = Self::client(module, target, name, language)
-                    .unwrap_or_else(|| Self::assigned(name, language));
-                Self::labeled(name, value, language)
+    fn arguments(module: &Module, step: &ServiceStep, language: &str) -> String {
+        step.arguments
+            .iter()
+            .map(|argument| {
+                let value =
+                    argument.value(|name| Self::fake(module, &step.service, name, language));
+                Self::labeled(&argument.field, value, language)
             })
             .collect::<Vec<_>>()
             .join(", ")
+    }
+
+    fn fake(module: &Module, target: &Type, name: &str, language: &str) -> String {
+        Self::client(module, target, name, language)
+            .unwrap_or_else(|| Self::assigned(name, language))
     }
 
     fn labeled(name: &str, value: String, language: &str) -> String {

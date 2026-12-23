@@ -35,15 +35,21 @@ fn csharp_test_construct_passes_only_matching_typed_fakes_to_real_constructors()
 }
 
 #[test]
-fn csharp_test_construct_refuses_missing_unmarked_and_incompatible_fakes() {
-    for field in [
-        "",
-        "public GreetingClient greetingClient;",
-        "[Fake]\n public string greetingClient;",
-    ] {
+fn csharp_test_construct_refuses_incompatible_fakes() {
+    let source = CsharpConstructionFixture::lower("[Fake]\n public string greetingClient;");
+    assert!(source.contains("matching typed Fake named greetingClient for ChoiceService"));
+    assert!(!source.contains("new ChoiceService("));
+}
+
+#[test]
+fn csharp_test_construct_builds_the_real_service_without_a_fake() {
+    for field in ["", "public GreetingClient greetingClient;"] {
         let source = CsharpConstructionFixture::lower(field);
-        assert!(source.contains("matching typed Fake named greetingClient for ChoiceService"));
-        assert!(!source.contains("new ChoiceService("));
+        assert!(
+            source.contains(
+                "var built1 = new GreetingClient();\nreturn new ChoiceService(built1) as T"
+            )
+        );
     }
 }
 

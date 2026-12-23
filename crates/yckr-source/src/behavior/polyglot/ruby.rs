@@ -1,4 +1,5 @@
 use super::super::testing::{Unit, polyglot_unit};
+use super::ruby_needs::RubyNeeds;
 use super::typed_answer::TypedAnswer;
 use super::{Edit, Method, Module, Type};
 use serde_json::{Map, Value};
@@ -39,7 +40,7 @@ impl RubyLowering {
                 edits.push(Self::method_edit(module, type_declaration, method));
             }
             if let Some(unit) = polyglot_unit(type_declaration) {
-                units.push_str(&Self::test_members(&unit));
+                units.push_str(&Self::test_members(module, &unit));
             }
         }
         let encoded = Self::records(module);
@@ -166,7 +167,7 @@ impl RubyLowering {
         format!("'{}'", text.replace('\\', "\\\\").replace('\'', "\\'"))
     }
 
-    fn test_members(unit: &Unit) -> String {
+    fn test_members(module: &Module, unit: &Unit) -> String {
         let cases = Self::single_quoted(&SortedJson::text(&super::super::ValueSource::case_table(
             &unit.cases,
             &unit.inputs,
@@ -194,7 +195,7 @@ impl RubyLowering {
              \x20   @behaviors = nil\n\
              \x20 end\n\n\
              \x20 def construct(type)\n\
-             \x20   Behaviors.construct_with(type, @behaviors, {{ {fakes} }})\n\
+             \x20   Behaviors.construct_with(type, @behaviors, {{ {fakes} }}, JSON.parse({needs}))\n\
              \x20 end\n\n\
              \x20 def POST\n\
              \x20   cases = JSON.parse({cases}).map do |name, method, input|\n\
@@ -216,6 +217,7 @@ impl RubyLowering {
             name = unit.name,
             configuration = unit.configuration,
             fakes = fakes.trim_start_matches(", "),
+            needs = Self::single_quoted(&SortedJson::text(&RubyNeeds::table(module))),
             unit_name = serde_json::Value::String(unit.name.clone()),
         )
     }

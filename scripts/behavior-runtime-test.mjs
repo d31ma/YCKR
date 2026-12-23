@@ -459,6 +459,36 @@ await test('a Fake of one class does not stop constructWith for another class', 
   } finally { context.dispose() }
 })
 
+await test('constructWith builds the real services that a type needs', async () => {
+  class Configuration { static configure() { return {} } }
+  class Motion { level = 1 }
+  class Car { constructor(motion) { this.motion = motion } }
+  class Bank { constructor(car, motion) { this.car = car; this.motion = motion } }
+  class First { constructor(second) { this.second = second } }
+  class Second { constructor(first) { this.first = first } }
+  const Behaviors = BehaviorRuntimeTest.createBehaviors([
+    { type: Configuration, name: 'Configuration', configuration: true, methods: [] },
+    { type: Motion, name: 'Motion', configuration: false, methods: [] },
+    { type: Car, name: 'Car', configuration: false, requiredArgs: ['motion'], providers: { motion: 'Motion' }, methods: [] },
+    { type: Bank, name: 'Bank', configuration: false, requiredArgs: ['car', 'motion'], providers: { car: 'Car', motion: 'Motion' }, methods: [] },
+    { type: First, name: 'First', configuration: false, requiredArgs: ['second'], providers: { second: 'Second' }, methods: [] },
+    { type: Second, name: 'Second', configuration: false, requiredArgs: ['first'], providers: { first: 'First' }, methods: [] },
+  ], 'tac', BehaviorRuntimeTest.moduleId)
+  const context = await Behaviors.create(Configuration, { partition: 'test', signal: new AbortController().signal })
+  try {
+    const bank = Behaviors.constructWith(Bank, context, {})
+    assert.ok(bank.car instanceof Car)
+    assert.ok(bank.motion instanceof Motion)
+    assert.equal(bank.car.motion, bank.motion)
+    assert.notEqual(Behaviors.constructWith(Bank, context, {}).motion, bank.motion)
+    const motion = { level: 9 }
+    assert.equal(Behaviors.constructWith(Bank, context, { motion }).car.motion, motion)
+    assert.throws(() => Behaviors.constructWith(Bank, context, { car: undefined }), /needs 'car'; declare it as a Fake/)
+    assert.throws(() => Behaviors.constructWith(First, context, {}), /First needs Second, Second needs First. Declare one as a Fake/)
+    assert.equal(Behaviors.constructWith(First, context, { first: 7 }).second.first, 7)
+  } finally { context.dispose() }
+})
+
 await test('metadata rejects unsafe outbound paths, mutable policy, duplicate and endpoint caching', async () => {
   class Client { async request() { return {} } }
   for (const path of ['//host/path', '/../private', '/a/../private', '/%2e%2e/private', '/%252e%252e/private', '/path?query=x', '/\\host', '/%2fhost']) {

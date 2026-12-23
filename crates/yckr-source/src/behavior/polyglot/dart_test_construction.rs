@@ -1,4 +1,6 @@
 use super::super::testing::Unit;
+use super::service_planner::ServicePlanner;
+use super::service_step::ServiceStep;
 use super::string_literal::StringLiteral;
 use super::test_clients::TestClients;
 use super::typed_test_fakes::TypedTestFakes;
@@ -40,30 +42,35 @@ impl<'a> DartTestConstruction<'a> {
     }
 
     fn cases(&self) -> String {
+        let fakes = TypedTestFakes::new(self.owner, self.unit, Self::kind);
+        let planner = ServicePlanner::new(self.module, fakes, |kind| Some(Self::kind(kind)));
         self.module
             .types
             .iter()
-            .filter_map(|target| target.constructor.as_ref().map(|fields| (target, fields)))
-            .map(|(target, fields)| self.factory(target, fields))
+            .filter(|target| target.constructor.is_some())
+            .map(|target| self.factory(target, &planner))
             .collect()
     }
 
-    fn factory(&self, target: &Type, fields: &[String]) -> String {
-        let action = self.arguments(target, fields).map_or_else(
+    fn factory(&self, target: &Type, planner: &ServicePlanner<'_>) -> String {
+        let action = planner.steps(target).map_or_else(
             |message| format!("throw StateError({});", StringLiteral::DART.of(&message)),
-            |arguments| format!("return {}({arguments}) as T;", target.name),
+            |steps| self.creation(&steps),
         );
         format!("    if (type == {}) {{ {action} }}\n", target.name)
     }
 
-    fn arguments(&self, target: &Type, fields: &[String]) -> Result<String, String> {
-        let fakes = TypedTestFakes::new(self.owner, self.unit, Self::kind);
-        Ok(fakes
-            .names(target, fields)?
-            .into_iter()
-            .map(|name| self.fake(target, name))
-            .collect::<Vec<_>>()
-            .join(", "))
+    fn creation(&self, steps: &[ServiceStep]) -> String {
+        ServiceStep::written(
+            steps,
+            |local, step| format!("final {local} = {};\n", self.created(step)),
+            |step| format!("return {} as T;", self.created(step)),
+        )
+    }
+
+    fn created(&self, step: &ServiceStep) -> String {
+        let values = step.values(|name| self.fake(&step.service, name));
+        format!("{}({values})", step.service.name)
     }
 
     fn fake(&self, target: &Type, name: &str) -> String {

@@ -61,6 +61,7 @@ mod stored_state;
 pub use stored_state::StoredState;
 pub use yckr_core::stored_state::SigilField;
 mod test_assert;
+mod test_providers;
 mod testing;
 mod unit_table;
 mod unknown_test_annotation;
@@ -115,7 +116,12 @@ struct Registration {
 
 impl Registration {
     fn emitted(&self) -> bool {
-        !self.markers.is_empty() || !self.methods.is_empty() || self.data.contains_key("values")
+        !self.markers.is_empty()
+            || !self.methods.is_empty()
+            || self.data.contains_key("values")
+            || self
+                .data
+                .contains_key(test_providers::TestProviders::PROVIDED)
     }
 }
 
@@ -434,6 +440,7 @@ fn lower_annotated_module(
         infer_required_fields(input, &mut registrations, resources)?;
     }
     resolve_policies(input, &mut registrations, environment)?;
+    test_providers::TestProviders::link(input, &module.markers, &mut registrations);
     let erased = module
         .markers
         .iter()

@@ -70,7 +70,7 @@ fn lower_type(
     if let Some(unit) = super::super::testing::polyglot_unit(declaration) {
         let silent = silent_test_cases(module, declaration, &unit)?;
         generated.push_str(&test_members(&unit, &silent));
-        if [module.environment == "tac", !unit.mocks.is_empty()] == [true, true] {
+        if module.environment == "tac" {
             generated.push_str(&GoTestConstruction::members(module, declaration, &unit));
         }
     }

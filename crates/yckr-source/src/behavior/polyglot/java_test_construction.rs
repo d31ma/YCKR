@@ -1,5 +1,8 @@
 use super::super::testing::Unit;
+use super::service_planner::ServicePlanner;
+use super::service_step::ServiceStep;
 use super::test_clients::TestClients;
+use super::typed_test_fakes::TypedTestFakes;
 use super::{Module, Type};
 
 #[cfg(test)]
@@ -69,36 +72,46 @@ impl<'a> JavaTestConstruction<'a> {
     }
 
     fn cases(&self) -> String {
+        let fakes = TypedTestFakes::new(self.owner, self.unit, |kind| kind);
+        let planner = ServicePlanner::new(self.module, fakes, |kind| Some(kind.trim()));
         self.module
             .types
             .iter()
-            .filter_map(|target| target.constructor.as_ref().map(|fields| (target, fields)))
-            .map(|(target, fields)| self.factory(target, fields))
+            .filter(|target| target.constructor.is_some())
+            .map(|target| self.factory(target, &planner))
             .collect()
     }
 
-    fn factory(&self, target: &Type, fields: &[String]) -> String {
-        let body = self.arguments(target, fields).map_or_else(
+    fn factory(&self, target: &Type, planner: &ServicePlanner<'_>) -> String {
+        let body = planner.steps(target).map_or_else(
             |message| {
                 format!(
                     "throw new IllegalStateException({});",
                     Self::quoted(&message)
                 )
             },
-            |arguments| format!("return type.cast(new {}({arguments}));", target.name),
+            |steps| self.creation(&steps),
         );
         format!("if ({}.class.equals(type)) {{ {body} }}\n", target.name)
     }
 
-    fn arguments(&self, target: &Type, fields: &[String]) -> Result<String, String> {
-        let names =
-            super::typed_test_fakes::TypedTestFakes::new(self.owner, self.unit, |kind| kind)
-                .names(target, fields)?;
-        Ok(names
-            .into_iter()
-            .map(|name| self.fake(target, name))
-            .collect::<Vec<_>>()
-            .join(", "))
+    fn creation(&self, steps: &[ServiceStep]) -> String {
+        ServiceStep::written(
+            steps,
+            |local, step| {
+                format!(
+                    "final {} {local} = {};\n",
+                    step.service.name,
+                    self.created(step)
+                )
+            },
+            |step| format!("return type.cast({});", self.created(step)),
+        )
+    }
+
+    fn created(&self, step: &ServiceStep) -> String {
+        let values = step.values(|name| self.fake(&step.service, name));
+        format!("new {}({values})", step.service.name)
     }
 
     fn fake(&self, target: &Type, name: &str) -> String {

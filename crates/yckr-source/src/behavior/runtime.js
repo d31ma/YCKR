@@ -5,6 +5,7 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
   const MAX_EVICTED = 1024
   const encoder = new TextEncoder()
   const records = new WeakMap()
+  const typesByName = new Map()
   const contexts = new WeakSet()
   const calledKeys = new Set()
   const forbidden = new Set(['__proto__', 'prototype', 'constructor', 'behaviors', 'tac'])
@@ -1032,6 +1033,7 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
     validateMethods(type, record)
     declareStorage(record)
     records.set(type, record)
+    typesByName.set(record.name, type)
     return { type, record }
   }
   function install({ type, record }) {
@@ -1068,6 +1070,50 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
       Object.defineProperty(type.prototype, method.name, { ...descriptor,
         value: method.cacheable || method.cachePut || method.cacheEvict || method.httpExchange || method.query
           || method.retryable || method.concurrencyLimit || method.transactional || method.mapping ? asynchronous : synchronous })
+    }
+  }
+  class TestConstruction {
+    #context
+    #mocks
+    #built = new Map()
+    #open = []
+    constructor(context, mocks) {
+      this.#context = context
+      this.#mocks = mocks
+    }
+    create(Type) {
+      const fields = records.get(Type)?.requiredArgs ?? []
+      this.#open.push(Type)
+      const instance = Reflect.construct(Type, fields.map((name) => this.#value(Type, name)))
+      this.#open.pop()
+      return this.#withFakes(instance, fields)
+    }
+    #withFakes(instance, fields) {
+      for (const name of Object.keys(this.#mocks).filter((name) => !fields.includes(name))) {
+        if (own(instance, name) && instance[name] === undefined) instance[name] = this.#mocks[name]
+      }
+      return instance
+    }
+    #value(Type, name) {
+      if (own(this.#mocks, name) && this.#mocks[name] !== undefined) return this.#mocks[name]
+      if (name === 'behaviors') return this.#context
+      const Provider = own(this.#mocks, name) ? undefined : this.#providerOf(Type, name)
+      if (!Provider) invalid(`A constructed behavior type needs '${name}'; declare it as a Fake.`)
+      return this.#shared(Provider)
+    }
+    #providerOf(Type, name) {
+      const links = records.get(Type).providers ?? {}
+      return own(links, name) ? typesByName.get(links[name]) : undefined
+    }
+    #shared(Provider) {
+      if (this.#open.includes(Provider)) this.#refuseCircle(Provider)
+      if (!this.#built.has(Provider)) this.#built.set(Provider, this.create(Provider))
+      return this.#built.get(Provider)
+    }
+    #refuseCircle(Provider) {
+      const circle = [...this.#open.slice(this.#open.indexOf(Provider)), Provider].map((Type) => records.get(Type).name)
+      const needs = circle.slice(1).map((name, index) => `${circle[index]} needs ${name}`).join(', ')
+      invalid(`Test.construct cannot build ${records.get(this.#open[0])?.name ?? this.#open[0].name}: ${needs}. Declare one as a Fake.`)
     }
   }
   function createOptions(options) {
@@ -1109,18 +1155,8 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
     validate: (Type, value) => validateData(records.get(Type)?.validated, value),
     constructWith: (Type, context, mocks) => {
       if (typeof Type !== 'function') invalid('A test unit constructs a class.')
-      const fields = records.get(Type)?.requiredArgs ?? []
       if (!contexts.has(context)) invalid('A test unit constructs roles with its own behavior context.')
-      const args = fields.map((name) => {
-        if (own(mocks, name) && mocks[name] !== undefined) return mocks[name]
-        if (name === 'behaviors') return context
-        invalid(`A constructed behavior type needs '${name}'; declare it as a Fake.`)
-      })
-      const instance = Reflect.construct(Type, args)
-      for (const name of Object.keys(mocks).filter((name) => !fields.includes(name))) {
-        if (own(instance, name) && instance[name] === undefined) instance[name] = mocks[name]
-      }
-      return instance
+      return new TestConstruction(context, mocks).create(Type)
     },
     construct: (Type, values) => {
       const fields = records.get(Type)?.requiredArgs
