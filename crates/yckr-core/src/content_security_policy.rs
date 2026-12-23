@@ -6,13 +6,19 @@ pub struct ContentSecurityPolicy;
 
 impl ContentSecurityPolicy {
     const SCRIPT_SOURCES: &'static str = "'self' 'wasm-unsafe-eval'";
+    const IMAGE_SOURCES: &'static str = "'self' data: blob:";
     const SELF_SOURCE: &'static str = "'self'";
     const NATIVE_BOOTSTRAP: &'static str = "default-src 'none'; script-src 'unsafe-inline'; \
          base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
     pub fn server(connect_sources: &str) -> String {
+        Self::server_allowing_images(connect_sources, "")
+    }
+
+    pub fn server_allowing_images(connect_sources: &str, image_sources: &str) -> String {
+        let pictures = Self::image_list(image_sources);
         format!(
-            "default-src 'self'; connect-src 'self' {connect_sources}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; \
+            "default-src 'self'; connect-src 'self' {connect_sources}; style-src 'self' 'unsafe-inline'; img-src {pictures}; \
              media-src 'self' blob:; script-src {}; object-src 'none'; \
              base-uri 'none'; frame-ancestors 'none'",
             Self::script_sources()
@@ -40,6 +46,12 @@ impl ContentSecurityPolicy {
             Self::script_sources(),
             Self::connect_list(connect_sources)
         )
+    }
+
+    fn image_list(image_sources: &str) -> String {
+        format!("{} {image_sources}", Self::IMAGE_SOURCES)
+            .trim_end()
+            .to_owned()
     }
 
     pub fn connect_list(connect_sources: &str) -> String {
