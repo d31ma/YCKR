@@ -168,6 +168,30 @@ fn a_missing_secret_names_the_key_and_the_property_but_no_value() {
 }
 
 #[test]
+fn a_refused_settings_key_is_named_with_its_path_and_without_its_value() {
+    for (document, setting) in [
+        (
+            r#"{"jokes":{"categoriesAddress":"hidden-value"}}"#,
+            "'jokes.categoriesAddress'",
+        ),
+        (r#"{"Jokes":{"address":"hidden-value"}}"#, "'Jokes'"),
+        (
+            r#"{"jokes":[{"site":{"a_b":"hidden-value"}}]}"#,
+            "'jokes.site.a_b'",
+        ),
+    ] {
+        let root = temporary_directory();
+        write(root.path(), "server/application.json", document);
+        let message = load(root.path())
+            .err()
+            .map(|failure| failure.to_string())
+            .unwrap_or_default();
+        assert!(message.contains(setting), "{message}");
+        assert!(!message.contains("hidden-value"), "{message}");
+    }
+}
+
+#[test]
 fn a_placeholder_inside_longer_text_is_refused() {
     for source in [
         r#"{"label":"prefix-${TOKEN}"}"#,
