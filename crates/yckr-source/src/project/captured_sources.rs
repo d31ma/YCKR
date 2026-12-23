@@ -275,7 +275,7 @@ impl CapturedSources {
         diagnostics.extend(yckr_core::safety::QueryCheck::diagnostics(code()));
         diagnostics.extend(yckr_core::safety::ServiceReachCheck::diagnostics(code()));
         let tac = yckr_core::safety::DeclaredHosts::tac(project);
-        let yon = yckr_core::safety::DeclaredHosts::yon(project);
+        let yon = yckr_core::safety::DeclaredHosts::server_in_every_profile(project);
         diagnostics.extend(yckr_core::safety::HostCheck::new(&tac, &yon).diagnostics(code()));
     }
 
