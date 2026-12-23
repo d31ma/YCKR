@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yckr.dev/schema/application-config/v3",
-  "title": "Tachyon Yon Application Configuration v3",
+  "title": "Server Application Configuration v3",
   "description": "server/application.json is Yon's namespace itself: its members are the yon.* paths, with no root key. Tac's public configuration is the tac member of client/manifest.json (ADR 0034). Runtime additionally rejects duplicate keys, credential-bearing URLs, nested private/signing/api/access.key credentials, more than 128 total keys, depth over 16 and byte-limit violations. A secret is a string that is exactly a ${NAME} placeholder; the value comes from the process environment, then project-root .env. A credential field must hold a placeholder. A placeholder cannot be part of a longer string.",
   "allOf": [
     {

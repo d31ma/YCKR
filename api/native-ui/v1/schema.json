@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yckr.dev/schema/native-ui/v1",
-  "title": "Tachyon Native UI v1",
+  "title": "Native UI v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["contract_version", "target", "root"],

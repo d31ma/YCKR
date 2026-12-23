@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yckr.dev/schema/annotation-modules/v1",
-  "title": "Tachyon Annotation Modules v1",
+  "title": "Annotation Modules v1",
   "description": "Explicit project-relative same-language source lists. Runtime additionally enforces duplicate-key rejection, a 16 KiB sidecar and 128 total modules, path components and symlink safety, client/server separation, owner language support and 1 MiB assembled source.",
   "type": "object",
   "additionalProperties": false,

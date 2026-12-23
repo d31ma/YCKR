@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yckr.dev/schema/native-host/v3",
-  "title": "Tachyon Native Host v3",
+  "title": "Native Host v3",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "target", "appName", "appId", "version", "renderMode", "entryRoute", "entryDocument", "platformApiVersion", "bridgeVersion", "companions", "windowControls", "hostCapabilities"],

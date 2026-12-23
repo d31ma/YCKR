@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yckr.dev/schema/hot-update/v1",
-  "title": "Tachyon Hot Update Protocol v1",
+  "title": "Hot Update Protocol v1",
   "type": "object",
   "additionalProperties": false,
   "required": [

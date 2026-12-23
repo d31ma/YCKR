@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yckr.dev/schema/diagnostics/v2",
-  "title": "Tachyon Diagnostics v2",
+  "title": "Diagnostics v2",
   "type": "object",
   "additionalProperties": false,
   "required": ["contract_version", "diagnostics"],

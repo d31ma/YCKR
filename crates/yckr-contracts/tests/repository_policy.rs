@@ -8,6 +8,7 @@ struct RepositoryPolicy;
 
 impl RepositoryPolicy {
     const SCHEMA_FILE: &'static str = "schema.json";
+    const OLD_TITLE_WORDS: [&'static str; 2] = ["tachyon", "yon"];
 
     fn repository_root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -37,6 +38,18 @@ impl RepositoryPolicy {
         Ok(found)
     }
 
+    fn title(schema: &Path) -> Result<String, Box<dyn std::error::Error>> {
+        let document: serde_json::Value = serde_json::from_str(&fs::read_to_string(schema)?)?;
+        Ok(document["title"].as_str().unwrap_or_default().to_owned())
+    }
+
+    fn holds_old_word(title: &str) -> bool {
+        title
+            .to_lowercase()
+            .split_whitespace()
+            .any(|word| Self::OLD_TITLE_WORDS.contains(&word))
+    }
+
     fn contract_name(schema: &Path) -> Option<&str> {
         schema
             .ancestors()
@@ -59,5 +72,24 @@ fn schema_directories_and_registry_cannot_drift() -> Result<(), Box<dyn std::err
         .map(|contract| contract.name)
         .collect::<BTreeSet<_>>();
     assert_eq!(on_disk, registered);
+    Ok(())
+}
+
+#[test]
+fn no_schema_title_holds_an_old_product_name() -> Result<(), Box<dyn std::error::Error>> {
+    let root = RepositoryPolicy::repository_root();
+    let mut schemas = RepositoryPolicy::schema_files(&root.join("api"))?;
+    schemas.extend(RepositoryPolicy::schema_files(
+        &root.join("crates/yckr-contracts/api"),
+    )?);
+    let titles = schemas
+        .iter()
+        .map(|schema| RepositoryPolicy::title(schema))
+        .collect::<Result<Vec<_>, _>>()?;
+    let old = titles
+        .iter()
+        .filter(|title| RepositoryPolicy::holds_old_word(title))
+        .collect::<Vec<_>>();
+    assert!(old.is_empty(), "old product name in: {old:?}");
     Ok(())
 }

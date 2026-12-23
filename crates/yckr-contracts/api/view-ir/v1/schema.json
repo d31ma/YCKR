@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://yckr.dev/schema/view-ir/v1",
-  "title": "Tachyon View IR v1",
+  "title": "View IR v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["contract_version", "source", "root"],
