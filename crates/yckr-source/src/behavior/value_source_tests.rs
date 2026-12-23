@@ -96,6 +96,20 @@ fn every_input_becomes_one_named_case() {
 }
 
 #[test]
+fn an_unknown_test_annotation_names_itself_and_its_line() {
+    let failure = ValueSourceCase::javascript(
+        "  @CsvSource([[\"a\", 1]])\n  async testKeepsAnInput(value) {\n    Assert.isTrue(value > 0)\n  }",
+    )
+    .expect_err("an unknown annotation must be refused")
+    .to_string();
+    assert!(
+        failure.contains("Line 7: '@CsvSource' is not a yckr annotation"),
+        "{failure}"
+    );
+    assert!(failure.contains("@ValueSource"), "{failure}");
+}
+
+#[test]
 fn value_source_goes_on_a_test_case_with_a_list_of_literals() {
     for (method, expected) in [
         (
