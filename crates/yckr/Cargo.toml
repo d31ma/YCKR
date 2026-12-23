@@ -1,6 +1,6 @@
 [package]
 name = "yckr"
-description = "Vyckr bootstrap dispatcher — downloads, verifies, caches, and delegates the per-product engine"
+description = "Bootstrap dispatcher — downloads, verifies, caches, and delegates the per-product engine"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.97.1"

@@ -1,4 +1,4 @@
-//! yckr — the Vyckr bootstrap dispatcher.
+//! yckr — the bootstrap dispatcher.
 //!
 //! `yckr --kw|--k|--b|--h [--<flag>-version <v>] [--quiet] <args…>` picks a product engine
 //! version (from the flag or the project's yckr.lock; for `--h` ~/.yckr/yckr.lock), downloads and
