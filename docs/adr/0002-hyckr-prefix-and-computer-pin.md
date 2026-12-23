@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-19
-- Decided by: the President (the name HYCKR and the flag `--h`), and the HYCKR plan (the rest)
+- Decided by: the maintainer (the name HYCKR and the flag `--h`), and the HYCKR plan (the rest)
 
 ## Context
 

@@ -21,7 +21,7 @@ backward-compatible. A breaking change needs all of these:
 - a new major-version directory.
 
 Version 2 of `diagnostics`, `handler-protocol` and `hot-update` (2026-12-02)
-was made by the President's decision in place of an RFC
+was made by the maintainer's decision in place of an RFC
 (`docs/adr/0001-product-error-code-prefixes.md`). Its migration note is
 `docs/release-notes/error-code-prefixes.md`, and its compatibility fixtures are
 in each contract's `v2/fixtures/` folder. There is no deprecation window:

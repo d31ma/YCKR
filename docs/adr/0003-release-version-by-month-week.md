@@ -2,12 +2,12 @@
 
 - Status: accepted
 - Date: 2026-12-21
-- Decided by: the President (the form, and the order by date), and the hub (week 06)
+- Decided by: the maintainer (the form, and the order by date), and the hub (week 06)
 
 ## Context
 
 Releases of the YCKR family used UTC CalVer `YY.WW.DD`: ISO year, ISO week and ISO weekday, for example `26.46.02`.
-On 2026-12-20 the President chose a new form, `YY.MM.WW.DD`, from the UTC date: two-digit year, two-digit month,
+On 2026-12-20 the maintainer chose a new form, `YY.MM.WW.DD`, from the UTC date: two-digit year, two-digit month,
 week of the month (weeks start on Monday, week 01 holds the 1st) and ISO weekday (Monday = 01). Sunday 2026-12-20 is
 `26.12.03.07`. Package files that take only three numbers without leading zeros (Cargo, npm) use `YY.MM.WWDD`, with
 `WWDD = week x 100 + day`: `26.12.307`. Old tags stay as they are. The same-day suffix `-1`, `-2` stays.
@@ -19,7 +19,7 @@ A month whose 1st falls late in the week has a sixth week: 2026-11-30 is `26.11.
 
 ## Decision
 
-1. The President, 2026-12-21, answering the hub's card: "Order by date (Recommended)". One shared rule turns the old
+1. The maintainer, 2026-12-21, answering the hub's card: "Order by date (Recommended)". One shared rule turns the old
    form and the new form into a UTC date and compares the dates. A same-day suffix `-N` sorts after the plain version
    of that day, and by N.
 2. The hub, 2026-12-21: the week of the month is 01 to 06. A check must also prove that the parts name a real date.

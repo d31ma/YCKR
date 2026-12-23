@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-21
-- Decided by: the President (2026-12-13: the name `view.*`, the words Client and Server, no aliases at the end), and
+- Decided by: the maintainer (2026-12-13: the name `view.*`, the words Client and Server, no aliases at the end), and
   the hub (all companion files change, the three steps)
 
 ## Context
