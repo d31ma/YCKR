@@ -22,6 +22,7 @@ impl ServerResponse {
         (2111, StatusCode::SERVICE_UNAVAILABLE),
         (2110, StatusCode::GATEWAY_TIMEOUT),
     ];
+    const WITHOUT_LENGTH: [StatusCode; 2] = [StatusCode::NO_CONTENT, StatusCode::NOT_MODIFIED];
     const RETRY_AFTER_SECONDS: &'static str = "1";
 
     pub fn text(status: StatusCode, message: &str) -> Response<Body> {
@@ -85,6 +86,7 @@ impl ServerResponse {
         Self::body_bytes(response.body)
             .and_then(|body| builder.body(Body::from(body)).ok())
             .map(Self::empty_when_no_content)
+            .map(Self::empty_when_not_modified)
     }
 
     fn invalid_handler_answer() -> Response<Body> {
@@ -103,6 +105,13 @@ impl ServerResponse {
         Response::from_parts(head, Body::empty())
     }
 
+    fn empty_when_not_modified(answer: Response<Body>) -> Response<Body> {
+        if answer.status() != StatusCode::NOT_MODIFIED {
+            return answer;
+        }
+        answer.map(|_| Body::empty())
+    }
+
     #[must_use]
     pub fn from_head_handler(response: HandlerResponse) -> Response<Body> {
         let length = Self::plain_length(&response.headers);
@@ -112,14 +121,23 @@ impl ServerResponse {
     }
 
     fn with_known_length(answer: Response<Body>, length: Option<HeaderValue>) -> Response<Body> {
-        let sendable = length.filter(|_| answer.status() != StatusCode::NO_CONTENT);
+        let sendable = length.filter(|_| Self::takes_declared_length(&answer));
         let mut answer = Self::unsized_when_empty(answer);
         Self::insert_length(&mut answer, sendable);
         answer
     }
 
+    fn takes_declared_length(answer: &Response<Body>) -> bool {
+        let may_have_length = !Self::WITHOUT_LENGTH.contains(&answer.status());
+        [may_have_length, Self::is_empty(answer)] == [true, true]
+    }
+
+    fn is_empty(answer: &Response<Body>) -> bool {
+        answer.body().size_hint().exact() == Some(0)
+    }
+
     fn unsized_when_empty(answer: Response<Body>) -> Response<Body> {
-        if answer.body().size_hint().exact() != Some(0) {
+        if !Self::is_empty(&answer) {
             return answer;
         }
         answer.map(|_| Body::from_stream(ReaderStream::new(tokio::io::empty())))
@@ -159,6 +177,7 @@ impl ServerResponse {
             Self::with_handler_headers(Response::builder().status(status), &response.headers);
         Self::body_bytes(response.body)
             .and_then(|body| builder.body(Body::from(body)).ok())
+            .map(Self::empty_when_not_modified)
             .unwrap_or_else(|| {
                 Self::text(
                     StatusCode::INTERNAL_SERVER_ERROR,
