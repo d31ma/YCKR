@@ -75,6 +75,25 @@ fn one_name_has_one_meaning_in_the_joined_module() {
 }
 
 #[test]
+fn a_name_that_the_models_pass_on_keeps_its_first_meaning() {
+    let path = Path::new("server/controllers/TasksController.py");
+    let service = "from models import datetime\n\nclass ClockService:\n    pass\n";
+    for (models, valid) in [
+        ("from datetime import datetime as datetime\n", true),
+        ("from datetime import datetime\n", true),
+        ("import datetime\nfrom datetime import datetime\n", false),
+        ("import time\nclass datetime:\n    pass\n", true),
+        (
+            "from datetime import datetime\nclass datetime:\n    pass\n",
+            false,
+        ),
+    ] {
+        let checked = PythonImports::check_joined(path, &format!("{models}{service}"));
+        assert_eq!(checked.is_ok(), valid, "{models}");
+    }
+}
+
+#[test]
 fn a_controller_and_its_service_keep_their_standard_imports() {
     let root = tempfile::tempdir().expect("project");
     let folder = root.path().join("server/services");
