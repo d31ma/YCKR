@@ -194,6 +194,8 @@ mod tests {
         assert_eq!(RoutePath::pattern("", "").as_deref(), Ok("/"));
         assert_eq!(RoutePath::pattern("/", "").as_deref(), Ok("/"));
         assert_eq!(RoutePath::pattern("/orders", "").as_deref(), Ok("/orders"));
+        assert_eq!(RoutePath::pattern("/", "/echo").as_deref(), Ok("/echo"));
+        assert_eq!(RoutePath::pattern("/", "/").as_deref(), Ok("/"));
         assert_eq!(
             RoutePath::pattern("/orders", "/{id}/lines").as_deref(),
             Ok("/orders/_id/lines")
@@ -215,6 +217,14 @@ mod tests {
             let error = RoutePath::pattern("", path).expect_err(path);
             assert!(error.contains(expected), "{path}: {error}");
         }
+    }
+
+    #[test]
+    fn a_root_base_keeps_the_checks_of_the_path() {
+        for path in ["echo", "//echo", "/echo/"] {
+            assert!(RoutePath::pattern("/", path).is_err(), "{path}");
+        }
+        assert!(RoutePath::pattern("/orders/", "/echo").is_err());
     }
 
     fn matched(path: &str) -> Option<RouteMatch> {
