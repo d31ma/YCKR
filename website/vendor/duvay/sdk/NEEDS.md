@@ -1,6 +1,6 @@
 # What a custom component needs from DuVay
 
-This is step S1 of the SDK plan. It lists what Mesail's 13 custom tags need from
+This is step S1 of the SDK plan. It lists what one app's 13 custom tags need from
 DuVay, plus the two tags they pull in (`w-empty` and `w-skeleton`).
 
 Words used:
@@ -58,7 +58,7 @@ from `field-utils.js`, so it no longer loads `w-file-input`.
 
 ## The whole set the runtime exports
 
-Beyond Mesail's tags, this covers every one of the 164 leaving tags:
+Beyond that app's tags, this covers every one of the 164 leaving tags:
 
 - `WElement` and `WIcons` (the icon registry).
 - `WTransition`, from its own entry `sdk/transition.js`, so that only a
@@ -80,4 +80,4 @@ use them for links and images.
 Two leaving tags extend a **core** class, so a copy cannot be made yet:
 `w-data-iterator` (extends `WDataTable`) and `w-selection-control-group`
 (extends `WSelectionControlBase`). `duvay-sdk copy` says so and stops. Neither is
-one of Mesail's tags.
+one of that app's tags.
