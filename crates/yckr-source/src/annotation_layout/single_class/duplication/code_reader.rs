@@ -3,6 +3,7 @@ use super::import_words::ImportWords;
 use super::project_source::ProjectSource;
 use super::rust_declarations::RustDeclarations;
 use super::script_declarations::ScriptDeclarations;
+use super::word_tables::WordTables;
 use super::{Input, Tokens};
 use std::ops::Range;
 use std::path::Path;
@@ -14,6 +15,7 @@ pub(super) struct CodeReader<'r, 'a> {
     depths: Vec<usize>,
     line_starts: Vec<usize>,
     declarations: Vec<Range<usize>>,
+    tables: Vec<Range<usize>>,
 }
 
 impl<'r, 'a> CodeReader<'r, 'a> {
@@ -36,6 +38,7 @@ impl<'r, 'a> CodeReader<'r, 'a> {
             depths: Self::depths(tokens),
             line_starts: Self::line_starts(text),
             declarations: Self::declarations(tokens, text, extension),
+            tables: WordTables::read(tokens, text),
         }
     }
 
@@ -117,7 +120,18 @@ impl<'r, 'a> CodeReader<'r, 'a> {
 
     fn code_token(&self, at: usize) -> CodeToken {
         let token = &self.tokens.items[at];
-        CodeToken::new(token.text, self.line(token.start), Self::kind(token))
+        CodeToken::new(token.text, self.line(token.start), self.kind_at(at))
+    }
+
+    fn kind_at(&self, at: usize) -> TokenKind {
+        match Self::kind(&self.tokens.items[at]) {
+            TokenKind::Literal if self.in_table(at) => TokenKind::Symbol,
+            kind => kind,
+        }
+    }
+
+    fn in_table(&self, at: usize) -> bool {
+        self.tables.iter().any(|table| table.contains(&at))
     }
 
     fn line(&self, start: usize) -> usize {
