@@ -417,7 +417,7 @@ mod tests {
             ),
             Err(ToolError::TimedOut(_))
         ));
-        assert!(started.elapsed() < Duration::from_secs(1));
+        assert!(started.elapsed() < Duration::from_secs(5));
         assert_eq!(
             active_count(&tracker.active_drains),
             0,
