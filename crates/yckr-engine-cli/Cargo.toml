@@ -1,10 +1,10 @@
 [package]
 name = "yckr-engine-cli"
-description = "Command-line helpers shared by the Tac and Yon command sets: shutdown signals, restarts, test output and failures"
+description = "Command-line helpers: shutdown signals, restarts, test output and failures"
 version = "0.0.0-phase4"
 edition = "2024"
 rust-version = "1.97.1"
-authors = ["Tachyon Contributors"]
+authors = ["The YCKR Contributors"]
 license = "MIT"
 repository = "https://github.com/d31ma/YCKR"
 publish = false

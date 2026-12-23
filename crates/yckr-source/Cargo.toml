@@ -1,10 +1,10 @@
 [package]
 name = "yckr-source"
-description = "Shared rules that read, check and lower Tac and Yon source code in every supported language"
+description = "Shared rules that read, check and lower application source code in every supported language"
 version = "0.0.0-phase4"
 edition = "2024"
 rust-version = "1.97.1"
-authors = ["Tachyon Contributors"]
+authors = ["The YCKR Contributors"]
 license = "MIT"
 publish = false
 

@@ -4,7 +4,7 @@ description = "Finds repeated blocks of code the way SonarQube's copy-paste dete
 version = "0.0.0-phase4"
 edition = "2024"
 rust-version = "1.97.1"
-authors = ["Tachyon Contributors"]
+authors = ["The YCKR Contributors"]
 license = "MIT"
 publish = false
 

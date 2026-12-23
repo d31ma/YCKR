@@ -1,6 +1,6 @@
 [package]
 name = "yckr-serve"
-description = "The split protocol and the HTTP base shared by the Tac frontend and the Yon backend"
+description = "The protocol between frontend and backend, and the HTTP base that both share"
 version = "0.0.0-phase4"
 edition = "2024"
 rust-version = "1.97.1"

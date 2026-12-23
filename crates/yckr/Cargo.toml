@@ -4,7 +4,7 @@ description = "Bootstrap dispatcher — downloads, verifies, caches, and delegat
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.97.1"
-authors = ["Tachyon Contributors"]
+authors = ["The YCKR Contributors"]
 license = "MIT"
 
 [[bin]]
