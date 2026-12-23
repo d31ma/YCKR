@@ -103,14 +103,14 @@ mod tests {
 
     #[test]
     fn the_account_id_is_the_last_quoted_field_of_the_last_line() {
-        let text = "\"win11-vm\\iyor\",\"S-1-5-21-111-222-333-1000\"\r\n";
+        let text = "\"sample-pc\\user\",\"S-1-5-21-111-222-333-1000\"\r\n";
         let account = WindowsAccountId::account_id_from(text).expect("account id");
         assert_eq!(account, "S-1-5-21-111-222-333-1000");
     }
 
     #[test]
     fn an_entra_id_account_line_gives_its_id() {
-        let text = "\"azuread\\ayo\",\"S-1-12-1-1234567890-1234567890-1234567890-1234567890\"\r\n";
+        let text = "\"azuread\\user\",\"S-1-12-1-1234567890-1234567890-1234567890-1234567890\"\r\n";
         let account = WindowsAccountId::account_id_from(text).expect("account id");
         assert_eq!(
             account,
@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn a_line_without_an_account_id_is_refused() {
-        assert!(WindowsAccountId::account_id_from("\"win11-vm\\iyor\",\"iyor\"\r\n").is_err());
+        assert!(WindowsAccountId::account_id_from("\"sample-pc\\user\",\"user\"\r\n").is_err());
     }
 
     #[test]

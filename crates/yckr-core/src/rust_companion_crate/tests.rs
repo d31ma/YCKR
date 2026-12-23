@@ -59,12 +59,12 @@ fn a_declaration_with_platform_crates_and_an_executable_renders_one_offline_carg
 #[test]
 fn windows_paths_are_escaped_inside_the_cargo_manifest() {
     let manifest = RustCompanionCrate::default().manifest(
-        Path::new(r"C:\Users\ayode\stage\project\companion.rs"),
+        Path::new(r"C:\Users\sample\stage\project\companion.rs"),
         &["cdylib", "rlib"],
         &[],
     );
     assert!(
-        manifest.contains(r#"path = "C:\\Users\\ayode\\stage\\project\\companion.rs""#),
+        manifest.contains(r#"path = "C:\\Users\\sample\\stage\\project\\companion.rs""#),
         "{manifest}"
     );
 }
