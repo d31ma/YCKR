@@ -31,7 +31,7 @@ impl TypeText {
         "multipart.File",
         "multipart.Form",
     ];
-    const NULL_WORDS: [&'static str; 5] = ["null", "undefined", "None", "void", "nil"];
+    pub(crate) const NULL_WORDS: [&'static str; 5] = ["null", "undefined", "None", "void", "nil"];
     const OPTIONAL_NAMES: [&'static str; 3] = ["Optional", "Option", "FSharpOption"];
     const TUPLE_NAMES: [&'static str; 2] = ["tuple", "Tuple"];
     const QUOTES: [char; 2] = ['\'', '"'];

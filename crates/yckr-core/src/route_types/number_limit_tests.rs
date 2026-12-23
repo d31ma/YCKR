@@ -1,4 +1,5 @@
-use super::{ModelTable, Shape};
+use super::{ModelTable, NumberLimit, RouteTypes, Shape};
+use crate::plan::{ParameterSource, RouteParameter};
 use serde_json::{Value, json};
 
 struct Edge {
@@ -90,7 +91,9 @@ fn sizes() -> Shape {
 
 fn table(extension: &str, source: &str) -> ModelTable {
     let path = format!("server/models/Sizes.{extension}");
-    ModelTable::from_files(&[(path, source.to_owned())])
+    let table = ModelTable::from_files(&[(path, source.to_owned())]);
+    assert!(table.is_record("Sizes"), "{extension}: {source}");
+    table
 }
 
 fn whole_widths(names: [&'static str; 8]) -> Vec<Edge> {
@@ -312,7 +315,7 @@ fn languages_with_one_whole_number_of_64_bits_refuse_a_larger_one() {
         ),
         (
             "lua",
-            "---@class Sizes\n---@field count integer\nlocal Sizes = {}\n\nreturn Sizes\n",
+            "---@class Sizes\n---@field count integer\nSizes = {}\n",
         ),
     ] {
         let table = table(extension, source);
@@ -529,4 +532,44 @@ fn a_64_bit_float_takes_every_json_number() {
             assert_eq!(table.check(&sizes(), &value, "body"), Ok(()), "{extension}");
         }
     }
+}
+
+#[test]
+fn a_body_that_is_a_number_or_a_list_of_numbers_keeps_its_width() {
+    let table = ModelTable::default();
+    let byte = NumberLimit::of("rs", "u8");
+    assert_eq!(
+        table.check_limited(&Shape::Integer, byte, &json!(256), "body"),
+        Edge::unsigned("u8", 255).refusal("body")
+    );
+    let list = Shape::List(Box::new(Shape::Integer));
+    let bytes = NumberLimit::of("rs", "Vec<u8>");
+    assert_eq!(
+        table.check_limited(&list, bytes, &json!([1, -1]), "body"),
+        Edge::unsigned("u8", 255).refusal("body[1]")
+    );
+    assert_eq!(
+        table.check_limited(&list, bytes, &json!([0, 255]), "body"),
+        Ok(())
+    );
+}
+
+#[test]
+fn the_written_type_of_a_javascript_parameter_comes_from_its_documentation() {
+    let parameter = RouteParameter {
+        source: ParameterSource::Body,
+        name: String::from("count"),
+        code_name: String::from("count"),
+        type_text: String::from("u8"),
+        shape: Shape::Integer,
+    };
+    let documentation = "* @param {integer} count";
+    assert_eq!(
+        RouteTypes::written_type("js", documentation, &parameter),
+        "integer"
+    );
+    assert_eq!(
+        RouteTypes::written_type("rs", documentation, &parameter),
+        "u8"
+    );
 }

@@ -5,6 +5,7 @@ use crate::cpp_member_kind::CppMemberKind;
 use crate::cpp_source::CppSource;
 use crate::cpp_type_text::CppTypeText;
 use crate::model::{Model, ModelField, Record};
+use crate::number_limit::NumberLimit;
 use crate::shape::Shape;
 use crate::type_text::TypeText;
 use std::path::Path;
@@ -42,12 +43,14 @@ impl CppYonModels {
     }
 
     fn field(member: &CppMember) -> (Option<ModelField>, bool) {
-        let shape = TypeText::shape(CppSource::EXTENSION, &CppTypeText::plain(&member.type_text));
+        let type_text = CppTypeText::plain(&member.type_text);
+        let shape = TypeText::shape(CppSource::EXTENSION, &type_text);
         let readable = shape.is_ok();
         let field = shape.ok().map(|shape| ModelField {
             name: member.name.clone(),
             required: [member.has_initializer, shape.is_optional()] == [false, false],
             shape,
+            limit: NumberLimit::of(CppSource::EXTENSION, &type_text),
         });
         (field, readable)
     }

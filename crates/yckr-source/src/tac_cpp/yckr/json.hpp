@@ -20,12 +20,15 @@ public:
     JsonNode() = default;
     JsonNode(std::nullptr_t) {}
     JsonNode(bool value) : kind(value ? JsonValueKind::True : JsonValueKind::False) {}
-    JsonNode(int value) : kind(JsonValueKind::Number), number(value) {}
-    JsonNode(long value) : kind(JsonValueKind::Number), number(static_cast<double>(value)) {}
-    JsonNode(long long value) : kind(JsonValueKind::Number), number(static_cast<double>(value)) {}
-    JsonNode(unsigned value) : kind(JsonValueKind::Number), number(value) {}
-    JsonNode(unsigned long value) : kind(JsonValueKind::Number), number(static_cast<double>(value)) {}
-    JsonNode(unsigned long long value) : kind(JsonValueKind::Number), number(static_cast<double>(value)) {}
+    JsonNode(int value) : JsonNode(static_cast<long long>(value)) {}
+    JsonNode(long value) : JsonNode(static_cast<long long>(value)) {}
+    JsonNode(long long value)
+        : kind(JsonValueKind::Number), number(static_cast<double>(value)), whole(true), negative(value < 0),
+          size(value < 0 ? 0ULL - static_cast<unsigned long long>(value) : static_cast<unsigned long long>(value)) {}
+    JsonNode(unsigned value) : JsonNode(static_cast<unsigned long long>(value)) {}
+    JsonNode(unsigned long value) : JsonNode(static_cast<unsigned long long>(value)) {}
+    JsonNode(unsigned long long value)
+        : kind(JsonValueKind::Number), number(static_cast<double>(value)), whole(true), size(value) {}
     JsonNode(float value) : kind(JsonValueKind::Number), number(value) {}
     JsonNode(double value) : kind(JsonValueKind::Number), number(value) {}
     JsonNode(const char* value) : kind(JsonValueKind::String), text(value) {}
@@ -114,7 +117,7 @@ public:
     JsonNode deepClone() const { return *this; }
 
     static bool deepEquals(const JsonNode& left, const JsonNode& right) {
-        return left.kind == right.kind && left.number == right.number && left.text == right.text
+        return left.kind == right.kind && sameNumbers(left, right) && left.text == right.text
             && left.keys == right.keys && sameValues(left.values, right.values);
     }
 
@@ -126,11 +129,19 @@ protected:
 private:
     JsonValueKind kind = JsonValueKind::Null;
     double number = 0;
+    bool whole = false;
+    bool negative = false;
+    unsigned long long size = 0;
     std::string text;
     std::vector<std::string> keys;
     std::vector<JsonNode> values;
 
     friend class JsonWriter;
+
+    static bool sameNumbers(const JsonNode& left, const JsonNode& right) {
+        bool bothWhole = left.whole && right.whole;
+        return left.number == right.number && (!bothWhole || left.size == right.size);
+    }
 
     static const JsonNode& missing() {
         static const JsonNode nothing;
@@ -186,14 +197,28 @@ private:
     template <typename T>
     T integerValue() const {
         double value = numberValue();
+        if (whole) {
+            return wholeValue<T>();
+        }
         double lowest = static_cast<double>(std::numeric_limits<T>::lowest());
         double highest = static_cast<double>(std::numeric_limits<T>::max());
         bool exact = std::numeric_limits<T>::digits < std::numeric_limits<double>::digits;
         bool belowTop = exact ? value <= highest : value < highest;
-        if (std::floor(value) != value || value < lowest || !belowTop) {
+        bool aboveBottom = exact || std::is_unsigned_v<T> ? value >= lowest : value > lowest;
+        if (std::floor(value) != value || !aboveBottom || !belowTop) {
             throw JsonException("The JSON number does not fit the integer type.");
         }
         return static_cast<T>(value);
+    }
+
+    template <typename T>
+    T wholeValue() const {
+        unsigned long long most = static_cast<unsigned long long>(std::numeric_limits<T>::max());
+        unsigned long long mostBelowZero = std::is_signed_v<T> ? most + 1 : 0;
+        if (size > (negative ? mostBelowZero : most)) {
+            throw JsonException("The JSON number does not fit the integer type.");
+        }
+        return static_cast<T>(negative ? 0ULL - size : size);
     }
 
 };
@@ -255,7 +280,7 @@ private:
             output += "false";
             return;
         case JsonValueKind::Number:
-            appendNumber(output, node.number);
+            appendNumber(output, node);
             return;
         case JsonValueKind::String:
             appendText(output, node.text);
@@ -296,7 +321,16 @@ private:
         output += '}';
     }
 
-    static void appendNumber(std::string& output, double value) {
+    static void appendNumber(std::string& output, const JsonNode& node) {
+        if (node.whole) {
+            output += node.negative ? "-" : "";
+            output += std::to_string(node.size);
+            return;
+        }
+        appendDecimal(output, node.number);
+    }
+
+    static void appendDecimal(std::string& output, double value) {
         if (!std::isfinite(value)) {
             output += "null";
             return;
@@ -435,7 +469,7 @@ private:
             expectWord("null");
             return JsonNode();
         }
-        return JsonNode(readNumber());
+        return readNumber();
     }
 
     JsonNode readObject(int depth) {
@@ -502,7 +536,7 @@ private:
         return end - start;
     }
 
-    double readNumber() {
+    JsonNode readNumber() {
         std::size_t start = position;
         if (current() == '-') {
             position += 1;
@@ -532,7 +566,23 @@ private:
             position += exponent;
         }
         std::string written(json.substr(start, position - start));
-        return std::strtod(written.c_str(), nullptr);
+        return numberNode(written);
+    }
+
+    static JsonNode numberNode(const std::string& written) {
+        bool negative = written[0] == '-';
+        bool digitsOnly = written.find_first_not_of("0123456789", negative ? 1 : 0) == std::string::npos;
+        errno = 0;
+        unsigned long long size = digitsOnly ? std::strtoull(written.c_str() + (negative ? 1 : 0), nullptr, 10) : 0;
+        bool fits = digitsOnly && errno == 0;
+        if (fits && !negative) {
+            return JsonNode(size);
+        }
+        unsigned long long mostBelowZero = static_cast<unsigned long long>(std::numeric_limits<long long>::max()) + 1;
+        if (fits && size > 0 && size <= mostBelowZero) {
+            return JsonNode(static_cast<long long>(0ULL - size));
+        }
+        return JsonNode(std::strtod(written.c_str(), nullptr));
     }
 
     unsigned readHex() {
