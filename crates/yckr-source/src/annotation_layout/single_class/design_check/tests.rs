@@ -6,6 +6,8 @@ use super::DesignSwitches;
 
 use super::project_words::ProjectWords;
 
+use super::super::processor_time::ProcessorTime;
+
 use std::path::Path;
 
 use yckr_core::test_profile::TestProfile;
@@ -658,7 +660,7 @@ fn the_server_opt_out_leaves_all_client_design_rules_enabled() {
 #[test]
 fn a_huge_single_token_file_is_checked_in_linear_time() {
     let huge = "x".repeat(1_048_577);
-    let started = std::time::Instant::now();
+    let work = ProcessorTime::begin();
     let files = [("client/services/LargeService.js", huge.as_str())];
     let problems = found(1328, &files);
     assert!(problems.is_empty(), "{problems:?}");
@@ -676,10 +678,10 @@ fn a_huge_single_token_file_is_checked_in_linear_time() {
         .time_scale()
         .max(1.0);
     let budget = std::time::Duration::from_secs(10).mul_f64(budget_scale);
+    let used = work.used();
     assert!(
-        started.elapsed() < budget,
-        "{:?} is over the {budget:?} budget",
-        started.elapsed()
+        used < budget,
+        "{used:?} of processor time is over the {budget:?} budget"
     );
 }
 

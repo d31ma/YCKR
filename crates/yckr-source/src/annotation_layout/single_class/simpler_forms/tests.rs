@@ -4,10 +4,8 @@ use super::form_scan::FormScan;
 
 use std::path::Path;
 
-#[cfg(unix)]
-use super::processor_time::ProcessorTime;
+use super::super::processor_time::ProcessorTime;
 
-#[cfg(unix)]
 use yckr_core::test_profile::TestProfile;
 
 fn apply(path: &str, source: &str) -> (Vec<u16>, String) {
@@ -581,7 +579,6 @@ fn boolean_compare_is_suggested_and_applied() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn waiting_uses_no_processor_time() {
     let wait = std::time::Duration::from_millis(200);
@@ -590,7 +587,6 @@ fn waiting_uses_no_processor_time() {
     assert!(work.used() < wait, "{:?}", work.used());
 }
 
-#[cfg(unix)]
 #[test]
 #[allow(clippy::expect_used)]
 fn large_and_odd_sources_are_scanned_quickly() {

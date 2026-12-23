@@ -9,6 +9,8 @@ mod go;
 mod load_time;
 mod shared_class;
 pub(super) use shared_class::SharedClass;
+#[cfg(test)]
+mod processor_time;
 mod ruby;
 pub mod rule_switch;
 pub(super) mod rust_module_exports;

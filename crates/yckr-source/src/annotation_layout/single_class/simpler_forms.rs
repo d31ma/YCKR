@@ -50,8 +50,6 @@ mod size_rule;
 mod total_loop;
 mod total_shape;
 
-#[cfg(all(test, unix))]
-mod processor_time;
 mod receiver_forms;
 mod receiver_scope;
 #[cfg(test)]
