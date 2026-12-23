@@ -55,7 +55,7 @@ You need Git and [rustup](https://rustup.rs). Rustup installs the Rust version t
 git clone --branch develop https://github.com/d31ma/YCKR.git
 cd YCKR
 cargo build --workspace --locked
-cargo run -p yckr --locked -- --version
+cargo run --bin yckr --locked -- --version
 ```
 
 ## Test
