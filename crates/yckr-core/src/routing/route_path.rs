@@ -7,9 +7,16 @@ impl RoutePath {
     pub fn pattern(base: &str, path: &str) -> Result<String, String> {
         Self::check_start(base)?;
         Self::check_start(path)?;
-        let joined = format!("{base}{path}");
+        let joined = Self::joined(base, path);
         Self::check_length(&joined)?;
         Self::pattern_of(&joined)
+    }
+
+    fn joined(base: &str, path: &str) -> String {
+        if [base == "/", path.is_empty()] == [true, false] {
+            return path.to_owned();
+        }
+        format!("{base}{path}")
     }
 
     pub fn template(pattern: &str) -> String {
