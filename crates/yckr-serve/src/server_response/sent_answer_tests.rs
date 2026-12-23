@@ -25,7 +25,8 @@ impl SentAnswer {
         });
         let server = tokio::spawn(async move { axum::serve(listener, routes).await });
         let mut client = TcpStream::connect(address).await.expect("connection");
-        let request = format!("{method} / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+        let request =
+            format!("{method} / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
         client.write_all(request.as_bytes()).await.expect("request");
         let mut text = String::new();
         client.read_to_string(&mut text).await.expect("answer");

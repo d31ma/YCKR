@@ -4,6 +4,10 @@ use super::form_scan::FormScan;
 
 use std::path::Path;
 
+#[cfg(unix)]
+use super::processor_time::ProcessorTime;
+
+#[cfg(unix)]
 use yckr_core::test_profile::TestProfile;
 
 fn apply(path: &str, source: &str) -> (Vec<u16>, String) {
@@ -577,10 +581,20 @@ fn boolean_compare_is_suggested_and_applied() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn waiting_uses_no_processor_time() {
+    let wait = std::time::Duration::from_millis(200);
+    let work = ProcessorTime::begin();
+    std::thread::sleep(wait);
+    assert!(work.used() < wait, "{:?}", work.used());
+}
+
+#[cfg(unix)]
 #[test]
 #[allow(clippy::expect_used)]
 fn large_and_odd_sources_are_scanned_quickly() {
-    let started = std::time::Instant::now();
+    let work = ProcessorTime::begin();
     let mut nested = String::from("export class Shop {\n  run(a) {\n");
     nested.push_str(&"    if (a) {\n".repeat(400));
     nested.push_str(&"    }\n".repeat(400));
@@ -610,10 +624,10 @@ fn large_and_odd_sources_are_scanned_quickly() {
         .time_scale()
         .max(1.0);
     let budget = std::time::Duration::from_secs(5).mul_f64(budget_scale);
+    let used = work.used();
     assert!(
-        started.elapsed() < budget,
-        "{:?} is over the {budget:?} budget",
-        started.elapsed()
+        used < budget,
+        "{used:?} of processor time is over the {budget:?} budget"
     );
 }
 

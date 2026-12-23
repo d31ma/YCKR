@@ -2320,6 +2320,7 @@ dependencies = [
  "cap-std",
  "futures-util",
  "jsonschema",
+ "rustix",
  "serde",
  "serde_json",
  "sha2 0.11.2",
