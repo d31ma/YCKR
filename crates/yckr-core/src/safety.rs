@@ -5,6 +5,7 @@ mod declared_hosts;
 mod environment_allowlist;
 mod eval_call;
 mod eval_check;
+mod go_constants;
 mod host_check;
 mod host_label;
 mod local_host_name;
@@ -33,6 +34,8 @@ mod declared_hosts_tests;
 #[cfg(test)]
 mod environment_allowlist_tests;
 #[cfg(test)]
+mod go_constants_tests;
+#[cfg(test)]
 #[allow(clippy::expect_used)]
 mod host_tests;
 #[cfg(test)]
@@ -56,6 +59,7 @@ pub use crate::safety::declared_hosts::DeclaredHosts;
 pub use crate::safety::environment_allowlist::EnvironmentAllowlist;
 use crate::safety::eval_call::EvalCall;
 pub use crate::safety::eval_check::EvalCheck;
+use crate::safety::go_constants::GoConstants;
 pub use crate::safety::host_check::HostCheck;
 use crate::safety::host_label::HostLabel;
 pub use crate::safety::local_host_name::LocalHostName;
