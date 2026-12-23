@@ -5,7 +5,7 @@ pub struct AliasModels;
 impl AliasModels {
     const VISIBILITY: [&'static str; 6] = [
         "pub ",
-        "pub ",
+        "export ",
         "public ",
         "internal ",
         "private ",
@@ -25,7 +25,7 @@ impl AliasModels {
             .collect()
     }
 
-    fn keyword(extension: &str) -> Option<&'static str> {
+    pub fn keyword(extension: &str) -> Option<&'static str> {
         match extension {
             "rs" => Some("type "),
             "kt" | "swift" => Some("typealias "),
@@ -43,7 +43,7 @@ impl AliasModels {
         Some((name.to_owned(), Model::Alias(shape)))
     }
 
-    fn without_visibility(line: &str) -> &str {
+    pub fn without_visibility(line: &str) -> &str {
         Self::VISIBILITY
             .iter()
             .find_map(|word| line.strip_prefix(word))

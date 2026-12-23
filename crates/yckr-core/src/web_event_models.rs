@@ -668,6 +668,7 @@ impl WebEventModels {
                 name: String::from(*field),
                 shape: shape.clone(),
                 required: true,
+                limit: None,
             });
         }
         (sender, String::from(name), Model::Record(record))

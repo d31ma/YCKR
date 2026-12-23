@@ -42,6 +42,9 @@ mod check_tests;
 mod middleware_tests;
 #[cfg(test)]
 #[allow(clippy::expect_used)]
+mod number_tests;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
 mod policy_tests;
 #[cfg(test)]
 #[allow(clippy::expect_used)]

@@ -3,11 +3,13 @@ use crate::route_types::{Model, Record, Shape, TypeText};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
+mod alias_limits;
 mod alias_models;
 mod ruby;
 mod rust_field;
 mod rust_fields;
 
+pub use alias_limits::AliasLimits;
 pub use rust_field::RustField;
 
 #[cfg(test)]
@@ -162,9 +164,9 @@ impl ModelParser {
                 crate::fsharp_shadow::FsharpShadow::of(source).text(),
             ))
         } else if extension == crate::lua_syntax::EXTENSION {
-            Some(Self::models(
-                "rb",
-                crate::lua_shadow::LuaShadow::joined(source).text(),
+            let shadow = crate::lua_shadow::LuaShadow::joined(source);
+            Some(crate::lua_models::LuaModels::with_number_limits(
+                Self::models("rb", shadow.text()),
             ))
         } else if extension == "hpp" {
             Some(crate::cpp_yon_models::CppYonModels::read(source))
