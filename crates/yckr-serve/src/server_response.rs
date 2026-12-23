@@ -235,6 +235,10 @@ impl ServerResponse {
 
 #[cfg(test)]
 #[allow(clippy::expect_used)]
+mod sent_answer_tests;
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
     use super::*;
     use yckr_contracts::HandlerResponseKind;
