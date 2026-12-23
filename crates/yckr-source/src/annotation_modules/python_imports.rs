@@ -1,4 +1,5 @@
 use super::python_import::PythonImport;
+use super::python_origins::PythonOrigins;
 use std::collections::BTreeMap;
 use std::path::Path;
 use yckr_core::failure::{Failure, diagnostic, source_span};
@@ -47,11 +48,9 @@ impl PythonImports {
 
     pub(super) fn check_joined(path: &Path, code: &str) -> Result<(), Failure> {
         let mut owners = BTreeMap::new();
-        PythonImport::read_all(code)
-            .iter()
-            .filter(|import| import.at_file_level)
-            .flat_map(PythonImport::bindings)
-            .filter(|(name, _)| name != Self::EVERY_NAME)
+        PythonOrigins::read(code)
+            .resolved()
+            .into_iter()
             .find_map(|binding| Self::other_origin(&mut owners, &binding))
             .map_or(Ok(()), |message| Err(Self::failure(path, (0, 0), &message)))
     }
