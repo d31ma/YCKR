@@ -1,4 +1,4 @@
-use crate::safety::{CodeText, QueryArgument, QuerySource as Source, SafetyUtils};
+use crate::safety::{CodeText, GoConstants, QueryArgument, QuerySource as Source, SafetyUtils};
 use std::collections::BTreeSet;
 use std::ops::Range;
 use std::path::Path;
@@ -13,7 +13,7 @@ impl QueryCheck {
     const METHODS: &'static str = "query Query queryRow QueryRow QueryContext execute Execute executeQuery executeUpdate exec Exec ExecContext prepare Prepare prepareStatement ExecuteSqlRaw";
     const DATA_WORDS: &'static str =
         "datasource database db cursor connection conn statement stmt pool";
-    const HELP: &'static str = "Write the query text as one text literal or an UPPER_CASE constant, and pass every value in the parameter list, for example query(\"SELECT id FROM products WHERE name = $1\", [name]). A value joined into the query text lets a caller change the query (SQL injection). Redis keys and values are always parameters (ADR 0068).";
+    const HELP: &'static str = "Write the query text as one text literal or an UPPER_CASE constant (in Go, any const), and pass every value in the parameter list, for example query(\"SELECT id FROM products WHERE name = $1\", [name]). A value joined into the query text lets a caller change the query (SQL injection). Redis keys and values are always parameters (ADR 0068).";
 
     pub fn diagnostics<'a>(files: impl Iterator<Item = (&'a Path, &'a [u8])>) -> Vec<Diagnostic> {
         Self::sources(files)
@@ -165,6 +165,7 @@ impl QueryCheck {
         [
             text.trim().is_empty(),
             QueryArgument::is_safe(source.extension, text, code),
+            GoConstants::new(&source.code).holds(source.extension, argument),
         ]
         .contains(&true)
     }
