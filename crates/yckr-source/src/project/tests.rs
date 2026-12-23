@@ -543,6 +543,30 @@ fn controller_routes_and_pages_are_manifested_canonically() {
 }
 
 #[test]
+fn an_error_file_with_a_reserved_name_is_reported_once() {
+    let root = tempfile::tempdir().expect("project");
+    for (relative, contents) in [
+        (
+            "server/errors/RequestRejected.ts",
+            "export class RequestRejected extends Error {\n}\n",
+        ),
+        (
+            "server/controllers/ObjectsController.ts",
+            "@RequestRoute(\"/objects\")\n@Public\nclass ObjectsController {\n  @GetRoute\n  getObject(): string {\n    return \"a\";\n  }\n}\n",
+        ),
+    ] {
+        write_file(root.path(), relative, contents);
+    }
+    let failure = ProjectDiscovery::discover(root.path()).expect_err("reserved name");
+    let reserved = failure
+        .diagnostics()
+        .iter()
+        .filter(|diagnostic| diagnostic.code.number() == 1310)
+        .count();
+    assert_eq!(reserved, 1, "{failure}");
+}
+
+#[test]
 fn a_rest_variable_is_listed_by_its_plain_name() {
     let root = tempfile::tempdir().expect("project");
     write_file(

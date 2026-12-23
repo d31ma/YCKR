@@ -267,12 +267,22 @@ impl Discovered {
 
     fn checked(self, exports_elements: bool) -> Result<Self, Failure> {
         if !self.diagnostics.is_empty() {
-            Err(Failure::new(self.diagnostics))
+            Err(Failure::new(Self::without_repeats(self.diagnostics)))
         } else if self.views.is_empty() && self.handlers.is_empty() && !exports_elements {
             Err(Self::nothing_found())
         } else {
             Ok(self)
         }
+    }
+
+    fn without_repeats(diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
+        let mut kept = Vec::with_capacity(diagnostics.len());
+        for diagnostic in diagnostics {
+            if !kept.contains(&diagnostic) {
+                kept.push(diagnostic);
+            }
+        }
+        kept
     }
 
     fn not_unicode() -> Diagnostic {
