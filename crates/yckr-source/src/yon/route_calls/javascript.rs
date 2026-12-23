@@ -1,4 +1,5 @@
 use super::RouteCalls;
+use super::javascript_value::JavaScriptValue;
 use crate::yon::built_in_errors::BuiltInErrors;
 use std::fmt::Write as _;
 use yckr_core::plan::{ParameterSource, Plan, Route};
@@ -67,7 +68,7 @@ impl JavaScriptRoutes {
                     "YonHttp.request(request)"
                 }));
             } else {
-                arguments.push(format!("values[{index}]"));
+                arguments.push(JavaScriptValue::argument(route, parameter, index));
             }
         }
         arguments.join(", ")
