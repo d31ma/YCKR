@@ -445,4 +445,18 @@ mod tests {
         let response = ServerResponse::from_handler(answer_with(200, &["text/plain"]));
         assert_eq!(content_types(&response), [b"text/plain"]);
     }
+
+    #[tokio::test]
+    async fn a_not_modified_answer_has_no_body() {
+        for writer in [
+            ServerResponse::from_handler,
+            ServerResponse::from_head_handler,
+            ServerResponse::from_middleware,
+        ] {
+            let response = writer(answer_with(304, &["text/html"]));
+            assert_eq!(response.status(), StatusCode::NOT_MODIFIED);
+            assert_eq!(content_types(&response), [b"text/html"]);
+            assert!(body_of(response).await.is_empty());
+        }
+    }
 }

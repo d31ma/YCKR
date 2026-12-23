@@ -145,3 +145,38 @@ async fn a_not_modified_answer_is_sent_with_the_content_type_of_the_handler() {
         assert_eq!(sent.values(SentAnswer::TYPE), ["text/html"]);
     }
 }
+
+#[tokio::test]
+async fn a_not_modified_answer_is_sent_without_a_length_or_a_body() {
+    for method in ["GET", "HEAD"] {
+        for headers in [&[][..], &[(SentAnswer::LENGTH, "7")]] {
+            for body in ["", "{}"] {
+                let sent = SentAnswer::read(method, answer(304, headers, body)).await;
+                assert!(sent.text.starts_with("HTTP/1.1 304"), "{}", sent.text);
+                assert!(sent.text.ends_with("\r\n\r\n"), "{}", sent.text);
+                assert!(
+                    sent.values(SentAnswer::LENGTH).is_empty(),
+                    "{method} {headers:?} {body}: {}",
+                    sent.text
+                );
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_head_answer_with_a_body_is_sent_with_the_length_of_that_body() {
+    for status in [200, 404] {
+        for declared in ["7", "0", "2"] {
+            let headers = [(SentAnswer::LENGTH, declared)];
+            let get = SentAnswer::read("GET", answer(status, &headers, "{}")).await;
+            let head = SentAnswer::read("HEAD", answer(status, &headers, "{}")).await;
+            assert_eq!(get.values(SentAnswer::LENGTH), ["2"]);
+            assert_eq!(
+                head.values(SentAnswer::LENGTH),
+                ["2"],
+                "{status} {declared}"
+            );
+        }
+    }
+}
