@@ -546,10 +546,14 @@ pub struct TacMember {
     #[serde(default)]
     pub include: Vec<String>,
     pub layout: Option<String>,
+    #[serde(default, rename = "viewportFit")]
+    pub viewport_fit: crate::viewport_fit::ViewportFit,
+    #[serde(default, rename = "nativeViews")]
+    pub native_views: Option<crate::native_views_member::NativeViewsMember>,
 }
 
 impl TacMember {
-    pub const FRAMEWORK_MEMBERS: [&str; 38] = [
+    pub const FRAMEWORK_MEMBERS: [&str; 40] = [
         "origin",
         "application",
         "scripts",
@@ -588,6 +592,8 @@ impl TacMember {
         "media",
         "include",
         "layout",
+        "viewportFit",
+        "nativeViews",
     ];
 }
 

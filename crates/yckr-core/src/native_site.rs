@@ -28,6 +28,8 @@ pub struct SiteSettings {
     pub blob_limits: crate::blob_limits::BlobLimits,
     pub apps: BTreeMap<String, String>,
     pub layout: Option<String>,
+    pub viewport_fit: crate::viewport_fit::ViewportFit,
+    pub native_views: Option<bool>,
 }
 
 impl SiteSettings {
@@ -67,6 +69,7 @@ impl SiteSettings {
         let blob_limits = tac.storage.unwrap_or_default().blob_limits()?;
         let yon = tac.yon.unwrap_or_default();
         validate_sitemap(tac.origin.as_deref(), &tac.sitemap)?;
+        tac.metadata.validate()?;
         let metadata = Self::resolved_metadata(tac.metadata, tac.origin.as_deref());
         Ok(Self {
             scripts: tac.scripts,
@@ -90,6 +93,8 @@ impl SiteSettings {
             blob_limits,
             apps: tac.apps,
             layout: tac.layout,
+            viewport_fit: tac.viewport_fit,
+            native_views: tac.native_views.map(|member| member.enabled),
         })
     }
 
@@ -206,6 +211,12 @@ pub struct PageMetadata {
     pub lang: Option<String>,
     #[serde(default)]
     pub noindex: Option<bool>,
+    #[serde(default)]
+    pub keywords: Vec<String>,
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub languages: BTreeMap<String, String>,
 }
 
 impl PageMetadata {
@@ -227,14 +238,25 @@ impl PageMetadata {
                 .or_else(|| defaults.site_name.clone()),
             lang: self.lang.clone().or_else(|| defaults.lang.clone()),
             noindex: self.noindex.or(defaults.noindex),
+            keywords: self.keywords_or(defaults),
+            author: self.author.clone().or_else(|| defaults.author.clone()),
+            languages: self.languages.clone(),
         }
     }
 
+    fn keywords_or(&self, defaults: &Self) -> Vec<String> {
+        if self.keywords.is_empty() {
+            return defaults.keywords.clone();
+        }
+        self.keywords.clone()
+    }
+
     fn resolve_against(&mut self, origin: &str) {
-        for link in [&mut self.canonical, &mut self.image] {
-            let Some(value) = link.as_mut() else {
-                continue;
-            };
+        let links = [&mut self.canonical, &mut self.image]
+            .into_iter()
+            .flatten()
+            .chain(self.languages.values_mut());
+        for value in links {
             if value.starts_with('/') && !value.starts_with("//") {
                 *value = format!("{origin}{value}");
             }
@@ -265,6 +287,13 @@ impl SiteMetadata {
             return None;
         }
         Some(merged)
+    }
+
+    fn validate(&self) -> Result<(), Failure> {
+        crate::page_languages::PageLanguages::validate_defaults(&self.defaults)?;
+        self.routes.iter().try_for_each(|(route, metadata)| {
+            crate::page_languages::PageLanguages::validate_route(route, metadata)
+        })
     }
 
     fn resolve_against(&mut self, origin: &str) {
