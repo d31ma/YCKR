@@ -120,11 +120,8 @@ fn count_folder_entries(folder: &Path, folders_only: bool) -> usize {
 
 pub fn ensure_runtime() -> Result<PathBuf, Failure> {
     let entry = root()?.join("runtime/native-v1");
-    fs::create_dir_all(&entry).map_err(|error| {
-        cache_failure(format!(
-            "Cannot initialize the Tachyon runtime cache: {error}"
-        ))
-    })?;
+    fs::create_dir_all(&entry)
+        .map_err(|error| cache_failure(format!("Cannot initialize the runtime cache: {error}")))?;
     Ok(entry)
 }
 
