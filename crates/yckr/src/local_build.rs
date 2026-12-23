@@ -25,11 +25,11 @@ impl LocalBuild {
         Ok(())
     }
 
-    pub fn checked(flag: &str, raw: &str) -> Result<PathBuf, String> {
+    pub fn checked(source: &str, raw: &str) -> Result<PathBuf, String> {
         let binary = std::path::absolute(raw)
-            .map_err(|error| format!("{}: --{flag}-path {raw}: {error}", Self::MISSING))?;
-        Self::require_file(flag, raw, &binary)?;
-        Self::require_runnable(flag, &binary)?;
+            .map_err(|error| format!("{}: {source} {raw}: {error}", Self::MISSING))?;
+        Self::require_file(source, raw, &binary)?;
+        Self::require_runnable(source, &binary)?;
         Ok(binary)
     }
 
@@ -38,19 +38,19 @@ impl LocalBuild {
         Ok(EngineChecksum::of_bytes(&bytes))
     }
 
-    fn require_file(flag: &str, raw: &str, binary: &Path) -> Result<(), String> {
+    fn require_file(source: &str, raw: &str, binary: &Path) -> Result<(), String> {
         if binary.is_file() {
             return Ok(());
         }
         Err(format!(
-            "{}: --{flag}-path {raw} is not a file ({}); give the path of a built engine file",
+            "{}: {source} {raw} is not a file ({}); give the path of a built engine file",
             Self::MISSING,
             binary.display()
         ))
     }
 
     #[cfg(unix)]
-    fn require_runnable(flag: &str, binary: &Path) -> Result<(), String> {
+    fn require_runnable(source: &str, binary: &Path) -> Result<(), String> {
         use std::os::unix::fs::PermissionsExt;
         let mode = fs::metadata(binary)
             .map_err(|error| format!("{}: {error}", binary.display()))?
@@ -60,14 +60,14 @@ impl LocalBuild {
             return Ok(());
         }
         Err(format!(
-            "{}: --{flag}-path {} is not executable; run chmod +x on it",
+            "{}: {source} {} is not executable; run chmod +x on it",
             Self::NOT_RUNNABLE,
             binary.display()
         ))
     }
 
     #[cfg(not(unix))]
-    fn require_runnable(_flag: &str, _binary: &Path) -> Result<(), String> {
+    fn require_runnable(_source: &str, _binary: &Path) -> Result<(), String> {
         Ok(())
     }
 }

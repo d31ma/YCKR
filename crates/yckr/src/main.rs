@@ -5,7 +5,8 @@
 //! SHA-256-verifies it from its GitHub release when it is not cached, then runs it
 //! with the remaining arguments. The launcher reads no argument after the first `--`: those
 //! belong to the engine. `--<flag>-path <file>` runs a local build instead: no
-//! version, no pin, no download; the file must exist and be executable. Long-running commands (`--kw serve|dev|preview|start`,
+//! version, no pin, no download; the file must exist and be executable. Without a version, a
+//! pin or that flag, `engines.<engine>` in ~/.yckr/config.json names the local build. Long-running commands (`--kw serve|dev|preview|start`,
 //! `--k serve`) stay supervised by yckr through api/launcher-protocol/v1; every other
 //! command replaces yckr with the engine. `yckr --kw --k start|serve|dev|preview <root>`
 //! starts kyckr, waits for it, then starts kwyckr and supervises both; `test` and `doctor`
@@ -26,6 +27,7 @@ mod engine_start;
 mod engine_version;
 mod launch_arguments;
 mod local_build;
+mod machine_engine;
 mod pin_file;
 mod product_exit;
 mod product_process;
@@ -64,6 +66,7 @@ use engine_start::EngineStart;
 use engine_version::EngineVersion;
 use launch_arguments::LaunchArguments;
 use local_build::LocalBuild;
+use machine_engine::MachineEngine;
 use pin_file::{PinFile, PinSearch};
 use sequential_run::SequentialRun;
 use supervised_product::SupervisedProduct;
@@ -80,6 +83,11 @@ struct Product {
 struct Choice {
     version: String,
     pinned_checksum: Option<String>,
+}
+
+enum Selection {
+    Released(Choice),
+    Local(PathBuf),
 }
 
 const FRONTEND: &Product = &PRODUCTS[0];
@@ -266,16 +274,35 @@ fn prepare(product: &Product, prepared: Prepared) -> Result<SupervisedProduct, (
     )
     .map_err(|e| (2, e))?;
     if let Some(path) = prepared.flag_path.clone() {
-        return prepare_local(product, prepared, &path);
+        let source = format!("--{}-path", product.flag);
+        return prepare_local(product, prepared, &source, &path);
     }
     let machine =
         MachineConfig::load().map_err(|failure| (2, failure.to_string().trim_end().to_owned()))?;
-    let choice = choose_version(product, prepared.flag_version.as_deref()).map_err(|e| (2, e))?;
+    let selection =
+        select(product, prepared.flag_version.as_deref(), &machine).map_err(|e| (2, e))?;
+    match selection {
+        Selection::Released(choice) => prepare_released(product, prepared, choice, &machine),
+        Selection::Local(path) => prepare_local(
+            product,
+            prepared,
+            &MachineEngine::setting(product.engine),
+            &path.to_string_lossy(),
+        ),
+    }
+}
+
+fn prepare_released(
+    product: &Product,
+    prepared: Prepared,
+    choice: Choice,
+    machine: &MachineConfig,
+) -> Result<SupervisedProduct, (u8, String)> {
     let pinned = choice.pinned_checksum.as_deref();
     let release_base = machine.launcher_release_base();
     EngineDownload::require_pin_for_other_host(product.flag, product.engine, pinned, release_base)
         .map_err(|e| (2, e))?;
-    let binary = checked_engine(product, &choice, &machine).map_err(|e| (1, e))?;
+    let binary = checked_engine(product, &choice, machine).map_err(|e| (1, e))?;
     let checksum = recorded_checksum(&binary);
     Ok(SupervisedProduct {
         name: product.engine,
@@ -291,9 +318,10 @@ fn prepare(product: &Product, prepared: Prepared) -> Result<SupervisedProduct, (
 fn prepare_local(
     product: &Product,
     prepared: Prepared,
+    source: &str,
     path: &str,
 ) -> Result<SupervisedProduct, (u8, String)> {
-    let binary = LocalBuild::checked(product.flag, path).map_err(|e| (2, e))?;
+    let binary = LocalBuild::checked(source, path).map_err(|e| (2, e))?;
     let checksum = LocalBuild::checksum(&binary).map_err(|e| (1, e))?;
     Ok(SupervisedProduct {
         name: product.engine,
@@ -321,26 +349,47 @@ fn launcher_only(args: &[String]) -> ExitCode {
     ExitCode::from(2)
 }
 
-fn choose_version(product: &Product, from_flag: Option<&str>) -> Result<Choice, String> {
+fn select(
+    product: &Product,
+    from_flag: Option<&str>,
+    machine: &MachineConfig,
+) -> Result<Selection, String> {
     if let Some(flagged) = from_flag {
-        return Ok(Choice {
+        return Ok(Selection::Released(Choice {
             version: EngineVersion::normalize(flagged)?,
             pinned_checksum: None,
-        });
+        }));
     }
     let search = pin_search(product)?;
     let Some(path) = search.file else {
-        return Err(missing_version(product, None, &search.looked_in));
+        return local_selection(product, machine)
+            .ok_or_else(|| missing_version(product, None, &search.looked_in));
     };
     let pin = PinFile::read(&path, &pin_flags(product))?;
     let Some(version) = pin.version_for(product.flag) else {
-        return Err(missing_version(product, Some(&pin.path), &search.looked_in));
+        return local_selection(product, machine)
+            .ok_or_else(|| missing_version(product, Some(&pin.path), &search.looked_in));
     };
     let platform = EngineName::platform(env::consts::OS, env::consts::ARCH);
-    Ok(Choice {
+    Ok(Selection::Released(Choice {
         version: version.to_owned(),
         pinned_checksum: pin.checksum_for(product.flag, &platform).map(str::to_owned),
-    })
+    }))
+}
+
+fn local_selection(product: &Product, machine: &MachineConfig) -> Option<Selection> {
+    MachineEngine::path(product.engine, machine).map(|path| Selection::Local(path.to_path_buf()))
+}
+
+fn local_build_help(product: &Product) -> String {
+    if ComputerPin::owns(product.flag) {
+        return format!("--{}-path <file>", product.flag);
+    }
+    format!(
+        "--{}-path <file> or {}",
+        product.flag,
+        MachineEngine::setting(product.engine)
+    )
 }
 
 fn missing_version(product: &Product, pin: Option<&Path>, looked_in: &[PathBuf]) -> String {
@@ -362,11 +411,12 @@ fn missing_version(product: &Product, pin: Option<&Path>, looked_in: &[PathBuf])
         },
     );
     format!(
-        "no {} engine version for this start. Give one with --{}-version <version>, or pin it in {} ([engines] {} = \"<version>\"). {found}",
+        "no {} engine version for this start. Give one with --{}-version <version>, or pin it in {} ([engines] {} = \"<version>\"). A local build needs no version: name it with {}. {found}",
         product.repo,
         product.flag,
         pin_name(product),
-        product.flag
+        product.flag,
+        local_build_help(product)
     )
 }
 

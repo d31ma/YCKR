@@ -988,6 +988,92 @@ fn a_local_build_that_cannot_run_is_refused_with_its_code() {
     assert_eq!(sandbox.ran(), "");
 }
 
+fn run_with_machine_engine(sandbox: &Sandbox, engine: &Path, arguments: &[&str]) -> Output {
+    let root = sandbox.root.clone();
+    let mut command = sandbox.command_in(&root, arguments);
+    let settings = serde_json::json!({
+        "format": 1,
+        "launcher": { "engineCacheDir": root.join("cache") },
+        "engines": { "kwyckr": engine },
+    });
+    sandbox.write_machine_settings(&settings.to_string());
+    command.output().expect("run yckr")
+}
+
+#[test]
+fn the_machine_engine_runs_when_no_version_is_given_or_pinned() {
+    let sandbox = local_sandbox("machine-engine");
+    let engine = local_build(&sandbox, "dev", "record ran local $*");
+    let output = run_with_machine_engine(&sandbox, &engine, &["--kw", "bundle", "site"]);
+    let message = text(&output.stderr);
+    assert!(output.status.success(), "{message}");
+    assert_eq!(sandbox.ran(), "local bundle site");
+    assert!(
+        message.starts_with("yckr: running kwyckr LOCAL build (sha256 "),
+        "{message}"
+    );
+}
+
+#[test]
+fn the_machine_engine_runs_when_the_pin_file_does_not_name_the_product() {
+    let sandbox = local_sandbox("machine-other-pin");
+    let engine = local_build(&sandbox, "dev", "record ran local $*");
+    let pin = format!("format = \"1\"\n[engines]\nk = \"{}\"\n", Sandbox::VERSION);
+    sandbox.write_pin(&sandbox.root, &pin);
+    let output = run_with_machine_engine(&sandbox, &engine, &["--kw", "build"]);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(sandbox.ran(), "local build");
+}
+
+#[test]
+fn a_pinned_version_wins_over_the_machine_engine() {
+    let sandbox = Sandbox::new("machine-pinned", "record ran cached $*");
+    let engine = local_build(&sandbox, "dev", "record ran local $*");
+    let pin = format!("format = \"1\"\n[engines]\nkw = \"{}\"\n", Sandbox::VERSION);
+    sandbox.write_pin(&sandbox.root, &pin);
+    let output = run_with_machine_engine(&sandbox, &engine, &["--kw", "build"]);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(sandbox.ran(), "cached build");
+}
+
+#[test]
+fn a_version_flag_wins_over_the_machine_engine() {
+    let sandbox = Sandbox::new("machine-flag", "record ran cached $*");
+    let engine = local_build(&sandbox, "dev", "record ran local $*");
+    let arguments = ["--kw", "--kw-version", Sandbox::VERSION, "build"];
+    let output = run_with_machine_engine(&sandbox, &engine, &arguments);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(sandbox.ran(), "cached build");
+}
+
+#[test]
+fn a_missing_machine_engine_is_refused_with_the_name_of_its_setting() {
+    let sandbox = local_sandbox("machine-missing");
+    let engine = sandbox.root.join("no engine");
+    let output = run_with_machine_engine(&sandbox, &engine, &["--kw", "build"]);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(message.contains("YC1801"), "{message}");
+    assert!(
+        message.contains("engines.kwyckr in ~/.yckr/config.json"),
+        "{message}"
+    );
+    assert!(!message.contains("--kw-path"), "{message}");
+}
+
+#[test]
+fn a_start_without_a_version_names_the_machine_engine_setting() {
+    let sandbox = local_sandbox("machine-help");
+    let root = sandbox.root.clone();
+    let output = sandbox.run_in(&root, &["--kw", "build"]);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        message.contains("engines.kwyckr in ~/.yckr/config.json"),
+        "{message}"
+    );
+}
+
 #[test]
 fn the_path_flag_and_the_version_flag_together_are_refused() {
     let sandbox = local_sandbox("local-both");
