@@ -86,6 +86,10 @@ fn a_tac_member_stays_public_only_when_the_view_or_an_annotation_uses_it() {
     let help = problems[0].help.as_deref().unwrap_or("");
     assert!(help.contains("`_total`"), "{help}");
     assert!(
+        help.contains("a view reads CartService only as `cart`"),
+        "{help}"
+    );
+    assert!(
         help.contains("`tac.visibility.check` in client/manifest.json"),
         "{help}"
     );
