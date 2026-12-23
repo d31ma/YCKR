@@ -63,6 +63,7 @@ pub use yckr_core::stored_state::SigilField;
 mod test_assert;
 mod testing;
 mod unit_table;
+mod unknown_test_annotation;
 pub use unit_table::UnitTable;
 mod validation;
 mod written_field;
@@ -901,7 +902,7 @@ fn reject_foreign_annotation(input: &Input<'_>, at: usize, name: &str) -> Result
             ),
         ));
     }
-    Ok(())
+    unknown_test_annotation::UnknownTestAnnotation::refuse(input, at, name)
 }
 
 fn marker_arguments<'a>(
