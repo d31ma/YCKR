@@ -511,9 +511,13 @@ fn append_managed(
     markers: Vec<Marker>,
     output: &mut Vec<Managed>,
 ) -> Result<(), Failure> {
+    item.injected = markers.iter().any(|marker| marker.name == "needs");
     let managed = markers
         .iter()
-        .any(|marker| managed_role(&marker.name) && accepts_arguments(marker));
+        .filter(|marker| {
+            managed_role(&marker.name) || (request_role(&marker.name) && !item.injected)
+        })
+        .any(accepts_arguments);
     let worker = crate::yon::WorkerRoot::is_root(input.path, &item.name);
     if !managed && !worker {
         return Ok(());
@@ -524,7 +528,6 @@ fn append_managed(
             "Yon permits at most 128 managed providers",
         ));
     }
-    item.injected = markers.iter().any(|marker| marker.name == "needs");
     let mut constructors = markers
         .into_iter()
         .filter(|marker| marker.name == "needsall");
@@ -625,6 +628,10 @@ fn managed_role(name: &str) -> bool {
             | "delegate"
             | "converter"
     )
+}
+
+fn request_role(name: &str) -> bool {
+    matches!(name, "identityprovider" | "errorhandler")
 }
 
 fn class_name<'a>(extension: &str, line: &'a str) -> Option<&'a str> {
@@ -821,6 +828,40 @@ mod tests {
             "{output}"
         );
         assert!(!output.contains("needs"), "{output}");
+    }
+
+    #[test]
+    fn an_identity_provider_and_an_error_handler_get_their_needs_fields() {
+        for role in ["identity_provider", "error_handler"] {
+            let source = format!(
+                "from typing import Annotated\n\n@service\nclass SessionService:\n    pass\n\n@{role}\nclass SessionGuard:\n    session_service: Annotated[SessionService, needs]\n"
+            );
+            let output = prepared("py", &source);
+            assert!(
+                output.contains("@Needs(SessionService)"),
+                "{role}: {output}"
+            );
+            assert!(
+                output.contains("@NeedsAll(\"session_service\")"),
+                "{role}: {output}"
+            );
+        }
+        for role in ["IdentityProvider", "ErrorHandler"] {
+            let source = format!(
+                "@Service\nclass SessionService {{}}\n@{role}\nclass SessionGuard {{\n  @Needs\n  sessionService: SessionService;\n}}\n"
+            );
+            let output = prepared("ts", &source);
+            assert!(
+                output.contains("@Needs(SessionService)"),
+                "{role}: {output}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_identity_provider_with_its_own_needs_stays_as_it_is_written() {
+        let source = "from typing import Annotated\n\n@service\nclass SessionService:\n    pass\n\n@identity_provider\n@needs(SessionService)\nclass SessionGuard:\n    session_service: Annotated[SessionService, needs]\n";
+        assert_eq!(prepared_option("py", source), None);
     }
 
     fn prepared(extension: &str, source: &str) -> String {
