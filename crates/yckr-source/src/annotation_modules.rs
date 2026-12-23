@@ -28,6 +28,11 @@ use helper_callers::HelperCallers;
 use server_test_closure::ServerTestClosure;
 mod module_input;
 mod page_parts;
+mod python_import;
+mod python_imports;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod python_imports_tests;
 pub use page_parts::PageParts;
 mod shared_imports;
 mod test_configuration;
@@ -1302,6 +1307,9 @@ fn read_file(root: &Dir, path: &Path, limit: usize) -> Result<Vec<u8>, Failure> 
 fn validate_imports(path: &Path, source: &str, extension: &str) -> Result<(), Failure> {
     crate::behavior::BehaviorsImport::refuse(path, source)?;
     let masked = masked_source(path, source)?;
+    if extension == "py" {
+        python_imports::PythonImports::check(path, source, &masked)?;
+    }
     if relocates_imports(path, source, &masked, extension) {
         return Err(invalid(
             path,
@@ -1330,7 +1338,7 @@ fn relocates_imports(path: &Path, source: &str, masked: &str, extension: &str) -
         "dart" => dart_relocates_imports(source, masked, &words),
         "lua" => has_any_word(&words, &["require", "dofile", "loadfile"]),
         "rs" => rust_relocates_imports(masked, &words),
-        "py" => python_relocates_imports(source, &words),
+        "py" => has_any_word(&words, &["__import__", "__file__"]),
         "rb" => has_any_word(&words, &["require_relative", "__FILE__", "__dir__"]),
         "go" => false,
         _ => has_any_word(&words, &["package", "namespace"]),
@@ -1398,41 +1406,6 @@ fn rust_relocates_imports(masked: &str, words: &BTreeSet<&str>) -> bool {
         }
     }
     compact.contains("#[path=")
-}
-
-fn python_relocates_imports(source: &str, words: &BTreeSet<&str>) -> bool {
-    if has_any_word(words, &["__import__", "__file__"]) {
-        return true;
-    }
-    for line in source.lines() {
-        let line = line.trim();
-        let is_import = line.starts_with("import ") || line.starts_with("from ");
-        let imports_models = line.starts_with("from models import ") || line == "import models";
-        let imports_typing = line
-            .strip_prefix("from typing import ")
-            .is_some_and(|names| {
-                names.split(',').all(|name| {
-                    matches!(
-                        name.trim(),
-                        "Any" | "Annotated" | "Protocol" | "Final" | "Optional" | "ClassVar"
-                    )
-                })
-            });
-        let allowed = imports_models
-            || imports_typing
-            || matches!(
-                line,
-                "import json"
-                    | "import os"
-                    | "import asyncio"
-                    | "import typing"
-                    | "from typing import Any"
-            );
-        if is_import && !allowed {
-            return true;
-        }
-    }
-    false
 }
 
 fn import_statements(source: &str, masked: &str) -> Vec<Range<usize>> {
@@ -1719,7 +1692,7 @@ fn compose(
     match extension {
         "js" | "ts" => merge_imports(path, modules),
         "php" => compose_php(path, modules),
-        "py" => hoist_python_future(path, &modules.join("\n\n")),
+        "py" => compose_python(path, &modules.join("\n\n")),
         "java" | "groovy" | "kt" | "cs" | "fs" | "swift" | "dart" => {
             hoist_imports(path, &modules.join("\n\n"), extension)
         }
@@ -1787,6 +1760,11 @@ fn php_body(source: &str) -> &str {
     let trimmed = source.trim();
     let body = trimmed.strip_prefix("<?php").unwrap_or(trimmed).trim();
     body.strip_suffix("?>").unwrap_or(body)
+}
+
+fn compose_python(path: &Path, source: &str) -> Result<String, Failure> {
+    python_imports::PythonImports::check_joined(path, &masked_source(path, source)?)?;
+    hoist_python_future(path, source)
 }
 
 fn hoist_python_future(path: &Path, source: &str) -> Result<String, Failure> {
