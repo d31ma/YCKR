@@ -1,5 +1,7 @@
+use crate::check_place::CheckPlace;
 pub use crate::model::{Model, ModelField, Record};
-use crate::plan::{ParameterSource, Route};
+pub use crate::number_limit::NumberLimit;
+use crate::plan::{ParameterSource, Route, RouteParameter};
 pub use crate::shape::Shape;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,6 +20,7 @@ pub use crate::type_text::TypeText;
 pub use crate::web_event_models::WebEventModels;
 pub use crate::web_event_sender::WebEventSender;
 pub use crate::web_event_sources::WebEventSources;
+pub use crate::whole_number_range::WholeNumberRange;
 pub use mapping_models::MappingModels;
 pub use model_files::RustField;
 
@@ -26,6 +29,7 @@ pub struct ModelTable {
     pub models: BTreeMap<String, Model>,
     pub paths: BTreeMap<String, String>,
     pub topics: BTreeSet<String>,
+    pub alias_limits: BTreeMap<String, NumberLimit>,
 }
 
 impl ModelTable {
@@ -56,6 +60,9 @@ impl ModelTable {
             table
                 .topics
                 .extend(crate::topics::Topics::named(source, &declared));
+            table
+                .alias_limits
+                .extend(model_files::AliasLimits::read(language, &blanked));
             for (name, model) in models {
                 table.paths.insert(name.clone(), path.clone());
                 table.models.insert(name, model);
@@ -105,6 +112,8 @@ impl ModelTable {
         let declared: Vec<String> = models.iter().map(|(name, _)| name.clone()).collect();
         self.topics
             .extend(crate::topics::Topics::named(source, &declared));
+        self.alias_limits
+            .extend(model_files::AliasLimits::read("js", source));
         for (name, model) in models {
             self.models.insert(name, model);
         }
@@ -315,17 +324,27 @@ impl ModelTable {
     }
 
     pub fn check(&self, shape: &Shape, value: &Value, path: &str) -> Result<(), String> {
-        self.check_at_depth(shape, value, path, 0)
+        self.check_limited(shape, None, value, path)
+    }
+
+    pub fn check_limited(
+        &self,
+        shape: &Shape,
+        limit: Option<NumberLimit>,
+        value: &Value,
+        path: &str,
+    ) -> Result<(), String> {
+        self.check_at_depth(shape, value, &CheckPlace::root(path, limit))
     }
 
     fn check_at_depth(
         &self,
         shape: &Shape,
         value: &Value,
-        path: &str,
-        depth: usize,
+        place: &CheckPlace,
     ) -> Result<(), String> {
-        if depth > Self::MAX_DEPTH {
+        let path = &place.path;
+        if place.depth > Self::MAX_DEPTH {
             return Err(format!("'{path}' is nested too deeply"));
         }
         let fits = match shape {
@@ -338,46 +357,44 @@ impl ModelTable {
                 return if value.is_null() {
                     Ok(())
                 } else {
-                    self.check_at_depth(inner, value, path, depth + 1)
+                    self.check_at_depth(inner, value, &place.deeper())
                 };
             }
-            Shape::List(item) => return self.check_list(item, value, path, depth),
-            Shape::Model(name) => return self.check_model(name, value, path, depth),
+            Shape::List(item) => return self.check_list(item, value, place),
+            Shape::Model(name) => return self.check_model(name, value, place),
         };
-        if fits {
-            return Ok(());
-        }
-        Err(format!("'{path}' must be {}", shape.plain_name()))
+        Self::expected(shape, value, place, fits).map_or(Ok(()), |expected| {
+            Err(format!("'{path}' must be {expected}"))
+        })
     }
 
-    fn check_list(
-        &self,
-        item: &Shape,
-        value: &Value,
-        path: &str,
-        depth: usize,
-    ) -> Result<(), String> {
+    fn expected(shape: &Shape, value: &Value, place: &CheckPlace, fits: bool) -> Option<String> {
+        place
+            .limit
+            .and_then(|limit| limit.expected(shape, value))
+            .or_else(|| (!fits).then(|| shape.plain_name()))
+    }
+
+    fn check_list(&self, item: &Shape, value: &Value, place: &CheckPlace) -> Result<(), String> {
         let Some(items) = value.as_array() else {
-            return Err(format!("'{path}' must be a list"));
+            return Err(format!("'{}' must be a list", place.path));
         };
         for (index, item_value) in items.iter().enumerate() {
-            self.check_at_depth(item, item_value, &format!("{path}[{index}]"), depth + 1)?;
+            self.check_at_depth(item, item_value, &place.item(index))?;
         }
         Ok(())
     }
 
-    fn check_model(
-        &self,
-        name: &str,
-        value: &Value,
-        path: &str,
-        depth: usize,
-    ) -> Result<(), String> {
+    fn check_model(&self, name: &str, value: &Value, place: &CheckPlace) -> Result<(), String> {
+        let path = &place.path;
         let Some(model) = self.models.get(name) else {
             return Ok(());
         };
         let record = match model {
-            Model::Alias(shape) => return self.check_at_depth(shape, value, path, depth + 1),
+            Model::Alias(shape) => {
+                let limit = self.alias_limits.get(name).copied();
+                return self.check_at_depth(shape, value, &place.alias(limit));
+            }
             Model::Record(record) => record,
         };
         let Some(object) = value.as_object() else {
@@ -389,17 +406,13 @@ impl ModelTable {
             }
         }
         for field in &record.fields {
-            let child = if path.is_empty() {
-                field.name.clone()
-            } else {
-                format!("{path}.{}", field.name)
-            };
+            let child = place.field(field);
             match object.get(&field.name) {
                 Some(field_value) => {
-                    self.check_at_depth(&field.shape, field_value, &child, depth + 1)?;
+                    self.check_at_depth(&field.shape, field_value, &child)?;
                 }
                 None if field.required && !field.shape.is_optional() => {
-                    return Err(format!("'{child}' is required"));
+                    return Err(format!("'{}' is required", child.path));
                 }
                 None => {}
             }
@@ -507,11 +520,7 @@ impl RouteTypes {
             if parameter.source == ParameterSource::Request {
                 continue;
             }
-            let text = if extension == "js" {
-                Self::documented_type(&route.documentation, "@param", &parameter.code_name)
-            } else {
-                parameter.type_text.clone()
-            };
+            let text = Self::written_type(extension, &route.documentation, parameter);
             let shape = Self::shape(extension, models, &text).map_err(|message| {
                 format!(
                     "The parameter '{}' of {}: {message}",
@@ -552,6 +561,17 @@ impl RouteTypes {
                 .map_err(|message| format!("The response for {}: {message}", error.error_type))?;
         }
         Ok(())
+    }
+
+    pub fn written_type(
+        extension: &str,
+        documentation: &str,
+        parameter: &RouteParameter,
+    ) -> String {
+        if extension == "js" {
+            return Self::documented_type(documentation, "@param", &parameter.code_name);
+        }
+        parameter.type_text.clone()
     }
 
     fn shape(extension: &str, models: &ModelTable, text: &str) -> Result<Shape, String> {

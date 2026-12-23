@@ -1,3 +1,4 @@
+use crate::number_limit::NumberLimit;
 use crate::shape::Shape;
 use crate::type_text::TypeText;
 
@@ -6,6 +7,7 @@ pub struct ModelField {
     pub name: String,
     pub shape: Shape,
     pub required: bool,
+    pub limit: Option<NumberLimit>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -26,8 +28,11 @@ impl Record {
     pub fn add(&mut self, extension: &str, name: &str, type_text: &str, required: bool) {
         let shape = TypeText::shape(extension, type_text).ok();
         self.open |= shape.is_none();
-        self.fields
-            .extend(shape.map(|shape| Self::field(name, shape, required)));
+        let limit = NumberLimit::of(extension, type_text);
+        self.fields.extend(shape.map(|shape| ModelField {
+            limit,
+            ..Self::field(name, shape, required)
+        }));
     }
 
     pub fn add_each(
@@ -46,6 +51,7 @@ impl Record {
             name: name.to_owned(),
             shape,
             required,
+            limit: None,
         }
     }
 

@@ -1,9 +1,33 @@
-use crate::model::{ModelField, Record};
+use crate::model::{Model, ModelField, Record};
+use crate::number_limit::NumberLimit;
 use crate::shape::Shape;
+use crate::whole_number_range::WholeNumberRange;
 
 pub struct LuaModels;
 
 impl LuaModels {
+    pub fn with_number_limits(models: Vec<(String, Model)>) -> Vec<(String, Model)> {
+        models
+            .into_iter()
+            .map(|(name, model)| (name, Self::limited_model(model)))
+            .collect()
+    }
+
+    fn limited_model(model: Model) -> Model {
+        match model {
+            Model::Record(record) => Model::Record(Self::limited_record(record)),
+            alias @ Model::Alias(_) => alias,
+        }
+    }
+
+    fn limited_record(mut record: Record) -> Record {
+        let limit = NumberLimit::Whole(WholeNumberRange::signed_64_bits());
+        for field in &mut record.fields {
+            field.limit = Some(limit);
+        }
+        record
+    }
+
     pub fn converters(records: &[(String, Record)]) -> String {
         Self::model_lines(records)
     }
