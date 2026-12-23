@@ -7,6 +7,10 @@ mod dart;
 mod go;
 mod java;
 mod javascript;
+mod javascript_value;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod javascript_value_tests;
 mod kotlin;
 mod php;
 mod python;
