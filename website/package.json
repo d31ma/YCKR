@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The YCKR site at yckr.dev, built with the kwyckr tool on the Vyckr family parts and DuVay.",
+  "description": "The YCKR site at yckr.dev, built with the kwyckr tool on the shared family parts and DuVay.",
   "scripts": {
     "build": "node scripts/build-site.mjs",
     "duvay": "node scripts/build-duvay.mjs",

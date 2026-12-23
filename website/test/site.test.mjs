@@ -10,7 +10,7 @@ const OUTPUT = path.join(WEBSITE, 'dist/web')
 const CLIENT = path.join(WEBSITE, 'client')
 const ROUTES = { home: 'index.html', install: 'install/index.html', commands: 'commands/index.html', config: 'config/index.html', howItFits: 'how-it-fits/index.html', download: 'download/index.html' }
 const PATHS = ['/', '/install', '/commands', '/config', '/how-it-fits', '/download']
-const TITLES = { home: 'YCKR, one command for every Vyckr tool', install: 'Install | YCKR', commands: 'Commands | YCKR', config: 'Config | YCKR', howItFits: 'How it fits | YCKR', download: 'Download | YCKR' }
+const TITLES = { home: 'YCKR, one command for every tool', install: 'Install | YCKR', commands: 'Commands | YCKR', config: 'Config | YCKR', howItFits: 'How it fits | YCKR', download: 'Download | YCKR' }
 const REPOSITORY = 'https://github.com/d31ma/YCKR'
 const FAMILY_HOSTS = ['https://kw.yckr.dev', 'https://k.yckr.dev', 'https://b.yckr.dev']
 const RETIRED_SHARED_NAME = ['d', 'yckr'].join('')
@@ -47,7 +47,7 @@ test('the build writes the six pages', () => {
 })
 
 test('the home page makes the one-command promise', () => {
-  assert.match(visible(ROUTES.home), /One command for every Vyckr tool\./)
+  assert.match(visible(ROUTES.home), /One command for every tool\./)
 })
 
 for (const [name, route] of Object.entries(ROUTES)) {
@@ -122,6 +122,15 @@ test('the repository link appears on every page', () => {
 test('the home page shows the family strip and every page has it in the footer', () => {
   assert.ok(JSON.stringify(plan(ROUTES.home)).includes('"name":"site-family"'))
   for (const route of Object.values(ROUTES)) assert.ok(visible(route).includes('(this site)'), route)
+})
+
+test('the family data has the shared title and names no company', () => {
+  assert.equal(family.title, 'One family of tools')
+  assert.ok(!('company' in family))
+})
+
+test('the footer says the site is part of one family of tools', () => {
+  for (const route of Object.values(ROUTES)) assert.ok(visible(route).includes('Part of one family of tools.'), route)
 })
 
 test('the family data uses the yckr.dev names', () => {

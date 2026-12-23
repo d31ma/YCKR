@@ -1,4 +1,4 @@
-# Vyckr Launcher Protocol v1
+# Launcher Protocol v1
 
 Status: draft spec (2026-11-30). On 2026-12-01 the transport changed from a
 loopback TCP connection to the product's standard input and standard output;

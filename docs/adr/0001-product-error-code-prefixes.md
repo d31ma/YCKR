@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-02
-- Decided by: the President (owner of the Vyckr products), through the hub
+- Decided by: the President (owner of the products), through the hub
 
 ## Context
 

@@ -1,4 +1,4 @@
-# Vyckr Engine Protocol v1
+# Engine Protocol v1
 
 Status: draft spec (2026-11-28). No product uses it yet. KWYCKR, KYCKR and BYCKR
 read it before they build a host or an engine.
