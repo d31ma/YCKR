@@ -159,6 +159,7 @@ impl DeclaredHandler {
         let relative_source = validate_relative_source(relative_source)?;
         let portable = portable(relative_source);
         let contents = validated_source_text(&bytes, &portable)?;
+        let job_reader = needs_job_reader(relative_source, &portable, contents);
         let middleware = is_middleware(relative_source);
         if middleware {
             crate::annotation_layout::validate(relative_source, contents)?;
@@ -202,11 +203,14 @@ impl DeclaredHandler {
             CppYon::middleware(middleware, relative_source, &program, source_root.path())?
         };
         let route_types = route_models(source_root.path(), relative_source, &program, &mut routes)?;
-        let lowered = with_route_converters(lowered, source_root.path(), relative_source, &routes)?;
+        let lowered = lowered.or_else(|| job_reader.then(|| program.clone()));
+        let needs_readers = !routes.is_empty() || job_reader;
+        let lowered =
+            with_model_converters(lowered, source_root.path(), relative_source, needs_readers)?;
         let lowered = lowered
             .map(|source| metadata.without_declarations(relative_source, &source))
             .transpose()?;
-        let codecs = !routes.is_empty()
+        let codecs = needs_readers
             || lowered
                 .as_deref()
                 .is_some_and(|lowered| lowered.contains("__YonEvents"));
@@ -436,17 +440,34 @@ pub fn route_models(
     })
 }
 
-pub fn with_route_converters(
+pub fn needs_job_reader(relative_source: &Path, portable: &str, contents: &str) -> bool {
+    let generated = matches!(
+        lowercase_extension(relative_source).as_str(),
+        "rs" | "dart" | "rb" | "lua"
+    );
+    generated && takes_job_input(relative_source, portable, contents)
+}
+
+pub fn takes_job_input(relative_source: &Path, portable: &str, contents: &str) -> bool {
+    crate::yon::WorkerRoot::is_worker(relative_source)
+        && matches!(crate::job::Job::declared(portable, contents), Ok(Some(_)))
+        && !matches!(
+            crate::job_input::JobInput::declared(portable, contents),
+            Ok(None)
+        )
+}
+
+pub fn with_model_converters(
     lowered: Option<String>,
     root: &Path,
     relative_source: &Path,
-    routes: &[yckr_core::plan::Route],
+    needs_readers: bool,
 ) -> Result<Option<String>, Failure> {
     let Some(program) = lowered else {
         return Ok(None);
     };
     let has_events = program.contains("__YonEvents");
-    if routes.is_empty() && !has_events {
+    if !needs_readers && !has_events {
         return Ok(Some(program));
     }
     let extension = lowercase_extension(relative_source);
@@ -675,4 +696,122 @@ pub fn write_compiler_file(path: &Path, bytes: &[u8], portable: &str) -> Result<
             )
         })?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        DeclaredHandler, OwnedSourceRoot, lower_annotation_entry, server_models, with_models,
+    };
+    use std::path::PathBuf;
+    use std::sync::Arc;
+
+    struct WorkerLanguage {
+        extension: &'static str,
+        model: &'static str,
+        job: &'static str,
+        plain_job: &'static str,
+        reader: &'static str,
+    }
+
+    impl WorkerLanguage {
+        const EVERY: [Self; 4] = [
+            Self {
+                extension: "rs",
+                model: "pub struct Mirror {\n    pub name: String,\n}\n",
+                job: "#[Job({\"mostseconds\":60})]\nstruct Handler {}\nimpl Handler {\n    fn POST(&self, mirror: Mirror) -> Json { Json::Null }\n}\n",
+                plain_job: "#[Job({\"mostseconds\":60})]\nstruct Handler {}\nimpl Handler {\n    fn POST(&self) -> Json { Json::Null }\n}\n",
+                reader: "impl YonRead for Mirror {",
+            },
+            Self {
+                extension: "dart",
+                model: "class Mirror {\n  final String name;\n  Mirror(this.name);\n}\n",
+                job: "@Job({\"mostseconds\":60})\nclass Handler {\n  Object? POST(Mirror mirror) { return null; }\n}\n",
+                plain_job: "@Job({\"mostseconds\":60})\nclass Handler {\n  Object? POST() { return null; }\n}\n",
+                reader: "Mirror __yon_read_Mirror(Object? value)",
+            },
+            Self {
+                extension: "rb",
+                model: "class Mirror\n  # @return [Array<Mirror>]\n  attr_accessor :parts\nend\n",
+                job: "#[Job({\"mostseconds\":60})]\nclass Handler\n  # @param mirror [Mirror]\n  def self.POST(mirror)\n    nil\n  end\nend\n",
+                plain_job: "#[Job({\"mostseconds\":60})]\nclass Handler\n  def self.POST\n    nil\n  end\nend\n",
+                reader: "Mirror => { \"parts\" => [Mirror] }",
+            },
+            Self {
+                extension: "lua",
+                model: "---@class Mirror\nMirror = {\n  ---@type string\n  name = \"\",\n}\n",
+                job: "-- @Job({\"mostseconds\":60})\n---@class Handler\nHandler = {}\n\n---@param mirror Mirror\n---@return nil\nfunction Handler.POST(mirror)\nend\n",
+                plain_job: "-- @Job({\"mostseconds\":60})\n---@class Handler\nHandler = {}\n\n---@return nil\nfunction Handler.POST()\nend\n",
+                reader: "YonModels.field_types[Mirror]",
+            },
+        ];
+
+        fn worker(&self) -> PathBuf {
+            PathBuf::from(format!("server/workers/mirror.{}", self.extension))
+        }
+
+        fn source_root(&self) -> Arc<OwnedSourceRoot> {
+            let root = OwnedSourceRoot::new_project("mirror").expect("source root");
+            let model = PathBuf::from(format!("server/models/Mirror.{}", self.extension));
+            root.stage(&model, self.model.as_bytes(), "mirror")
+                .expect("model");
+            root
+        }
+
+        fn program(&self, source: &str) -> Option<String> {
+            let relative = self.worker();
+            let root = self.source_root();
+            root.stage(&relative, source.as_bytes(), "mirror")
+                .expect("worker");
+            let project = root.path().to_path_buf();
+            DeclaredHandler::declare(project, &relative, source.as_bytes().to_vec(), root)
+                .unwrap_or_else(|failure| panic!("{}: {failure}", self.extension))
+                .lowered()
+                .map(str::to_owned)
+        }
+
+        fn program_without_readers(&self, source: &str) -> Option<String> {
+            let root = self.source_root();
+            let relative = self.worker();
+            let name = relative.to_string_lossy();
+            let (lowered, _, _) =
+                lower_annotation_entry(root.path(), &relative, source, &name, false)
+                    .expect("lowered worker");
+            let models = server_models(root.path(), &relative, true).expect("models");
+            with_models(lowered, source, &models, false)
+        }
+    }
+
+    #[test]
+    fn a_job_worker_with_an_input_holds_the_reader_of_its_model() {
+        let missing: Vec<(&str, Option<String>)> = WorkerLanguage::EVERY
+            .iter()
+            .map(|language| (language.extension, language.program(language.job)))
+            .zip(&WorkerLanguage::EVERY)
+            .filter(|((_, program), language)| {
+                !program
+                    .as_deref()
+                    .is_some_and(|text| text.contains(language.reader))
+            })
+            .map(|(found, _)| found)
+            .collect();
+        assert!(missing.is_empty(), "{missing:#?}");
+    }
+
+    #[test]
+    fn a_job_worker_without_an_input_keeps_its_program() {
+        for language in WorkerLanguage::EVERY {
+            let program = language.program(language.plain_job);
+            let before = language.program_without_readers(language.plain_job);
+            assert_eq!(program, before, "{}", language.extension);
+        }
+    }
+
+    #[test]
+    fn a_worker_that_is_no_job_keeps_its_program() {
+        let language = &WorkerLanguage::EVERY[0];
+        let source = language.job.replace("#[Job({\"mostseconds\":60})]\n", "");
+        let program = language.program(&source);
+        assert_eq!(program, language.program_without_readers(&source));
+    }
 }
