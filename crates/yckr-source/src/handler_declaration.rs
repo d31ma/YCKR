@@ -703,6 +703,7 @@ mod tests {
     use super::{
         DeclaredHandler, OwnedSourceRoot, lower_annotation_entry, server_models, with_models,
     };
+    use crate::Failure;
     use std::path::PathBuf;
     use std::sync::Arc;
 
@@ -750,35 +751,30 @@ mod tests {
             PathBuf::from(format!("server/workers/mirror.{}", self.extension))
         }
 
-        fn source_root(&self) -> Arc<OwnedSourceRoot> {
-            let root = OwnedSourceRoot::new_project("mirror").expect("source root");
+        fn source_root(&self) -> Result<Arc<OwnedSourceRoot>, Failure> {
+            let root = OwnedSourceRoot::new_project("mirror")?;
             let model = PathBuf::from(format!("server/models/Mirror.{}", self.extension));
-            root.stage(&model, self.model.as_bytes(), "mirror")
-                .expect("model");
-            root
+            root.stage(&model, self.model.as_bytes(), "mirror")?;
+            Ok(root)
         }
 
-        fn program(&self, source: &str) -> Option<String> {
+        fn program(&self, source: &str) -> Result<Option<String>, Failure> {
             let relative = self.worker();
-            let root = self.source_root();
-            root.stage(&relative, source.as_bytes(), "mirror")
-                .expect("worker");
+            let root = self.source_root()?;
+            root.stage(&relative, source.as_bytes(), "mirror")?;
             let project = root.path().to_path_buf();
             DeclaredHandler::declare(project, &relative, source.as_bytes().to_vec(), root)
-                .unwrap_or_else(|failure| panic!("{}: {failure}", self.extension))
-                .lowered()
-                .map(str::to_owned)
+                .map(|declared| declared.lowered().map(str::to_owned))
         }
 
-        fn program_without_readers(&self, source: &str) -> Option<String> {
-            let root = self.source_root();
+        fn program_without_readers(&self, source: &str) -> Result<Option<String>, Failure> {
+            let root = self.source_root()?;
             let relative = self.worker();
             let name = relative.to_string_lossy();
             let (lowered, _, _) =
-                lower_annotation_entry(root.path(), &relative, source, &name, false)
-                    .expect("lowered worker");
-            let models = server_models(root.path(), &relative, true).expect("models");
-            with_models(lowered, source, &models, false)
+                lower_annotation_entry(root.path(), &relative, source, &name, false)?;
+            let models = server_models(root.path(), &relative, true)?;
+            Ok(with_models(lowered, source, &models, false))
         }
     }
 
@@ -786,7 +782,12 @@ mod tests {
     fn a_job_worker_with_an_input_holds_the_reader_of_its_model() {
         let missing: Vec<(&str, Option<String>)> = WorkerLanguage::EVERY
             .iter()
-            .map(|language| (language.extension, language.program(language.job)))
+            .map(|language| {
+                (
+                    language.extension,
+                    language.program(language.job).expect(language.extension),
+                )
+            })
             .zip(&WorkerLanguage::EVERY)
             .filter(|((_, program), language)| {
                 !program
@@ -801,8 +802,12 @@ mod tests {
     #[test]
     fn a_job_worker_without_an_input_keeps_its_program() {
         for language in WorkerLanguage::EVERY {
-            let program = language.program(language.plain_job);
-            let before = language.program_without_readers(language.plain_job);
+            let program = language
+                .program(language.plain_job)
+                .expect(language.extension);
+            let before = language
+                .program_without_readers(language.plain_job)
+                .expect(language.extension);
             assert_eq!(program, before, "{}", language.extension);
         }
     }
@@ -811,7 +816,10 @@ mod tests {
     fn a_worker_that_is_no_job_keeps_its_program() {
         let language = &WorkerLanguage::EVERY[0];
         let source = language.job.replace("#[Job({\"mostseconds\":60})]\n", "");
-        let program = language.program(&source);
-        assert_eq!(program, language.program_without_readers(&source));
+        let program = language.program(&source).expect("program");
+        let before = language
+            .program_without_readers(&source)
+            .expect("program before");
+        assert_eq!(program, before);
     }
 }
