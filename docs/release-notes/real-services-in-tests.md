@@ -15,3 +15,5 @@
 - A Python name that a model file only passes on, such as `datetime` in `from models import datetime`, has the meaning
   of its first import (`YC2101`). It no longer clashes with `from datetime import datetime`. A model class still
   clashes with a library name, such as a model `Counter` and `from collections import Counter`.
+- A signed-in route without a usable identity provider (`YC1323`): when the `@IdentityProvider` class exists but has an
+  error, the message names its file. It no longer says that the project has no such class.

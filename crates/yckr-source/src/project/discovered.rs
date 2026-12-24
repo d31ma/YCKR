@@ -244,8 +244,9 @@ impl Discovered {
             .discover_handler(&file.relative, file.bytes.clone())
             .map_err(|failure| self.diagnostics.extend_from_slice(failure.diagnostics()))
             .ok();
-        if let Some(source) = source {
-            self.access.add_identity(source, file.portable());
+        match source {
+            Some(source) => self.access.add_identity(source, file.portable()),
+            None => self.access.add_refused_identity(file.portable()),
         }
     }
 

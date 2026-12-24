@@ -759,6 +759,29 @@ fn a_signed_in_route_without_an_identity_provider_is_refused() {
 }
 
 #[test]
+fn an_identity_provider_with_an_error_is_named_as_the_cause() {
+    let root = AccessProject::guarded();
+    write_file(
+        root.path(),
+        AccessProject::IDENTITY,
+        AccessProject::IDENTITY_SOURCE.replace("identify(", "findUser("),
+    );
+    let refusal = discovery_error(root.path());
+    assert!(
+        refusal.contains("exactly one method named identify"),
+        "{refusal}"
+    );
+    assert!(refusal.contains("YC1323"), "{refusal}");
+    assert!(
+        refusal.contains(
+            "the @IdentityProvider class in 'server/controllers/AppIdentityProvider.js' has an error"
+        ),
+        "{refusal}"
+    );
+    assert!(!refusal.contains("no @IdentityProvider class"), "{refusal}");
+}
+
+#[test]
 fn an_unknown_role_type_is_refused() {
     let root = AccessProject::guarded();
     fs::remove_file(root.path().join(AccessProject::ROLE_ADMIN)).expect("remove role");
