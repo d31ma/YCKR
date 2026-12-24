@@ -15,6 +15,7 @@ mod csharp_test_helpers;
 pub mod go_shared_code;
 mod helper_callers;
 mod python_origins;
+mod python_project_imports;
 mod reached_utilities;
 mod reached_utility;
 pub mod script_import;
@@ -428,6 +429,7 @@ impl Module {
             environment: "tac",
         };
         let (modules, _) = read_modules(&root, input, &mut converters, &utilities)?;
+        Self::check_python_names(snapshot_root, entry, &captured, &modules)?;
         refuse_tac_helpers(&modules, extension, "tac")?;
         let mut units = vec![(entry.to_path_buf(), captured)];
         units.extend(
@@ -472,6 +474,7 @@ impl Module {
         let entry = entry.strip_prefix(snapshot_root).unwrap_or(entry);
         Self::assembled_parts(snapshot_root, entry, source, environment, native_services)?
             .map(|(source, modules)| {
+                Self::check_python_names(snapshot_root, entry, &source, &modules)?;
                 Self::composed(
                     entry,
                     environment,
@@ -479,6 +482,17 @@ impl Module {
                 )
             })
             .transpose()
+    }
+
+    fn check_python_names(
+        snapshot_root: &Path,
+        entry: &Path,
+        source: &str,
+        modules: &[Self],
+    ) -> Result<(), Failure> {
+        let sources = modules.iter().map(|module| module.source.as_str());
+        let joined = sources.chain(modules.first().map(|_| source));
+        python_project_imports::PythonProjectImports::check(snapshot_root, entry, joined)
     }
 
     fn composed(

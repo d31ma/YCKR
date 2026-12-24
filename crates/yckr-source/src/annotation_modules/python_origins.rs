@@ -1,4 +1,5 @@
 use super::python_import::PythonImport;
+use std::collections::BTreeSet;
 
 pub(super) struct PythonOrigins<'a> {
     code: &'a str,
@@ -25,6 +26,38 @@ impl<'a> PythonOrigins<'a> {
             .iter()
             .filter_map(|(name, origin)| Some((name.clone(), self.origin(origin)?)))
             .collect()
+    }
+
+    pub(super) fn written(&self) -> Vec<(String, String)> {
+        self.bindings.clone()
+    }
+
+    pub(super) fn followed_into(&self, models: &PythonOrigins<'_>) -> Vec<(String, String)> {
+        self.bindings
+            .iter()
+            .map(|(name, origin)| (name.clone(), models.first_import(origin)))
+            .collect()
+    }
+
+    fn first_import(&self, origin: &str) -> String {
+        origin
+            .strip_prefix(Self::MODEL)
+            .filter(|name| !self.declares(name))
+            .and_then(|name| self.only_import(name))
+            .unwrap_or_else(|| origin.to_owned())
+    }
+
+    fn only_import(&self, name: &str) -> Option<String> {
+        let origins: BTreeSet<&String> = self
+            .bindings
+            .iter()
+            .filter(|(bound, origin)| bound == name && !origin.starts_with(Self::MODEL))
+            .map(|(_, origin)| origin)
+            .collect();
+        origins
+            .first()
+            .filter(|_| origins.len() == 1)
+            .map(|origin| (*origin).clone())
     }
 
     fn origin(&self, origin: &str) -> Option<String> {

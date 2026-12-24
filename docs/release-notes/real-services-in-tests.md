@@ -13,4 +13,5 @@
 - The check for repeated code (`YC1315`) compares the values in a table of plain values, such as a file of translated
   words. Two languages with the same shape are no longer duplicates. A copied table still is.
 - A Python name that a model file only passes on, such as `datetime` in `from models import datetime`, has the meaning
-  of its first import (`YC2101`). It no longer clashes with `from datetime import datetime`.
+  of its first import (`YC2101`). It no longer clashes with `from datetime import datetime`. A model class still
+  clashes with a library name, such as a model `Counter` and `from collections import Counter`.

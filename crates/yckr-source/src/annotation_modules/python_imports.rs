@@ -47,9 +47,15 @@ impl PythonImports {
     }
 
     pub(super) fn check_joined(path: &Path, code: &str) -> Result<(), Failure> {
+        Self::check_bindings(path, PythonOrigins::read(code).resolved())
+    }
+
+    pub(super) fn check_bindings(
+        path: &Path,
+        bindings: Vec<(String, String)>,
+    ) -> Result<(), Failure> {
         let mut owners = BTreeMap::new();
-        PythonOrigins::read(code)
-            .resolved()
+        bindings
             .into_iter()
             .find_map(|binding| Self::other_origin(&mut owners, &binding))
             .map_or(Ok(()), |message| Err(Self::failure(path, (0, 0), &message)))
