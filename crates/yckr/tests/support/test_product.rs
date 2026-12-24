@@ -279,10 +279,10 @@ impl TestProduct {
 
     fn after_ready(&self) {
         self.send(&Self::event("starting", None));
+        self.record("order", &format!("{} ready", self.name));
         self.send(&Self::event("ready", Some(&self.address())));
         self.record("ready", "");
         self.record(&format!("ready-{}", self.name), "");
-        self.record("order", &format!("{} ready", self.name));
         if self.base_mode() == "long-line" {
             self.send_text(&"x".repeat(Self::LONG_LINE_BYTES));
         }
