@@ -16,6 +16,10 @@ mod php;
 mod python;
 mod ruby;
 mod rust;
+mod rust_result;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod rust_result_tests;
 
 pub struct RouteCalls;
 

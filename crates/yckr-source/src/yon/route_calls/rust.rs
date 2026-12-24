@@ -1,6 +1,7 @@
 use super::RouteCalls;
+use super::rust_result::RustResult;
 use crate::yon::built_in_errors::BuiltInErrors;
-use crate::yon::error_calls::{ErrorCalls, rust::RustErrors};
+use crate::yon::error_calls::ErrorCalls;
 use std::fmt::Write as _;
 use yckr_core::plan::{ParameterSource, Plan, Route};
 
@@ -14,7 +15,6 @@ impl RustRoutes {
     pub(super) fn functions(plan: &Plan) -> Result<String, String> {
         let mut output = String::new();
         let parameters = ErrorCalls::parameters(plan, "rs");
-        let error_arguments = ErrorCalls::arguments(plan, "rs");
         for verb in RouteCalls::verbs(plan) {
             let _ = write!(
                 output,
@@ -35,17 +35,9 @@ impl RustRoutes {
                     );
                     continue;
                 }
-                if let Some(error_type) =
-                    RustErrors::result_error(&route.returns).filter(|_| !plan.errors.is_empty())
-                {
-                    let reference = RustErrors::reference(&error_type);
-                    let _ = writeln!(
-                        output,
-                        "        {} => match controller.{}({}) {{ Ok(value) => yon_response(value), Err(error) => __yon_handle_error__({reference}, request{error_arguments}) }},",
-                        RouteCalls::pattern(route),
-                        route.method,
-                        Self::arguments(route)
-                    );
+                if RustResult::returned_by(route) {
+                    let call = format!("controller.{}({})", route.method, Self::arguments(route));
+                    output.push_str(&RustResult::arm(plan, route, &call));
                     continue;
                 }
                 let _ = writeln!(
@@ -58,6 +50,7 @@ impl RustRoutes {
             }
             output.push_str("        _ => __YonAnswer::json(\"{\\\"error\\\":\\\"No controller method answers this route.\\\"}\").status(500),\n    }\n}\n");
         }
+        output.push_str(&RustResult::support(plan));
         Ok(output)
     }
 
