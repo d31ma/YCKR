@@ -11,6 +11,8 @@ impl WorkerJobCheck {
 
     const GO_FORMS: &'static str = " In Go, POST returns Model, *Model, (Model, error) or (*Model, error). A nil model or an error starts no job.";
 
+    const RUST_FORMS: &'static str = " In Rust, POST returns Model, Option<Model>, Result<Model, E> or Result<Option<Model>, E>. None or an error starts no job.";
+
     pub(super) fn check(
         workers: &[ScheduledWorker],
         jobs: &[DeclaredJob],
@@ -59,7 +61,8 @@ impl WorkerJobCheck {
     fn help(path: &str) -> String {
         let language = path.rsplit_once('.').map_or("", |(_, extension)| extension);
         let go_forms = ["", Self::GO_FORMS][usize::from(OptionalType::is_go(language))];
-        format!("{}{go_forms}", Self::HELP)
+        let rust_forms = ["", Self::RUST_FORMS][usize::from(OptionalType::is_rust(language))];
+        format!("{}{go_forms}{rust_forms}", Self::HELP)
     }
 
     fn refused(path: &str, message: String) -> Diagnostic {
@@ -69,5 +72,84 @@ impl WorkerJobCheck {
             Some(Self::help(path)),
             None,
         )
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod tests {
+    use crate::project::ProjectDiscovery;
+    use std::fs;
+
+    struct RustStarter;
+
+    impl RustStarter {
+        const FILES: [(&str, &str); 4] = [
+            ("client/pages/tac.html", "<main>Page</main>"),
+            (
+                "server/models/Mirror.rs",
+                "pub struct Mirror {\n    pub name: String,\n}\n",
+            ),
+            (
+                "server/models/Order.rs",
+                "pub struct Order {\n    pub count: i64,\n}\n",
+            ),
+            (
+                "server/workers/mirror.rs",
+                "#[Job({\"mostseconds\":60})]\nstruct Handler {}\nimpl Handler {\n    fn POST(mirror: Mirror) {}\n}\n",
+            ),
+        ];
+        const STARTER: &str = "server/workers/beat.rs";
+        const FORMS: &str = "In Rust, POST returns Model, Option<Model>, Result<Model, E> or Result<Option<Model>, E>";
+
+        fn jobs(returns: &str) -> Result<usize, String> {
+            let root = tempfile::tempdir().expect("project");
+            let starter = format!(
+                "#[Schedule({{\"fixedDelaySeconds\":30}})]\nstruct Handler {{}}\nimpl Handler {{\n    #[StartsJob(\"mirror\")]\n    fn POST() -> {returns} {{ panic!(\"not run\") }}\n}}\n"
+            );
+            let files = Self::FILES
+                .into_iter()
+                .chain([(Self::STARTER, starter.as_str())]);
+            for (relative, text) in files {
+                let path = root.path().join(relative);
+                fs::create_dir_all(path.parent().expect("parent")).expect("folder");
+                fs::write(path, text).expect("source");
+            }
+            ProjectDiscovery::discover(root.path())
+                .map(|project| project.jobs().len())
+                .map_err(|failure| failure.to_string())
+        }
+    }
+
+    #[test]
+    fn a_rust_scheduled_worker_may_return_the_job_input_and_an_error() {
+        for returns in [
+            "Mirror",
+            "Option<Mirror>",
+            "Result<Mirror, DiskFull>",
+            "Result<Option<Mirror>, DiskFull>",
+            "std::result::Result<Option<Mirror>, DiskFull>",
+            "Result<\n    Mirror,\n    DiskFull,\n>",
+        ] {
+            assert_eq!(RustStarter::jobs(returns), Ok(1), "{returns}");
+        }
+    }
+
+    #[test]
+    fn a_rust_scheduled_worker_with_another_form_is_refused_with_the_rust_forms() {
+        for returns in [
+            "Order",
+            "Result<Order, DiskFull>",
+            "Result<Vec<Mirror>, DiskFull>",
+        ] {
+            let rendered = RustStarter::jobs(returns).expect_err(returns);
+            assert!(rendered.contains("YC1505"), "{returns}: {rendered}");
+            assert!(rendered.contains("takes a Mirror"), "{returns}: {rendered}");
+            assert!(
+                rendered.contains(RustStarter::FORMS),
+                "{returns}: {rendered}"
+            );
+            assert!(!rendered.contains("In Go"), "{returns}: {rendered}");
+        }
     }
 }
