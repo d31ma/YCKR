@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 pub struct RustErrors;
 
 impl RustErrors {
+    pub const UNHANDLED_FAILURE: &'static str = "fn __yon_error_failure__() -> __YonAnswer {\n    __YonAnswer::json(\"{\\\"error\\\":\\\"Yon controller execution failed.\\\"}\").status(500).unhandled()\n}\n";
     const BEHAVIOR_FAILURE: &'static str = "impl YonFailure for BehaviorError {";
     const UNHANDLED_BEHAVIOR_ERROR: &'static str = "    if let Some(error) = error.downcast_ref::<BehaviorError>() {\n        return __YonAnswer::failed(error);\n    }\n";
 
@@ -16,14 +17,6 @@ impl RustErrors {
         yckr_core::go_source::split_top_level(inside, b',')
             .get(1)
             .map(|value| (*value).to_owned())
-    }
-
-    pub fn reference(error_type: &str) -> &'static str {
-        if error_type.starts_with("Box<dyn") || error_type.starts_with("std::boxed::Box<dyn") {
-            "error.as_ref()"
-        } else {
-            "&error"
-        }
     }
 
     pub(super) fn functions(plan: &Plan, stripped: &str) -> String {
@@ -66,7 +59,8 @@ impl RustErrors {
         if stripped.contains(Self::BEHAVIOR_FAILURE) {
             source.push_str(Self::UNHANDLED_BEHAVIOR_ERROR);
         }
-        source.push_str("    __yon_error_failure__()\n}\nfn __yon_error_failure__() -> __YonAnswer {\n    __YonAnswer::json(\"{\\\"error\\\":\\\"Yon controller execution failed.\\\"}\").status(500).unhandled()\n}\n");
+        source.push_str("    __yon_error_failure__()\n}\n");
+        source.push_str(Self::UNHANDLED_FAILURE);
         source
     }
 }
