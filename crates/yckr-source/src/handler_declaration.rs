@@ -160,6 +160,9 @@ impl DeclaredHandler {
         let portable = portable(relative_source);
         let contents = validated_source_text(&bytes, &portable)?;
         let job_reader = needs_job_reader(relative_source, &portable, contents);
+        let job_input = job_reader
+            .then(|| job_input_function(relative_source, &portable, contents))
+            .flatten();
         let middleware = is_middleware(relative_source);
         if middleware {
             crate::annotation_layout::validate(relative_source, contents)?;
@@ -207,6 +210,7 @@ impl DeclaredHandler {
         let needs_readers = !routes.is_empty() || job_reader;
         let lowered =
             with_model_converters(lowered, source_root.path(), relative_source, needs_readers)?;
+        let lowered = with_job_input(lowered, job_input.as_deref());
         let lowered = lowered
             .map(|source| metadata.without_declarations(relative_source, &source))
             .transpose()?;
@@ -455,6 +459,27 @@ pub fn takes_job_input(relative_source: &Path, portable: &str, contents: &str) -
             crate::job_input::JobInput::declared(portable, contents),
             Ok(None)
         )
+}
+
+pub fn job_input_function(
+    relative_source: &Path,
+    portable: &str,
+    contents: &str,
+) -> Option<String> {
+    let written = crate::job_input::JobInput::declared(portable, contents)
+        .ok()
+        .flatten()?;
+    match lowercase_extension(relative_source).as_str() {
+        "rb" => Some(crate::yon::route_calls::RouteCalls::ruby_job_input(
+            &written,
+        )),
+        "lua" => Some(crate::lua_source::LuaSource::job_input(&written)),
+        _ => None,
+    }
+}
+
+pub fn with_job_input(lowered: Option<String>, function: Option<&str>) -> Option<String> {
+    lowered.map(|program| program + function.unwrap_or_default())
 }
 
 pub fn with_model_converters(
@@ -748,6 +773,19 @@ mod tests {
             },
         ];
 
+        const RUBY: usize = 2;
+        const LUA: usize = 3;
+        const INPUT_FUNCTIONS: [(usize, &'static str); 2] = [
+            (
+                Self::RUBY,
+                "module YonGenerated\n  def self.job_input(value)\n    YonModels.read(Mirror, value, YonGenerated.field_types)\n  end\nend\n",
+            ),
+            (
+                Self::LUA,
+                "YonGenerated = YonGenerated or {}\n\nfunction YonGenerated.job_input(value)\n  return YonModels.read({ model = Mirror }, value)\nend\n",
+            ),
+        ];
+
         fn worker(&self) -> PathBuf {
             PathBuf::from(format!("server/workers/mirror.{}", self.extension))
         }
@@ -798,6 +836,36 @@ mod tests {
             .map(|(found, _)| found)
             .collect();
         assert!(missing.is_empty(), "{missing:#?}");
+    }
+
+    #[test]
+    fn a_ruby_or_lua_job_worker_holds_one_function_that_reads_its_input() {
+        for (language, function) in WorkerLanguage::INPUT_FUNCTIONS {
+            let language = &WorkerLanguage::EVERY[language];
+            let program = language
+                .program(language.job)
+                .expect(language.extension)
+                .expect(language.extension);
+            assert_eq!(program.matches("job_input").count(), 1, "{program}");
+            assert!(program.contains(function), "{program}");
+        }
+    }
+
+    #[test]
+    fn a_lua_job_input_becomes_its_model() {
+        let language = &WorkerLanguage::EVERY[WorkerLanguage::LUA];
+        let program = language
+            .program(language.job)
+            .expect("program")
+            .expect("lowered");
+        let Some(printed) = crate::lua_source::LuaProgram::printed(&[
+            include_str!("lua_source/lua_json.lua"),
+            &program,
+            "local mirror = YonGenerated.job_input({ name = \"photos\" })\nprint(getmetatable(mirror) == Mirror, mirror.name)\n",
+        ]) else {
+            return;
+        };
+        assert!(printed.contains("true\tphotos"), "{printed}");
     }
 
     #[test]

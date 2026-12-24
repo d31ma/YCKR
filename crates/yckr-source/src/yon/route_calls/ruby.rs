@@ -59,18 +59,22 @@ impl RubyRoutes {
                 continue;
             }
             let value = format!("values[{index}]");
-            let descriptor = TypeText::shape("rb", &parameter.type_text)
-                .ok()
-                .and_then(|shape| Self::descriptor(&shape));
-            match descriptor {
-                Some(descriptor) => arguments.push(format!(
-                    "YonModels.read({descriptor}, {value}, YonGenerated.field_types)"
-                )),
-                None => arguments.push(value),
-            }
+            arguments.push(Self::read(&parameter.type_text, &value));
         }
         arguments.push(String::from("&events"));
         arguments.join(", ")
+    }
+
+    fn read(type_text: &str, value: &str) -> String {
+        TypeText::shape("rb", type_text)
+            .ok()
+            .and_then(|shape| Self::descriptor(&shape))
+            .map_or_else(
+                || value.to_owned(),
+                |descriptor| {
+                    format!("YonModels.read({descriptor}, {value}, YonGenerated.field_types)")
+                },
+            )
     }
 
     pub(super) fn descriptor(shape: &Shape) -> Option<String> {
@@ -80,5 +84,14 @@ impl RubyRoutes {
             Shape::Optional(inner) => Self::descriptor(inner),
             _ => None,
         }
+    }
+}
+
+impl RouteCalls {
+    pub fn ruby_job_input(type_text: &str) -> String {
+        format!(
+            "module YonGenerated\n  def self.job_input(value)\n    {}\n  end\nend\n",
+            RubyRoutes::read(type_text, "value")
+        )
     }
 }

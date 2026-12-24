@@ -1,10 +1,11 @@
-use super::{LuaEvents, LuaModels};
+use super::{LuaEvents, LuaModels, LuaSource};
 use crate::route_types::TypeText;
 use crate::yon::built_in_error::BuiltInError;
 use crate::yon::built_in_errors::BuiltInErrors;
 use crate::yon::route_calls::RouteCalls;
 use std::fmt::Write as _;
 use yckr_core::event_module::EventModule;
+use yckr_core::lua_types::LuaTypes;
 use yckr_core::plan::{ErrorMethod, ParameterSource, Plan, Provider, Route, RouteParameter, Scope};
 
 pub(super) struct LuaLowering<'p> {
@@ -279,5 +280,14 @@ impl<'p> LuaLowering<'p> {
                     )
                 })
             })
+    }
+}
+
+impl LuaSource {
+    pub fn job_input(type_text: &str) -> String {
+        format!(
+            "YonGenerated = YonGenerated or {{}}\n\nfunction YonGenerated.job_input(value)\n  return {}\nend\n",
+            LuaLowering::read(&LuaTypes::yard(type_text), "value")
+        )
     }
 }

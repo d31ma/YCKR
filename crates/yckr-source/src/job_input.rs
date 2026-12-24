@@ -1,4 +1,5 @@
 use crate::Failure;
+use crate::job_input_type::JobInputType;
 use yckr_core::failure::{diagnostic, source_span};
 
 pub struct JobInput;
@@ -11,7 +12,7 @@ impl JobInput {
     const LATE_REQUEST: &'static str = "A job worker's POST takes `request` first, then the job input, for example `def POST(request, mirror: Mirror)`; a parameter before `request` is not allowed";
     const TOO_MANY: &'static str =
         "A job worker's POST takes at most one model, the job input, after an optional `request`";
-    const UNTYPED: &'static str = "A job worker's POST input needs a written type, for example `def POST(request, mirror: Mirror)`; in JavaScript write `@param {Mirror} mirror`";
+    const UNTYPED: &'static str = "A job worker's POST input needs a written type, for example `def POST(request, mirror: Mirror)`; in JavaScript write `@param {Mirror} mirror`, in Ruby write `# @param mirror [Mirror]`";
 
     pub fn declared(relative: &str, source: &str) -> Result<Option<String>, Failure> {
         let cpp = yckr_core::cpp_source::CppSource::is_cpp(std::path::Path::new(relative));
@@ -55,9 +56,10 @@ impl JobInput {
         Self::refuse_late_request(relative, at, &parameters)?;
         let inputs = Self::inputs(parameters);
         Self::refuse_many(relative, at, &inputs)?;
+        let types = JobInputType::new(language, documents, code[..at].matches('\n').count());
         inputs
             .first()
-            .map(|written| Self::typed(relative, at, language, documents, written))
+            .map(|written| Self::typed(relative, at, &types, written))
             .transpose()
     }
 
@@ -181,12 +183,11 @@ impl JobInput {
     fn typed(
         relative: &str,
         at: usize,
-        language: &str,
-        source: &str,
+        types: &JobInputType<'_>,
         written: &str,
     ) -> Result<String, Failure> {
-        let found = crate::job_input_type::JobInputType::read(language, source, written);
-        found
+        types
+            .read(written)
             .filter(|value| !value.is_empty())
             .ok_or_else(|| Self::failure(relative, at, Self::UNTYPED))
     }
@@ -202,8 +203,21 @@ impl JobInput {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
     use super::JobInput;
+
+    struct RubyWorker;
+
+    impl RubyWorker {
+        fn input(post: &str) -> Result<Option<String>, String> {
+            let source = format!(
+                "#[Job({{\"mostseconds\":60}})]\nclass Handler\n{post}    nil\n  end\nend\n"
+            );
+            JobInput::declared("server/workers/mirror.rb", &source)
+                .map_err(|failure| failure.to_string())
+        }
+    }
 
     fn input(relative: &str, source: &str) -> Result<Option<String>, String> {
         JobInput::declared(relative, source).map_err(|failure| format!("{relative}: {failure:?}"))
@@ -268,6 +282,48 @@ mod tests {
             "-- @Job({\"mostseconds\":60})\n---@class Handler\nHandler = {}\n\n---@param mirror Mirror\n---@return nil\nfunction Handler.POST(mirror)\nend\n",
         );
         assert_eq!(found, Ok(Some(String::from("Mirror"))));
+    }
+
+    #[test]
+    fn a_ruby_job_post_reads_its_documented_type() {
+        let documented = [
+            "  # @param mirror [Mirror]\n  def self.POST(mirror)\n",
+            "  # @param [Mirror] mirror\n  def self.POST(mirror)\n",
+            "  # @param request [Object]\n  # @param mirror [Mirror]\n  # @return [Hash]\n  def self.POST(request, mirror)\n",
+            "  # @param mirror [Mirror]\n  def self.POST(mirror = nil)\n",
+            "  # @param mirror [Order]\n  def self.other(mirror)\n  end\n\n  # @param mirror [Mirror]\n  def self.POST(mirror)\n",
+            "  été = \"é\"\n  # @param mirror [Mirror]\n  def self.POST(mirror)\n",
+        ];
+        let found = documented.map(RubyWorker::input);
+        assert_eq!(
+            found,
+            documented.map(|_| Ok(Some(String::from("Mirror")))),
+            "{documented:#?}"
+        );
+    }
+
+    #[test]
+    fn a_ruby_job_post_without_its_comment_is_refused() {
+        let undocumented = [
+            "  def self.POST(mirror)\n",
+            "  def self.POST(mirror = nil)\n",
+            "  # @param other [Mirror]\n  def self.POST(mirror)\n",
+            "  # @param mirror [Mirror]\n  def self.other(mirror)\n  end\n\n  def self.POST(mirror)\n",
+        ];
+        for post in undocumented {
+            let refused = RubyWorker::input(post).expect_err(post);
+            assert!(refused.contains("YC1504"), "{post}: {refused}");
+            assert!(
+                refused.contains("# @param mirror [Mirror]"),
+                "{post}: {refused}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_ruby_worker_that_takes_only_the_request_has_no_input() {
+        let found = RubyWorker::input("  # @param request [Object]\n  def self.POST(request)\n");
+        assert_eq!(found, Ok(None));
     }
 
     #[test]
