@@ -699,6 +699,7 @@ pub fn write_compiler_file(path: &Path, bytes: &[u8], portable: &str) -> Result<
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
     use super::{
         DeclaredHandler, OwnedSourceRoot, lower_annotation_entry, server_models, with_models,
