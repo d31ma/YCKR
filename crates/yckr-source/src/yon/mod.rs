@@ -13,6 +13,9 @@ pub use manual_helpers::ManualHelpers;
 pub mod parser;
 mod required_args;
 pub mod route_calls;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod worker_input_tests;
 mod worker_root;
 pub use worker_root::WorkerRoot;
 

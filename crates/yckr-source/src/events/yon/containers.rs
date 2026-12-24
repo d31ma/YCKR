@@ -401,7 +401,7 @@ fn ruby_route(
         route.verb
     );
     ruby_setup(out, plan, events)?;
-    let request = request_argument(route, "request");
+    let request = RouteCalls::ruby_arguments(route, request_argument(route, "request"));
     let errors = RouteCalls::error_owners(plan)
         .iter()
         .map(|(index, _)| format!("YonGenerated.resolve_{index}(cache)"))
@@ -410,7 +410,7 @@ fn ruby_route(
         route,
         &format!("YonGenerated.resolve_{controller}(cache)"),
         ".",
-        request,
+        &request,
         &errors,
     );
     let _ = writeln!(

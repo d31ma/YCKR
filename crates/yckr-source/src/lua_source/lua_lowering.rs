@@ -19,6 +19,7 @@ impl<'p> LuaLowering<'p> {
     const INDENTS: [&'static str; 2] = ["  ", "    "];
     const BUILT_IN_ERRORS: &'static str = include_str!("lua_built_in_errors.lua");
     const REQUEST: &'static str = "YonRequest.of(request)";
+    const JOB_INPUT: &'static str = "YonGenerated.job_input(values[1])";
     const MEMBERS: [&'static str; 2] = ["{ __index = {} }", "YonEvents.members({})"];
     const STREAMED: [&'static str; 2] = ["{}", "YonStream.of(function() return {} end)"];
     const INSTANCE_FIELDS: &'static str = "function YonGenerated.fields(class)\n  local fields = {}\n  for name, value in pairs(class) do\n    local data = type(value) == \"table\" and getmetatable(value) == nil\n    if data and string.sub(name, 1, 2) ~= \"__\" then\n      fields[name] = YonGenerated.copy(value)\n    end\n  end\n  return fields\nend\n\nfunction YonGenerated.copy(value)\n  local copied = {}\n  for key, item in pairs(value) do\n    copied[key] = item\n  end\n  return copied\nend\n\n";
@@ -215,26 +216,28 @@ impl<'p> LuaLowering<'p> {
     fn call(route: &Route) -> String {
         let call = Self::read(
             &route.returns,
-            &format!(
-                "controller:{}({})",
-                route.method,
-                Self::arguments(&route.parameters)
-            ),
+            &format!("controller:{}({})", route.method, Self::arguments(route)),
         );
         Self::STREAMED[usize::from(route.streaming)].replace("{}", &call)
     }
 
-    fn arguments(parameters: &[RouteParameter]) -> String {
-        parameters
+    fn arguments(route: &Route) -> String {
+        let job = RouteCalls::takes_job_input(route);
+        route
+            .parameters
             .iter()
             .enumerate()
-            .map(|(index, parameter)| Self::argument(index, parameter))
+            .map(|(index, parameter)| Self::argument(index, parameter, job))
             .collect::<Vec<_>>()
             .join(", ")
     }
 
-    fn argument(index: usize, parameter: &RouteParameter) -> String {
-        let value = Self::read(&parameter.type_text, &format!("values[{}]", index + 1));
+    fn argument(index: usize, parameter: &RouteParameter, job: bool) -> String {
+        let value = if job {
+            String::from(Self::JOB_INPUT)
+        } else {
+            Self::read(&parameter.type_text, &format!("values[{}]", index + 1))
+        };
         [value, String::from(Self::REQUEST)]
             .into_iter()
             .nth(usize::from(parameter.source == ParameterSource::Request))

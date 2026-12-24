@@ -659,6 +659,7 @@ impl RubyLowering {
             (true, true) => "request",
             (true, false) => "YonHttp.request(request)",
         };
+        let arguments = super::route_calls::RouteCalls::ruby_arguments(route, request);
         let errors = super::route_calls::RouteCalls::error_owners(plan)
             .iter()
             .map(|(index, _)| format!("YonGenerated.resolve_{index}(cache)"))
@@ -667,7 +668,7 @@ impl RubyLowering {
             route,
             &format!("YonGenerated.resolve_{controller}(cache)"),
             ".",
-            request,
+            &arguments,
             &errors,
         );
         let _ = writeln!(output, "  def self.{}(request)", route.verb);

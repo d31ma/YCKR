@@ -88,6 +88,18 @@ impl RubyRoutes {
 }
 
 impl RouteCalls {
+    const RUBY_JOB_INPUT: &'static str = "YonGenerated.job_input(request[\"arguments\"].first)";
+
+    pub fn ruby_arguments(route: &Route, request: &str) -> String {
+        let input = Self::takes_job_input(route).then_some(Self::RUBY_JOB_INPUT);
+        [Some(request), input]
+            .into_iter()
+            .flatten()
+            .filter(|argument| !argument.is_empty())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
     pub fn ruby_job_input(type_text: &str) -> String {
         format!(
             "module YonGenerated\n  def self.job_input(value)\n    {}\n  end\nend\n",

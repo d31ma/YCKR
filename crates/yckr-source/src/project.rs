@@ -12,6 +12,10 @@ mod handler_node;
 mod included_folders;
 mod job_check;
 mod job_input_check;
+mod job_model_check;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod job_model_check_tests;
 mod job_workers;
 mod project_discovery;
 mod role_source;
@@ -48,6 +52,7 @@ use entry_metadata::EntryMetadata;
 use included_folders::IncludedFolders;
 use job_check::JobCheck;
 use job_input_check::JobInputCheck;
+use job_model_check::JobModelCheck;
 use job_workers::JobWorkers;
 use role_source::RoleSource;
 use snapshot_context::SnapshotContext;

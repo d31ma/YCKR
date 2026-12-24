@@ -1,4 +1,6 @@
-use super::{CapturedFile, CapturedSources, DeclaredJob, SnapshotContext, WorkerSchedules};
+use super::{
+    CapturedFile, CapturedSources, DeclaredJob, JobModelCheck, SnapshotContext, WorkerSchedules,
+};
 use crate::handler_declaration::lowercase_extension;
 use crate::interpreters::Workers;
 use crate::job::Job;
@@ -143,6 +145,8 @@ impl JobWorkers {
             .ok()?;
         let started = Self::refuse_server_input(&relative, job, input.as_deref());
         diagnostics.extend(started);
+        let root = context.source_root.path();
+        diagnostics.extend(JobModelCheck::refusal(root, &relative, input.as_deref()));
         let contents = std::str::from_utf8(&file.bytes).unwrap_or_default();
         let (input_shape, input_models) = Self::typed_input(
             context.source_root.path(),

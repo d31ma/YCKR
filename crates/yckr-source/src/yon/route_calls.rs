@@ -1,5 +1,5 @@
 use crate::route_types::TypeText;
-use yckr_core::plan::{Plan, Route};
+use yckr_core::plan::{ParameterSource, Plan, Route};
 use yckr_core::shape::Shape;
 
 mod csharp;
@@ -57,6 +57,14 @@ impl RouteCalls {
 
     pub fn present(plan: &Plan) -> bool {
         plan.routes.iter().any(|route| route.pattern.is_some())
+    }
+
+    pub fn takes_job_input(route: &Route) -> bool {
+        let read = route
+            .parameters
+            .iter()
+            .any(|parameter| parameter.source == ParameterSource::Body);
+        [route.pattern.is_none(), read] == [true, true]
     }
 
     pub fn verb_plan(plan: &Plan, extension: &str) -> Result<Plan, String> {
