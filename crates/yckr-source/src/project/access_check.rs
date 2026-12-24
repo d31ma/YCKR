@@ -14,6 +14,7 @@ use yckr_diagnostics::Diagnostic;
 pub(super) struct AccessCheck {
     identity: Option<Arc<DeclaredHandler>>,
     identity_path: String,
+    refused_identity: Option<String>,
     guarded_route: Option<String>,
     topics: BTreeMap<String, (RouteAccess, String)>,
     diagnostics: Vec<Diagnostic>,
@@ -24,7 +25,10 @@ impl AccessCheck {
     const IDENTITY_CODE: u16 = 1323;
     const ROLE_FOLDER: &'static str = "server/roles";
     const MISSING_HELP: &'static str = "yckr refuses every route by default (ADR 0068). Write @Public when anyone may call the route, @SignedIn when any signed-in user may call it, or @Allow(Role) when only some roles may call it. Put it on the controller class or on the route method; the method wins.";
+    const NO_IDENTITY: &'static str =
+        "the project has no @IdentityProvider class that says who is signed in";
     const IDENTITY_HELP: &'static str = "Add exactly one class marked @IdentityProvider in server/controllers/<Name>IdentityProvider.<ext>. Its method identify(request) returns the signed-in user and their role names, or no value when nobody is signed in.";
+    const REFUSED_IDENTITY_HELP: &'static str = "Correct the errors that this report names for the identity provider file. The project already has its @IdentityProvider class, so do not add another one.";
     const TOPIC_HELP: &'static str = "Each language declares its own topic model, and every declaration of one topic writes the same @Public, @SignedIn or @Allow(Role) rule (ADR 0061).";
     const PUBLIC_IDENTITY_HELP: &'static str = "A @Public route does not ask the identity provider who is calling, so it has no identity to give. Write @SignedIn or @Allow(Role) on this route method, or remove the @FromIdentity parameter.";
     const ROLE_HELP: &'static str = "A role is a type: add an empty class named after the role in server/roles/<Role>.<ext>, for example server/roles/Admin.ts with `export default class Admin {}`.";
@@ -33,6 +37,10 @@ impl AccessCheck {
         self.refuse_second_identity(&path);
         self.identity = Some(source);
         self.identity_path = path;
+    }
+
+    pub(super) fn add_refused_identity(&mut self, path: String) {
+        self.refused_identity = Some(path);
     }
 
     pub(super) fn check_routes(
@@ -204,10 +212,23 @@ impl AccessCheck {
         let Some(route) = self.route_without_identity() else {
             return;
         };
-        let message = format!(
-            "The {route} needs a signed-in user, but the project has no @IdentityProvider class that says who is signed in."
+        let (cause, help) = self.identity_problem();
+        self.push_without_file(
+            format!("The {route} needs a signed-in user, but {cause}."),
+            help,
         );
-        self.push_without_file(message);
+    }
+
+    fn identity_problem(&self) -> (String, &'static str) {
+        self.refused_identity.as_ref().map_or_else(
+            || (String::from(Self::NO_IDENTITY), Self::IDENTITY_HELP),
+            |path| {
+                (
+                    format!("the @IdentityProvider class in '{path}' has an error"),
+                    Self::REFUSED_IDENTITY_HELP,
+                )
+            },
+        )
     }
 
     fn route_without_identity(&mut self) -> Option<String> {
@@ -239,11 +260,11 @@ impl AccessCheck {
         ));
     }
 
-    fn push_without_file(&mut self, message: String) {
+    fn push_without_file(&mut self, message: String, help: &str) {
         self.diagnostics.push(diagnostic(
             Failure::yckr_code(Self::IDENTITY_CODE),
             message,
-            Some(String::from(Self::IDENTITY_HELP)),
+            Some(String::from(help)),
             None,
         ));
     }
