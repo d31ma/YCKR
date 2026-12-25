@@ -16,7 +16,9 @@ const FAMILY_HOSTS = ['https://kw.yckr.dev', 'https://k.yckr.dev', 'https://b.yc
 const RETIRED_SHARED_NAME = ['d', 'yckr'].join('')
 const RETIRED_NAMES = new RegExp(`\\b(tachyon|tac|yon|ty|fylo|${RETIRED_SHARED_NAME})\\b`, 'i')
 
-assert.ok(existsSync(OUTPUT), 'Build the site first: npm run build -- --kwyckr <path to kwyckr>')
+const PIN = JSON.parse(readFileSync(path.join(WEBSITE, 'kwyckr-pin.json'), 'utf8'))
+
+assert.ok(existsSync(OUTPUT), `Build the site first, with the kwyckr binary of KWYCKR commit ${PIN.commit}: npm run build -- --kwyckr <path to that binary>`)
 
 const json = (file) => JSON.parse(readFileSync(path.join(CLIENT, file), 'utf8'))
 const page = (route) => readFileSync(path.join(OUTPUT, route), 'utf8')
@@ -172,9 +174,8 @@ test('every DuVay asset matches the sha256 pinned in PROVENANCE.json and the man
 })
 
 test('the kwyckr tool is pinned to a full KWYCKR develop commit', () => {
-  const pin = JSON.parse(readFileSync(path.join(WEBSITE, 'kwyckr-pin.json'), 'utf8'))
-  assert.equal(pin.branch, 'develop')
-  assert.match(pin.commit, /^[0-9a-f]{40}$/)
+  assert.equal(PIN.branch, 'develop')
+  assert.match(PIN.commit, /^[0-9a-f]{40}$/)
 })
 
 test('DuVay is pinned to a full develop commit', () => {
@@ -243,11 +244,6 @@ test('every page links the YCKR favicon and the social image', () => {
 test('the header shows the YCKR mark', () => {
   assert.ok(hrefs(ROUTES.home).includes('/'))
   assert.match(JSON.stringify(plan(ROUTES.home)), /"name":"src","value":"\/shared\/assets\/yckr-mark\.svg"/)
-})
-
-test('the site is pinned to the KWYCKR develop commit that holds the vy family strip', () => {
-  const pin = JSON.parse(readFileSync(path.join(CLIENT, '../kwyckr-pin.json'), 'utf8'))
-  assert.equal(pin.commit, '6c2f61c4648bb728e4848b76b3533520f7e7d02d')
 })
 
 test('the family strip is the vy-family-strip SDK component and its styles ship', () => {
