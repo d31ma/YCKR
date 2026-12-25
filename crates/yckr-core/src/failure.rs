@@ -1,4 +1,5 @@
 use crate::portable_path::PortablePath;
+use crate::source_places::SourcePlaces;
 use std::fmt;
 use std::path::Path;
 use yckr_diagnostics::{
@@ -8,6 +9,7 @@ use yckr_diagnostics::{
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Failure {
     diagnostics: Vec<Diagnostic>,
+    places: Option<SourcePlaces>,
 }
 
 impl Failure {
@@ -15,13 +17,23 @@ impl Failure {
     pub fn one(diagnostic: Diagnostic) -> Self {
         Self {
             diagnostics: vec![diagnostic],
+            places: None,
         }
     }
 
     #[must_use]
     pub fn new(diagnostics: Vec<Diagnostic>) -> Self {
         debug_assert!(!diagnostics.is_empty());
-        Self { diagnostics }
+        Self {
+            diagnostics,
+            places: None,
+        }
+    }
+
+    #[must_use]
+    pub fn located(mut self, root: &Path) -> Self {
+        self.places = Some(SourcePlaces::read(root, &self.diagnostics));
+        self
     }
 
     #[must_use]
@@ -37,6 +49,16 @@ impl Failure {
     #[must_use]
     pub fn report(&self) -> DiagnosticReport {
         DiagnosticReport::v2(self.diagnostics.clone())
+    }
+
+    fn place(&self, span: &SourceSpan) -> String {
+        if SourcePlaces::names_whole_file(span) {
+            return span.file.clone();
+        }
+        self.places.as_ref().map_or_else(
+            || format!("{}:{}..{}", span.file, span.start, span.end),
+            |places| places.place(span),
+        )
     }
 }
 
@@ -54,11 +76,7 @@ impl fmt::Display for Failure {
                 diagnostic.message
             )?;
             for span in &diagnostic.spans {
-                writeln!(
-                    formatter,
-                    "  --> {}:{}..{}",
-                    span.file, span.start, span.end
-                )?;
+                writeln!(formatter, "  --> {}", self.place(span))?;
             }
             if let Some(help) = &diagnostic.help {
                 writeln!(formatter, "  help: {help}")?;
@@ -143,6 +161,65 @@ mod tests {
         assert!(rendered.contains("warning[YC1001]"));
         assert!(rendered.contains("client/pages/tac.html:1..4"));
         assert!(rendered.contains("\n\ninformation[YC1002]"));
+    }
+
+    fn refused_at(file: &str, start: usize, end: usize) -> Failure {
+        Failure::one(diagnostic(
+            Failure::yckr_code(1002),
+            "Refused.",
+            None,
+            source_span(file, start, end),
+        ))
+    }
+
+    fn project(file: &str, source: &str) -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap_or_else(|error| panic!("project: {error}"));
+        std::fs::write(root.path().join(file), source)
+            .unwrap_or_else(|error| panic!("file: {error}"));
+        root
+    }
+
+    #[test]
+    fn a_located_failure_prints_the_line_and_the_column() {
+        let root = project("view.html", "<p>\n  \u{e9}{name}\n</p>\n");
+        let failure = refused_at("view.html", 8, 14).located(root.path());
+        assert!(
+            failure.to_string().contains("  --> view.html:2:4\n"),
+            "{failure}"
+        );
+    }
+
+    #[test]
+    fn a_located_failure_keeps_the_bytes_in_the_report() {
+        let root = project("view.html", "<p>\n  {name}\n</p>\n");
+        let failure = refused_at("view.html", 6, 12).located(root.path());
+        let report = failure.report();
+        let span = &report.diagnostics[0].spans[0];
+        assert_eq!([span.start, span.end], [6, 12]);
+    }
+
+    #[test]
+    fn a_place_that_cannot_be_read_prints_only_the_file() {
+        let root = project("view.html", "<p>");
+        for failure in [
+            refused_at("missing.html", 4, 9),
+            refused_at("view.html", 40, 41),
+            refused_at("../outside.html", 4, 9),
+        ] {
+            let text = failure.located(root.path()).to_string();
+            assert!(text.contains(".html\n"), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_span_of_the_whole_file_prints_only_the_file() {
+        for end in [0, "view.html".len()] {
+            let failure = refused_at("view.html", 0, end);
+            assert!(
+                failure.to_string().contains("  --> view.html\n"),
+                "{failure}"
+            );
+        }
     }
 
     #[test]

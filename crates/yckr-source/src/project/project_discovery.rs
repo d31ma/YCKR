@@ -50,6 +50,16 @@ impl ProjectDiscovery {
         project: &Dir,
         check: Option<&dyn super::DiscoveryChecks>,
     ) -> Result<Project, Failure> {
+        let root = canonical_root.clone();
+        Self::inspect_opened(canonical_root, project, check)
+            .map_err(|failure| failure.located(&root))
+    }
+
+    fn inspect_opened(
+        canonical_root: PathBuf,
+        project: &Dir,
+        check: Option<&dyn super::DiscoveryChecks>,
+    ) -> Result<Project, Failure> {
         crate::application::ApplicationConfig::load_directory_for_client(project)?;
         let mut found = Discovered::default();
         let mut captured = CapturedSources::capture(project, &mut found.diagnostics);

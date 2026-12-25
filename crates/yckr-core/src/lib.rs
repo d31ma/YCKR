@@ -285,6 +285,8 @@ pub mod service_roles;
 pub mod shadow_lines;
 pub mod shape;
 pub mod source_mask;
+pub mod source_places;
+pub mod source_position;
 pub mod speculation_rules;
 pub mod storage_member;
 pub mod stored_state;

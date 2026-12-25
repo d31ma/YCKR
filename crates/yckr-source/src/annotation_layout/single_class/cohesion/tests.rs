@@ -1116,3 +1116,30 @@ fn discovery_refuses_a_branching_service_when_the_check_is_on() {
     );
     assert!(crate::project::ProjectDiscovery::discover(root.path()).is_ok());
 }
+
+#[test]
+fn a_refused_project_names_the_line_and_the_column() {
+    let root = tempfile::tempdir().expect("project");
+    for (relative, contents) in [
+        ("client/pages/tac.html", "<p>Home</p>"),
+        (
+            "client/services/ItemService.lua",
+            "-- @Service\n---@class ItemService\nItemService = {}\n\n---@param items string[]\n---@return string[]\nfunction ItemService:load(items)\n  return items or {}\nend\n",
+        ),
+        (
+            "client/manifest.json",
+            r#"{"tac":{"visibility":{"check":false}}}"#,
+        ),
+    ] {
+        let path = root.path().join(relative);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
+        std::fs::write(path, contents).expect("file");
+    }
+    let refused = crate::project::ProjectDiscovery::discover(root.path()).expect_err("YC1314");
+    let text = refused.to_string();
+    assert!(text.contains("error[YC1314]"), "{text}");
+    assert!(
+        text.contains("  --> client/services/ItemService.lua:8:16\n"),
+        "{text}"
+    );
+}
