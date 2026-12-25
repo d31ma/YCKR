@@ -85,6 +85,9 @@ impl<'a> Tokens<'a> {
         if extension == "rb" {
             return text.starts_with('#') || text.starts_with("=begin");
         }
+        if extension == "lua" {
+            return text.starts_with("--");
+        }
         text.starts_with("//")
             || text.starts_with("/*")
             || (matches!(extension, "py" | "php") && text.starts_with('#'))
@@ -98,6 +101,9 @@ impl<'a> Tokens<'a> {
             return source[close..]
                 .find('\n')
                 .map_or(source.len(), |length| close + length);
+        }
+        if extension == "lua" {
+            return Self::lua_comment_end(source, start);
         }
         if !source[start..].starts_with("/*") {
             return source[start..]
@@ -123,6 +129,18 @@ impl<'a> Tokens<'a> {
             }
         }
         source.len()
+    }
+
+    fn lua_comment_end(source: &str, start: usize) -> usize {
+        let body = start + 2;
+        let level = yckr_core::lua_lexer::LuaLexer::long_level(source.as_bytes(), body);
+        let close = level.map_or_else(
+            || String::from("\n"),
+            |level| format!("]{}]", "=".repeat(level)),
+        );
+        source[body..]
+            .find(&close)
+            .map_or(source.len(), |length| body + length + close.len())
     }
 
     fn literal_end(extension: &str, source: &str, start: usize, code: &[bool]) -> usize {

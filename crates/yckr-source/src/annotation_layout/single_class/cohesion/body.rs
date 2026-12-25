@@ -116,9 +116,11 @@ impl<'r, 'a> BodyScan<'r, 'a> {
     }
 
     fn short_circuit(&self, at: usize, conditions: &[Range<usize>]) -> Option<Finding> {
-        let pair = self.words.pair(at);
-        let found =
-            self.spelling.is_pair(pair) & self.words.value_before(at) & !self.is_error_return(at);
+        let word = self.spelling.is_logical_word(self.words.text(at));
+        let pair = [self.words.pair(at), self.words.text(at)][usize::from(word)];
+        let found = (word | self.spelling.is_pair(pair))
+            & self.words.value_before(at)
+            & !self.is_error_return(at);
         let in_condition = conditions.iter().any(|condition| condition.contains(&at));
         found.then(|| Self::finding(at, pair, !in_condition, true))
     }

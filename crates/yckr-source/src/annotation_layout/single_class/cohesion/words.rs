@@ -181,11 +181,17 @@ impl<'a> Words<'a> {
         parentheses: bool,
     ) -> bool {
         let start = at - usize::from(self.text(at.wrapping_sub(1)) == "#");
-        let width = self.access_width(start);
+        let width = self.access_width(start) + self.method_mark_width(start, receiver);
         let owner = self.text(start.wrapping_sub(width + 1));
         let through_self = (width > 0) & (Self::SELF_NAMES.contains(&owner) | (owner == receiver));
         let called = (self.text(at + 1) == "(") | !parentheses;
         ((width == 0) | through_self) & called
+    }
+
+    fn method_mark_width(&self, at: usize, receiver: &str) -> usize {
+        let single =
+            (self.text(at.wrapping_sub(1)) == ":") & (self.text(at.wrapping_sub(2)) != ":");
+        usize::from(single & self.touches_previous(at) & !receiver.is_empty())
     }
 
     fn access_width(&self, at: usize) -> usize {

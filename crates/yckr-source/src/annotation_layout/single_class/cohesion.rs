@@ -7,6 +7,7 @@ use braced::BracedMembers;
 use ended::EndedMembers;
 use indented::IndentedMembers;
 use layout::Layout;
+use lua_functions::LuaFunctions;
 pub(super) use method::Method;
 use scanned::Scanned;
 pub(super) use spelling::Spelling;
@@ -28,6 +29,8 @@ mod head;
 mod indented;
 mod kotlin_elvis_return;
 mod layout;
+mod lua_error_return;
+mod lua_functions;
 mod method;
 mod scanned;
 mod spelling;
@@ -92,7 +95,7 @@ impl CohesionCheck {
             .extension()
             .and_then(|value| value.to_str())
             .unwrap_or("");
-        Self::problems_with(path, source, Spelling::of(extension))
+        Self::problems_with(path, source, Spelling::with_branch_rules(extension))
     }
 
     pub fn migration_findings(root: &Path) -> Vec<MigrationFinding> {
@@ -160,6 +163,7 @@ impl CohesionCheck {
             Layout::Braced => BracedMembers::read(words, spelling),
             Layout::Indented => IndentedMembers::read(words),
             Layout::Ended => EndedMembers::read(words),
+            Layout::Functions => LuaFunctions::read(words),
         }
     }
 

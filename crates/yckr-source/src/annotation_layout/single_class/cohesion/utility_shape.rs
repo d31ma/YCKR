@@ -199,7 +199,7 @@ impl UtilityShape<'_, '_> {
                 .members
                 .iter()
                 .any(|(range, depth)| range.contains(&at) & (self.words.depth(at) == *depth)),
-            Layout::Indented | Layout::Ended => {
+            Layout::Indented | Layout::Ended | Layout::Functions => {
                 self.words.line_start(at) & (self.words.column(at) > 0)
             }
         }

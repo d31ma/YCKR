@@ -4,4 +4,5 @@ pub(in super::super) enum ErrorIdiom {
     GoErrorCheck,
     SwiftGuard,
     KotlinElvis,
+    LuaErrorCheck,
 }

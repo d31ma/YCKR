@@ -10,6 +10,7 @@ pub(super) struct EndedMembers<'r, 'a> {
 
 impl<'r, 'a> EndedMembers<'r, 'a> {
     const SECTIONS: &'static [&'static str] = &["private", "protected", "public"];
+    const PRIVATE_MARKS: &'static [&'static str] = &["private", "private_class_method"];
     const OPENERS: &'static [&'static str] =
         &["def", "class", "module", "begin", "case", "do", "for"];
     const STATEMENT_OPENERS: &'static [&'static str] = &["if", "unless", "while", "until"];
@@ -42,19 +43,29 @@ impl<'r, 'a> EndedMembers<'r, 'a> {
     }
 
     fn note_private_list(&mut self, at: usize) {
-        let lists = (self.words.text(at) == "private") & (self.words.text(at + 1) == ":");
+        let first = at + 1 + usize::from(self.words.text(at + 1) == "(");
+        let hides = Self::PRIVATE_MARKS.contains(&self.words.text(at));
+        let lists = hides & (self.words.text(first) == ":");
         if lists {
             self.collect_private_list(at);
         }
     }
 
     fn collect_private_list(&mut self, at: usize) {
-        let end = self.words.line_end(at);
+        let end = self.list_end(at);
         let names: Vec<String> = (at + 1..end)
             .filter(|&index| self.words.text(index.wrapping_sub(1)) == ":")
             .map(|index| self.words.text(index).to_owned())
             .collect();
         self.private_names.extend(names);
+    }
+
+    fn list_end(&self, at: usize) -> usize {
+        (at + 1..self.words.len())
+            .find(|&index| {
+                self.words.line_start(index) & (self.words.text(index.wrapping_sub(1)) != ",")
+            })
+            .unwrap_or(self.words.len())
     }
 
     fn note_method(&mut self, at: usize) {
@@ -68,7 +79,7 @@ impl<'r, 'a> EndedMembers<'r, 'a> {
         let on_self = (self.words.text(at + 1) == "self") & (self.words.text(at + 2) == ".");
         let name_at = at + 1 + 2 * usize::from(on_self);
         let name = self.words.text(name_at);
-        let marked = self.words.text(at.wrapping_sub(1)) == "private";
+        let marked = Self::PRIVATE_MARKS.contains(&self.words.text(at.wrapping_sub(1)));
         self.methods.push(Method {
             name: name.to_owned(),
             head: at,

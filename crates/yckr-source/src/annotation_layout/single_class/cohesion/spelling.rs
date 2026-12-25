@@ -7,6 +7,7 @@ pub(in super::super) struct Spelling {
     keywords: &'static [&'static str],
     line_start_keywords: &'static [&'static str],
     pairs: &'static [&'static str],
+    logical_words: &'static [&'static str],
     ternary: bool,
     lambda_marks: &'static [&'static str],
     trailing_blocks: &'static [&'static str],
@@ -47,6 +48,7 @@ impl Spelling {
         "if", "unless", "elsif", "case", "while", "until", "for", "loop", "begin", "rescue",
         "ensure", "and", "or",
     ];
+    const LUA_KEYWORDS: &'static [&'static str] = &["if", "elseif", "for", "while", "until"];
     const LOGICAL_PAIRS: &'static [&'static str] = &["&&", "||"];
     const NULLISH_PAIRS: &'static [&'static str] = &["&&", "||", "??"];
     const KOTLIN_PAIRS: &'static [&'static str] = &["&&", "||", "?:"];
@@ -188,6 +190,7 @@ impl Spelling {
         keywords: Self::C_KEYWORDS,
         line_start_keywords: &[],
         pairs: Self::NULLISH_PAIRS,
+        logical_words: &[],
         ternary: true,
         lambda_marks: &["=>", "function"],
         trailing_blocks: &[],
@@ -321,6 +324,29 @@ impl Spelling {
         ..Self::JAVASCRIPT
     };
 
+    const LUA: Self = Self {
+        keywords: Self::LUA_KEYWORDS,
+        pairs: &[],
+        logical_words: &["and", "or"],
+        ternary: false,
+        lambda_marks: &["function"],
+        containers: &[],
+        error_idiom: ErrorIdiom::LuaErrorCheck,
+        layout: Layout::Functions,
+        private_hint: "a private function whose name starts with `_`, such as `function ItemService:_pick(value)`",
+        ..Self::JAVASCRIPT
+    };
+
+    const GROOVY: Self = Self {
+        pairs: Self::KOTLIN_PAIRS,
+        lambda_marks: &["->", "{"],
+        trailing_blocks: &["{"],
+        ..Self::JAVA
+    };
+
+    const BRANCH_RULE_LANGUAGES: &'static [(&'static str, Self)] =
+        &[("lua", Self::LUA), ("groovy", Self::GROOVY)];
+
     const LANGUAGES: &'static [(&'static str, Self)] = &[
         ("js", Self::JAVASCRIPT),
         ("ts", Self::TYPESCRIPT),
@@ -337,7 +363,15 @@ impl Spelling {
     ];
 
     pub(in super::super) fn of(extension: &str) -> Option<Self> {
-        Self::LANGUAGES
+        Self::named(Self::LANGUAGES, extension)
+    }
+
+    pub(in super::super) fn with_branch_rules(extension: &str) -> Option<Self> {
+        Self::of(extension).or_else(|| Self::named(Self::BRANCH_RULE_LANGUAGES, extension))
+    }
+
+    fn named(languages: &[(&str, Self)], extension: &str) -> Option<Self> {
+        languages
             .iter()
             .find(|(name, _)| *name == extension)
             .map(|(_, spelling)| *spelling)
@@ -353,6 +387,10 @@ impl Spelling {
 
     pub(in super::super) fn is_pair(&self, pair: &str) -> bool {
         self.pairs.contains(&pair)
+    }
+
+    pub(in super::super) fn is_logical_word(&self, word: &str) -> bool {
+        self.logical_words.contains(&word)
     }
 
     pub(in super::super) const fn has_ternary(&self) -> bool {

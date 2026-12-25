@@ -870,13 +870,160 @@ fn a_swift_guard_that_does_more_than_return_is_a_decision() {
     );
 }
 
+fn lua_service_messages(body: &str) -> Vec<String> {
+    messages(
+        "client/services/NoteService.lua",
+        &format!(
+            "-- @Service\n---@class NoteService\nNoteService = {{}}\n\nfunction NoteService:load(id)\n{body}end\n"
+        ),
+    )
+}
+
 #[test]
-fn a_lua_error_return_is_not_checked() {
-    let source = "-- @Service\nlocal NoteService = {}\n\nfunction NoteService:load(id)\n  local note, err = self.store:read(id)\n  if not note then\n    return nil, err\n  end\n  return note\nend\n\nreturn NoteService\n";
+fn lua_public_functions_only_coordinate() {
+    check_language(&Language {
+        file: "client/services/ItemService.lua",
+        template: "-- @Service\n---@class ItemService\nItemService = {\n  _count = 0,\n}\n\nfunction ItemService:load(items)\n  {body}\nend\n\nfunction ItemService:_pick(items)\n  if #items > 0 and items[1] then\n    return items[1]\n  elseif items then\n    return nil\n  end\n  return nil\nend\n",
+        accepted: "local found = self.store:read(items)\n  local label = \"if and or\"\n  local text = [[for while]]\n  -- if found then for\n  --[[ while true do ]]\n  return self:_pick(found)",
+        refused: &[
+            ("if items then return 1 end", "if"),
+            ("return items or {}", "or"),
+            ("return items and items[1]", "and"),
+            (
+                "for _, item in ipairs(items) do self.store:save(item) end",
+                "for",
+            ),
+            ("while #items > 0 do table.remove(items) end", "while"),
+            ("repeat table.remove(items) until #items == 0", "until"),
+            (
+                "table.sort(items, function(left, right) return left.a and right.a end)",
+                "sort",
+            ),
+        ],
+        crowded_helper: "ItemService = {}\n\nfunction ItemService:_pick(items)\n  if not items then\n    return 0\n  end\n  for _, item in ipairs(items) do\n    self:note(item)\n  end\n  return 1\nend\n",
+        chained_helpers: "ItemService = {}\n\nfunction ItemService:_pick(items)\n  if items then\n    return self:_other(items)\n  end\n  return 1\nend\n\nfunction ItemService:_other(items)\n  return items[1] or 2\nend\n",
+    });
+}
+
+#[test]
+fn every_way_to_write_a_public_lua_function_is_checked() {
+    let branch = "  if cents then\n    return 1\n  end\n  return 2\nend\n";
+    for head in [
+        "function PriceUtils.label(cents)\n",
+        "function PriceUtils:label(cents)\n",
+        "function label(cents)\n",
+        "PriceUtils.label = function(cents)\n",
+    ] {
+        let source = format!("PriceUtils = {{}}\n\n{head}{branch}");
+        let found = messages("client/shared/utils/PriceUtils.lua", &source);
+        assert_eq!(found.len(), 1, "{source}\n{found:?}");
+        assert!(found[0].starts_with("Public method `label`"), "{found:?}");
+    }
+}
+
+#[test]
+fn a_private_lua_function_may_hold_one_decision() {
+    let branch = "  if cents then\n    return 1\n  end\n  return 2\nend\n";
+    for head in [
+        "function PriceUtils._label(cents)\n",
+        "local function label(cents)\n",
+        "local label = function(cents)\n",
+        "PriceUtils._label = function(cents)\n",
+    ] {
+        let source = format!("PriceUtils = {{}}\n\n{head}{branch}");
+        assert_eq!(
+            messages("server/utils/PriceUtils.lua", &source),
+            Vec::<String>::new(),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn a_lua_branch_after_nested_blocks_belongs_to_its_own_function() {
+    let source = "PriceUtils = {}\n\nfunction PriceUtils._first(items)\n  for _, item in ipairs(items) do\n    self.log(item)\n  end\n  return 1\nend\n\nfunction PriceUtils.label(cents)\n  do\n    self.log(cents)\n  end\n  return cents or 0\nend\n";
+    let found = messages("server/utils/PriceUtils.lua", source);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].starts_with("Public method `label`"), "{found:?}");
+}
+
+#[test]
+fn a_lua_call_on_another_object_is_not_a_helper_call() {
+    let source = "NoteService = {}\n\nfunction NoteService:_read(id)\n  if id then\n    return self.store:_pick(id)\n  end\n  return nil\nend\n\nfunction NoteService:_pick(id)\n  return id or 1\nend\n";
     assert_eq!(
         messages("client/services/NoteService.lua", source),
         Vec::<String>::new()
     );
+}
+
+#[test]
+fn a_lua_error_return_is_not_a_decision() {
+    for body in [
+        "  local note, err = self.store:read(id)\n  if not note then\n    return nil, err\n  end\n  return note\n",
+        "  local note, err = self.store:read(id)\n  if err then return nil, err end\n  return note\n",
+    ] {
+        assert_eq!(lua_service_messages(body), Vec::<String>::new(), "{body}");
+    }
+}
+
+#[test]
+fn a_lua_check_that_does_more_than_return_the_error_is_a_decision() {
+    for body in [
+        "  local note, err = self.store:read(id)\n  if not note then\n    return nil, \"none\"\n  end\n  return note\n",
+        "  local note, err = self.store:read(id)\n  if not note then\n    self.log(err)\n    return nil, err\n  end\n  return note\n",
+        "  local note, err = self.store:read(id)\n  if not note then\n    return nil, err\n  else\n    return note\n  end\n",
+    ] {
+        assert_eq!(lua_service_messages(body).len(), 1, "{body}");
+    }
+}
+
+#[test]
+fn groovy_public_methods_only_coordinate() {
+    check_language(&Language {
+        file: "server/services/ItemService.groovy",
+        template: "@Service\nclass ItemService {\n  @Needs\n  private ItemStore store\n\n  Item load(List<Item> items) {\n    {body}\n  }\n\n  private Item pick(List<Item> items) {\n    if (items.isEmpty()) return null\n    return items.first()\n  }\n}\n",
+        accepted: "def found = store.read(items)\n    def label = 'if && ||'\n    def names = found.collect { it.name }\n    return pick(found)",
+        refused: &[
+            ("if (items) return null", "if"),
+            ("return items ?: null", "?:"),
+            ("return items ? items[0] : null", "? :"),
+            ("return items && items[0]", "&&"),
+            ("for (item in items) { store.save(item) }", "for"),
+            ("items.each { item -> if (item) store.save(item) }", "each"),
+        ],
+        crowded_helper: "class ItemService {\n  private int pick(List items) {\n    if (items) return 0\n    for (item in items) { note(item) }\n    return 1\n  }\n}\n",
+        chained_helpers: "class ItemService {\n  private int pick(List items) {\n    if (items) return other(items)\n    return 1\n  }\n\n  private int other(List items) {\n    return items ? 1 : 2\n  }\n}\n",
+    });
+}
+
+#[test]
+fn a_ruby_class_method_made_private_counts_as_private() {
+    let body = "    return 0 if cents.nil?\n    cents\n  end\n";
+    for class in [
+        format!("  private_class_method def self.pick(cents)\n{body}"),
+        format!("  def self.pick(cents)\n{body}  private_class_method :pick\n"),
+        format!("  def self.pick(cents)\n{body}  private_class_method(:pick)\n"),
+        format!("  def self.pick(cents)\n{body}  private_class_method :other, :pick\n"),
+        format!(
+            "  def self.pick(cents)\n{body}  private_class_method :other,\n                       :pick\n"
+        ),
+    ] {
+        let source = format!("class PriceUtils\n{class}end\n");
+        assert_eq!(
+            messages("server/utils/PriceUtils.rb", &source),
+            Vec::<String>::new(),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn a_private_ruby_class_method_still_holds_at_most_one_decision() {
+    let source = "class PriceUtils\n  def self.pick(cents)\n    return 0 if cents.nil?\n    return 1 unless cents.positive?\n    cents\n  end\n  private_class_method :pick\n\n  def self.label(cents)\n    cents || 0\n  end\nend\n";
+    let found = messages("server/utils/PriceUtils.rb", source);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(found[0].starts_with("Private method `pick`"), "{found:?}");
+    assert!(found[1].starts_with("Public method `label`"), "{found:?}");
 }
 
 #[test]

@@ -1,6 +1,7 @@
 use super::error_idiom::ErrorIdiom;
 use super::go_error_return::GoErrorReturn;
 use super::kotlin_elvis_return::KotlinElvisReturn;
+use super::lua_error_return::LuaErrorReturn;
 use super::swift_guard_return::SwiftGuardReturn;
 use super::words::Words;
 
@@ -22,6 +23,7 @@ impl<'r, 'a> ErrorReturn<'r, 'a> {
             ErrorIdiom::GoErrorCheck => GoErrorReturn::new(self.words).matches(at),
             ErrorIdiom::SwiftGuard => SwiftGuardReturn::new(self.words).matches(at),
             ErrorIdiom::KotlinElvis => KotlinElvisReturn::new(self.words).matches(at),
+            ErrorIdiom::LuaErrorCheck => LuaErrorReturn::new(self.words).matches(at),
             ErrorIdiom::None => false,
         }
     }

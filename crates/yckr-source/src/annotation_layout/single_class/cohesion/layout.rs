@@ -3,4 +3,5 @@ pub(in super::super) enum Layout {
     Braced,
     Indented,
     Ended,
+    Functions,
 }
