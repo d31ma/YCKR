@@ -553,7 +553,7 @@ pub struct TacMember {
 }
 
 impl TacMember {
-    pub const FRAMEWORK_MEMBERS: [&str; 40] = [
+    pub const FRAMEWORK_MEMBERS: [&str; 42] = [
         "origin",
         "application",
         "scripts",
@@ -594,6 +594,8 @@ impl TacMember {
         "layout",
         "viewportFit",
         "nativeViews",
+        "html",
+        "frames",
     ];
 }
 

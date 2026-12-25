@@ -497,6 +497,18 @@ fn client_projection_never_opens_secrets_or_profiles() {
 }
 
 #[test]
+fn page_and_frame_settings_never_reach_the_services() {
+    let root = temporary_directory();
+    write(
+        root.path(),
+        "client/manifest.json",
+        r#"{"name":"Catalog","tac":{"html":{"lang":"en"},"frames":{"files":["/files"]},"api":{"url":"/api"}}}"#,
+    );
+    let config = loaded(ApplicationConfig::load_client(root.path()));
+    assert_eq!(json(&config), json!({"tac":{"api":{"url":"/api"}}}));
+}
+
+#[test]
 fn a_root_tachyon_json_is_refused_and_names_the_manifest() {
     let root = temporary_directory();
     write(
