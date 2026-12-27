@@ -1,5 +1,6 @@
 use super::container::Container;
 use super::head::Head;
+use super::member_access::MemberAccess;
 use super::method::Method;
 use super::spelling::Spelling;
 use super::words::Words;
@@ -19,6 +20,7 @@ impl<'r, 'a> BracedMembers<'r, 'a> {
     const NOT_BEFORE_NAME: &'static [&'static str] = &[
         ".", "new", "=", "@", "(", ",", "return", "await", "throw", "!", ":",
     ];
+    const EXTENSION: &'static str = "extension";
     const RESERVED: &'static [&'static str] = &[
         "if", "for", "foreach", "while", "switch", "catch", "return", "new", "super", "this",
         "function", "typeof", "await", "yield", "base", "else", "do", "try", "using", "lock",
@@ -57,7 +59,7 @@ impl<'r, 'a> BracedMembers<'r, 'a> {
             return vec![Container {
                 range: 0..self.words.len(),
                 depth: 0,
-                public_members: false,
+                access: MemberAccess::AsWritten,
             }];
         }
         self.container_bodies()
@@ -78,8 +80,26 @@ impl<'r, 'a> BracedMembers<'r, 'a> {
         Container {
             range: self.words.inside_of(open),
             depth: depth + 1,
-            public_members: self.has_public_members(at, open),
+            access: self.member_access(at, open),
         }
+    }
+
+    fn member_access(&self, at: usize, open: Option<usize>) -> MemberAccess {
+        let shared = self.has_public_members(at, open);
+        let hidden = self.is_hidden_container(at);
+        match (shared, hidden, self.words.text(at)) {
+            (true, _, _) => MemberAccess::Public,
+            (_, true, Self::EXTENSION) => MemberAccess::PrivateUnlessWider,
+            (_, true, _) => MemberAccess::Private,
+            _ => MemberAccess::AsWritten,
+        }
+    }
+
+    fn is_hidden_container(&self, at: usize) -> bool {
+        (self.words.line_begin(at)..at)
+            .rev()
+            .take_while(|&index| self.words.is_name(index))
+            .any(|index| self.spelling.is_private_word(self.words.text(index)))
     }
 
     fn has_public_members(&self, at: usize, open: Option<usize>) -> bool {
@@ -112,7 +132,7 @@ impl<'r, 'a> BracedMembers<'r, 'a> {
 
     fn read_member(&mut self, at: usize, container: &Container) -> usize {
         let head = self.head(at, container.depth);
-        self.take(head, at, container.public_members)
+        self.take(head, at, container.access)
     }
 
     fn head(&self, at: usize, depth: usize) -> Option<Head> {
@@ -120,11 +140,11 @@ impl<'r, 'a> BracedMembers<'r, 'a> {
         starts.then(|| self.head_parts(at, depth))
     }
 
-    fn take(&mut self, head: Option<Head>, at: usize, public_members: bool) -> usize {
+    fn take(&mut self, head: Option<Head>, at: usize, access: MemberAccess) -> usize {
         let Some(head) = head else {
             return at + 1;
         };
-        let method = self.method(&head, public_members);
+        let method = self.method(&head, access);
         self.methods.push(method);
         head.resume
     }
@@ -189,15 +209,30 @@ impl<'r, 'a> BracedMembers<'r, 'a> {
         }
     }
 
-    fn method(&self, head: &Head, public_members: bool) -> Method {
+    fn method(&self, head: &Head, access: MemberAccess) -> Method {
         Method {
             name: self.words.text(head.name_at).to_owned(),
             head: head.at,
-            public: public_members | !self.is_private(head),
+            public: self.is_public(head, access),
             body: head.body.clone(),
             receiver: self.receiver(head),
             nested: Vec::new(),
         }
+    }
+
+    fn is_public(&self, head: &Head, access: MemberAccess) -> bool {
+        let written = !self.is_private(head);
+        match access {
+            MemberAccess::Public => true,
+            MemberAccess::Private => false,
+            MemberAccess::PrivateUnlessWider => written & self.has_wider_word(head),
+            MemberAccess::AsWritten => written,
+        }
+    }
+
+    fn has_wider_word(&self, head: &Head) -> bool {
+        let line = self.words.line_begin(head.at)..head.at;
+        self.words.has_word(line, self.spelling.wider_words())
     }
 
     fn receiver(&self, head: &Head) -> String {

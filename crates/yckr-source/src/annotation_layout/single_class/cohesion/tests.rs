@@ -1143,3 +1143,87 @@ fn a_refused_project_names_the_line_and_the_column() {
         "{text}"
     );
 }
+
+#[test]
+fn a_method_of_a_swift_private_extension_counts_as_private() {
+    for marker in ["private", "fileprivate", "@MainActor private"] {
+        let source = format!(
+            "@Service\nfinal class ItemService {{\n    func load(_ items: [Item]) -> Item? {{\n        return pick(items)\n    }}\n}}\n\n{marker} extension ItemService {{\n    func pick(_ items: [Item]) -> Item? {{\n        if items.isEmpty {{ return nil }}\n        return items[0]\n    }}\n}}\n"
+        );
+        assert_eq!(
+            messages("client/services/ItemService.swift", &source),
+            Vec::<String>::new(),
+            "{marker}"
+        );
+    }
+}
+
+#[test]
+fn a_method_of_a_swift_private_extension_still_holds_at_most_one_decision() {
+    let source = "private extension ItemService {\n    func pick(_ items: [Item]) -> Int {\n        if items.isEmpty { return 0 }\n        return items.count > 1 ? 2 : 1\n    }\n}\n";
+    let found = messages("client/services/ItemService.swift", source);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].starts_with("Private method `pick` holds 2"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_swift_method_with_its_own_wider_access_stays_public_in_a_private_extension() {
+    for access in ["public", "internal"] {
+        let source = format!(
+            "private extension ItemService {{\n    {access} func pick(_ items: [Item]) -> Int {{\n        if items.isEmpty {{ return 0 }}\n        return 1\n    }}\n}}\n"
+        );
+        let found = messages("client/services/ItemService.swift", &source);
+        assert_eq!(found.len(), 1, "{access}: {found:?}");
+        assert!(found[0].starts_with("Public method `pick`"), "{found:?}");
+    }
+}
+
+#[test]
+fn a_method_of_a_plain_swift_extension_stays_public() {
+    let source = "extension ItemService {\n    func pick(_ items: [Item]) -> Int {\n        if items.isEmpty { return 0 }\n        return 1\n    }\n}\n";
+    let found = messages("client/services/ItemService.swift", source);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].starts_with("Public method `pick`"), "{found:?}");
+}
+
+#[test]
+fn a_method_of_a_kotlin_private_class_or_object_counts_as_private() {
+    for declaration in [
+        "private class ItemPicker(private val limit: Int)",
+        "private data class ItemPicker(val limit: Int)",
+        "private object ItemPicker",
+    ] {
+        for access in ["", "public "] {
+            let source = format!(
+                "@Service\nclass ItemService {{\n    fun load(items: List<Item>): Item? = picker.pick(items)\n}}\n\n{declaration} {{\n    {access}fun pick(items: List<Item>): Item? {{\n        if (items.isEmpty()) return null\n        return items[0]\n    }}\n}}\n"
+            );
+            assert_eq!(
+                messages("client/services/ItemService.kt", &source),
+                Vec::<String>::new(),
+                "{declaration} {access}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_method_of_a_kotlin_private_class_still_holds_at_most_one_decision() {
+    let source = "private class ItemPicker {\n    fun pick(items: List<Item>): Int {\n        if (items.isEmpty()) return 0\n        return if (items.size > 1) 2 else 1\n    }\n}\n";
+    let found = messages("client/services/ItemService.kt", source);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].starts_with("Private method `pick` holds 2"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_kotlin_class_with_a_private_constructor_value_keeps_its_public_methods() {
+    let source = "class ItemService(private val store: Store) {\n    fun pick(items: List<Item>): Int {\n        if (items.isEmpty()) return 0\n        return 1\n    }\n}\n";
+    let found = messages("client/services/ItemService.kt", source);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].starts_with("Public method `pick`"), "{found:?}");
+}

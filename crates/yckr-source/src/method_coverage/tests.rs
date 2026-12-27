@@ -1055,6 +1055,13 @@ fn every_language_reports_its_own_public_methods() {
     }
 }
 
+#[test]
+fn a_cpp_method_counts_as_public_only_in_a_public_section() {
+    let source = "#pragma once\n\nclass [[Service]] CatalogService {\n    int before() const { return 1; }\n\npublic:\n    int total() const { return 2; }\n\nprivate:\n    int hidden() const { return 3; }\n\nprotected:\n    int guarded() const { return 4; }\n\npublic:\n    int count() const { return 5; }\n};\n";
+    let report = report_for(&[("server/services/CatalogService.hpp", source)]);
+    assert_eq!(uncovered_methods(&report), ["total", "count"], "{report:?}");
+}
+
 const FSHARP_CATALOG: &str = "[<Service>]\ntype CatalogService() =\n    member this.Total() : int = 2\n\n    member this.Load(name: string) : string =\n        let trimmed = name.Trim()\n        trimmed\n\n    member private this.Hidden() : int = 3\n";
 
 #[test]

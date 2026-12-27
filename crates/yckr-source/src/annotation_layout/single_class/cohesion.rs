@@ -31,6 +31,7 @@ mod kotlin_elvis_return;
 mod layout;
 mod lua_error_return;
 mod lua_functions;
+mod member_access;
 mod method;
 mod scanned;
 mod spelling;

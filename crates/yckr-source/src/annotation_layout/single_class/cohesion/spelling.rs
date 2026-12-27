@@ -14,6 +14,7 @@ pub(in super::super) struct Spelling {
     heads: &'static [&'static str],
     containers: &'static [&'static str],
     private_words: &'static [&'static str],
+    wider_words: &'static [&'static str],
     query_syntax: bool,
     error_idiom: ErrorIdiom,
     receiver_groups: bool,
@@ -197,6 +198,7 @@ impl Spelling {
         heads: &[],
         containers: &["class"],
         private_words: &[],
+        wider_words: &[],
         query_syntax: false,
         error_idiom: ErrorIdiom::None,
         receiver_groups: false,
@@ -260,6 +262,7 @@ impl Spelling {
         heads: &["func", "init"],
         containers: &["class", "struct", "extension", "actor"],
         private_words: &["private", "fileprivate"],
+        wider_words: &["internal", "package", "public", "open"],
         error_idiom: ErrorIdiom::SwiftGuard,
         private_hint: "a private method, such as `private func pick(_ value: Item) -> Item`",
         ..Self::JAVASCRIPT
@@ -431,6 +434,10 @@ impl Spelling {
 
     pub(in super::super) fn is_private_word(&self, word: &str) -> bool {
         self.private_words.contains(&word)
+    }
+
+    pub(in super::super) const fn wider_words(&self) -> &'static [&'static str] {
+        self.wider_words
     }
 
     pub(in super::super) const fn has_query_syntax(&self) -> bool {
