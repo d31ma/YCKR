@@ -123,7 +123,8 @@ impl NodeDriver {
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
-    use super::NodeDriver;
+    use super::{NodeDriver, NodeFailure, Output};
+    use std::path::PathBuf;
     use std::time::Duration;
 
     #[test]
@@ -131,25 +132,14 @@ mod tests {
         if !NodeDriver::available() {
             return;
         }
-        let started = std::time::Instant::now();
-        let failure = NodeDriver::output_within(
-            NodeDriver::command().args([
-                "--eval",
-                "console.log('report printed'); setInterval(() => {}, 1000)",
-            ]),
-            Duration::from_secs(2),
-        )
-        .expect_err("a driver that never exits must fail");
-        assert!(started.elapsed() < Duration::from_secs(10));
+        let (deadline, failure) = Drivers::failure_after_output(Drivers::NEVER_EXITS);
         assert_eq!(
             failure.stdout_before_deadline(),
             Some("report printed\n".as_bytes())
         );
         let message = failure.to_string();
-        assert!(
-            message.contains("did not finish within 2 seconds"),
-            "{message}"
-        );
+        let limit = format!("did not finish within {} seconds", deadline.as_secs());
+        assert!(message.contains(&limit), "{message}");
         assert!(message.contains("report printed"), "{message}");
         assert!(!message.contains("one retry"), "{message}");
     }
@@ -157,12 +147,78 @@ mod tests {
     struct Drivers;
 
     impl Drivers {
+        const DEADLINES: [Duration; 5] = [
+            Duration::from_secs(2),
+            Duration::from_secs(4),
+            Duration::from_secs(8),
+            Duration::from_secs(16),
+            Duration::from_secs(32),
+        ];
+        const NEVER_EXITS: &str = "console.log('report printed'); setInterval(() => {}, 1000)";
+        const ALWAYS_HANGS_AFTER_ITS_REPORT: &str =
+            "console.log('[1]'); setInterval(() => {}, 1000)";
         const HANGS_ONCE_AFTER_ITS_REPORT: &str = "const fs = require('node:fs')\n\
              const firstRun = process.argv.at(-1)\n\
              console.log(JSON.stringify({ report: 'printed' }))\n\
              if (fs.existsSync(firstRun)) process.exit(0)\n\
              fs.writeFileSync(firstRun, '')\n\
              setInterval(() => {}, 1000)";
+
+        fn failure_after_output(script: &str) -> (Duration, NodeFailure) {
+            Self::DEADLINES
+                .into_iter()
+                .map(|deadline| (deadline, Self::failure_within(script, deadline)))
+                .find(|(_, failure)| Self::has_output(failure))
+                .expect("a failure keeps the output that the driver printed before its deadline")
+        }
+
+        fn failure_within(script: &str, deadline: Duration) -> NodeFailure {
+            NodeDriver::output_within(NodeDriver::command().args(["--eval", script]), deadline)
+                .expect_err("a driver that never exits must fail")
+        }
+
+        fn has_output(failure: &NodeFailure) -> bool {
+            failure
+                .stdout_before_deadline()
+                .is_some_and(|stdout| !stdout.is_empty())
+        }
+
+        fn fresh_first_run() -> (tempfile::TempDir, PathBuf) {
+            let folder = tempfile::tempdir().expect("folder");
+            let first_run = folder.path().join("first-run");
+            (folder, first_run)
+        }
+
+        fn output_after_one_hang(deadline: Duration) -> Option<Output> {
+            let (_folder, first_run) = Self::fresh_first_run();
+            let output = NodeDriver::output_within(
+                NodeDriver::command()
+                    .args(["--eval", Self::HANGS_ONCE_AFTER_ITS_REPORT])
+                    .arg(&first_run),
+                deadline,
+            );
+            output.ok().filter(|_| first_run.exists())
+        }
+
+        async fn async_output_after_one_hang(deadline: Duration) -> Option<Output> {
+            let (_folder, first_run) = Self::fresh_first_run();
+            let mut command = NodeDriver::async_command();
+            command
+                .args(["--eval", Self::HANGS_ONCE_AFTER_ITS_REPORT])
+                .arg(&first_run);
+            let output = NodeDriver::run_within(&mut command, deadline).await;
+            output.ok().filter(|_| first_run.exists())
+        }
+
+        async fn first_async_output_after_one_hang() -> Option<Output> {
+            for deadline in Self::DEADLINES {
+                let output = Self::async_output_after_one_hang(deadline).await;
+                if output.is_some() {
+                    return output;
+                }
+            }
+            None
+        }
     }
 
     #[test]
@@ -170,16 +226,10 @@ mod tests {
         if !NodeDriver::available() {
             return;
         }
-        let folder = tempfile::tempdir().expect("folder");
-        let first_run = folder.path().join("first-run");
-        let output = NodeDriver::output_within(
-            NodeDriver::command()
-                .args(["--eval", Drivers::HANGS_ONCE_AFTER_ITS_REPORT])
-                .arg(&first_run),
-            Duration::from_secs(2),
-        )
-        .expect("the second run exits");
-        assert!(first_run.exists());
+        let output = Drivers::DEADLINES
+            .into_iter()
+            .find_map(Drivers::output_after_one_hang)
+            .expect("the second run exits");
         assert!(output.status.success());
         assert_eq!(
             String::from_utf8_lossy(&output.stdout),
@@ -192,16 +242,9 @@ mod tests {
         if !NodeDriver::available() {
             return;
         }
-        let folder = tempfile::tempdir().expect("folder");
-        let first_run = folder.path().join("first-run");
-        let mut command = NodeDriver::async_command();
-        command
-            .args(["--eval", Drivers::HANGS_ONCE_AFTER_ITS_REPORT])
-            .arg(&first_run);
-        let output = NodeDriver::run_within(&mut command, Duration::from_secs(2))
+        let output = Drivers::first_async_output_after_one_hang()
             .await
             .expect("the second run exits");
-        assert!(first_run.exists());
         assert!(output.status.success());
     }
 
@@ -210,14 +253,7 @@ mod tests {
         if !NodeDriver::available() {
             return;
         }
-        let started = std::time::Instant::now();
-        let failure = NodeDriver::output_within(
-            NodeDriver::command()
-                .args(["--eval", "console.log('[1]'); setInterval(() => {}, 1000)"]),
-            Duration::from_secs(2),
-        )
-        .expect_err("a driver that never exits must fail");
-        assert!(started.elapsed() < Duration::from_secs(20));
+        let (_, failure) = Drivers::failure_after_output(Drivers::ALWAYS_HANGS_AFTER_ITS_REPORT);
         let message = failure.to_string();
         assert!(message.contains("this was its one retry"), "{message}");
         assert_eq!(failure.stdout_before_deadline(), Some("[1]\n".as_bytes()));

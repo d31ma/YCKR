@@ -250,6 +250,7 @@ mod tests {
     impl FakeProduct {
         const PIPE_BYTES: usize = 256 * 1024;
         const PIECE_BYTES: usize = 4_096;
+        const GENEROUS_LIMIT: Duration = Duration::from_mins(2);
         const WRONG_TOKEN: &'static str = "fixture_token_that_is_wrong_000000000000000";
 
         fn start() -> (Self, DuplexStream, DuplexStream) {
@@ -310,7 +311,9 @@ mod tests {
         let (mut product, writer, reader) = FakeProduct::start();
         let token = product.own_token();
         product.say_line(&FakeProduct::hello(&token, &[1])).await;
-        let opened = product.open(writer, reader, Duration::from_secs(5)).await;
+        let opened = product
+            .open(writer, reader, FakeProduct::GENEROUS_LIMIT)
+            .await;
         assert!(opened.is_ok());
         assert!(product.heard().await.contains("\"kind\":\"ready\""));
     }
@@ -320,7 +323,9 @@ mod tests {
         let (mut product, writer, reader) = FakeProduct::start();
         let hello = FakeProduct::hello(FakeProduct::WRONG_TOKEN, &[1]);
         product.say_line(&hello).await;
-        let opened = product.open(writer, reader, Duration::from_secs(5)).await;
+        let opened = product
+            .open(writer, reader, FakeProduct::GENEROUS_LIMIT)
+            .await;
         assert_eq!(
             opened.err().as_deref(),
             Some("the control token does not match")
@@ -335,7 +340,9 @@ mod tests {
         product
             .say_line(&json!({ "protocol_version": 1, "kind": "event", "state": "starting" }))
             .await;
-        let opened = product.open(writer, reader, Duration::from_secs(5)).await;
+        let opened = product
+            .open(writer, reader, FakeProduct::GENEROUS_LIMIT)
+            .await;
         let message = opened.err().unwrap_or_default();
         assert!(message.contains("must be hello"), "{message}");
     }
@@ -344,7 +351,9 @@ mod tests {
     async fn plain_text_before_hello_is_refused() {
         let (mut product, writer, reader) = FakeProduct::start();
         product.say("listening on port 3000\n").await;
-        let opened = product.open(writer, reader, Duration::from_secs(5)).await;
+        let opened = product
+            .open(writer, reader, FakeProduct::GENEROUS_LIMIT)
+            .await;
         assert!(opened.is_err());
         assert!(
             product
@@ -359,7 +368,7 @@ mod tests {
         let (product, writer, reader) = FakeProduct::start();
         let FakeProduct { output, token, .. } = product;
         drop(output);
-        let until = Instant::now() + Duration::from_secs(5);
+        let until = Instant::now() + FakeProduct::GENEROUS_LIMIT;
         let opened =
             ControlConnection::open(Box::new(writer), Box::new(reader), &token, until).await;
         assert_eq!(
@@ -383,7 +392,9 @@ mod tests {
         let (mut product, writer, reader) = FakeProduct::start();
         let token = product.own_token();
         product.say_line(&FakeProduct::hello(&token, &[2])).await;
-        let opened = product.open(writer, reader, Duration::from_secs(5)).await;
+        let opened = product
+            .open(writer, reader, FakeProduct::GENEROUS_LIMIT)
+            .await;
         assert_eq!(
             opened.err().as_deref(),
             Some("this launcher speaks protocol 1; the product speaks 2")
@@ -398,7 +409,7 @@ mod tests {
         let token = product.own_token();
         product.say_line(&FakeProduct::hello(&token, &[1])).await;
         let mut connection = product
-            .open(writer, reader, Duration::from_secs(5))
+            .open(writer, reader, FakeProduct::GENEROUS_LIMIT)
             .await
             .expect("the link opens");
         let long = "x".repeat(LauncherLine::MAX_LINE_BYTES + 1);
@@ -417,7 +428,7 @@ mod tests {
         let token = product.own_token();
         product.say_line(&FakeProduct::hello(&token, &[1])).await;
         let mut connection = product
-            .open(writer, reader, Duration::from_secs(5))
+            .open(writer, reader, FakeProduct::GENEROUS_LIMIT)
             .await
             .expect("the link opens");
         let exact = "x".repeat(LauncherLine::MAX_LINE_BYTES);
@@ -436,7 +447,7 @@ mod tests {
         let hello = FakeProduct::hello(&token, &[1]);
         product.say(&format!("{hello}\r\n")).await;
         let mut connection = product
-            .open(writer, reader, Duration::from_secs(5))
+            .open(writer, reader, FakeProduct::GENEROUS_LIMIT)
             .await
             .expect("the link opens");
         let event = json!({ "protocol_version": 1, "kind": "event", "state": "ready" });
@@ -453,7 +464,7 @@ mod tests {
         let token = product.own_token();
         product.say_line(&FakeProduct::hello(&token, &[1])).await;
         let mut connection = product
-            .open(writer, reader, Duration::from_secs(5))
+            .open(writer, reader, FakeProduct::GENEROUS_LIMIT)
             .await
             .expect("the link opens");
         let event = json!({ "protocol_version": 1, "kind": "event", "state": "ready" }).to_string();
@@ -474,7 +485,7 @@ mod tests {
         let token = product.own_token();
         product.say_line(&FakeProduct::hello(&token, &[1])).await;
         let mut connection = product
-            .open(writer, reader, Duration::from_secs(5))
+            .open(writer, reader, FakeProduct::GENEROUS_LIMIT)
             .await
             .expect("the link opens");
         let piece = "x".repeat(FakeProduct::PIECE_BYTES);
@@ -498,7 +509,7 @@ mod tests {
         let token = product.own_token();
         product.say_line(&FakeProduct::hello(&token, &[1])).await;
         let mut connection = product
-            .open(writer, reader, Duration::from_secs(5))
+            .open(writer, reader, FakeProduct::GENEROUS_LIMIT)
             .await
             .expect("the link opens");
         drop(product);

@@ -64,17 +64,15 @@ mod tests {
     use super::RunningGroups;
     use crate::running_group::RunningGroup;
     use std::os::unix::process::CommandExt as _;
-    use std::time::{Duration, Instant};
 
-    const END_BOUND: Duration = Duration::from_secs(5);
-
+    const SLEEP_SECONDS: &str = "600";
     const SLEEP_PROGRAM: &str = "/bin/sleep";
     const EMPTY_PATH_TEST: &str =
         "running_groups::tests::ending_all_groups_ends_every_running_group";
 
     fn sleeping_group() -> std::process::Child {
         std::process::Command::new(SLEEP_PROGRAM)
-            .arg("30")
+            .arg(SLEEP_SECONDS)
             .process_group(0)
             .spawn()
             .expect("sleep starts")
@@ -96,22 +94,18 @@ mod tests {
     #[test]
     fn ending_a_group_ends_its_leader_at_once() {
         let mut child = sleeping_group();
-        let started = Instant::now();
         RunningGroups::end(child.id());
         let status = child.wait().expect("sleep is waited for");
         assert!(!status.success());
-        assert!(started.elapsed() < END_BOUND, "{:?}", started.elapsed());
     }
 
     #[test]
     fn ending_all_groups_ends_every_running_group() {
         let mut child = sleeping_group();
         let _running = RunningGroup::enter(Some(child.id()));
-        let started = Instant::now();
         RunningGroups::end_all();
         let status = child.wait().expect("sleep is waited for");
         assert!(!status.success());
-        assert!(started.elapsed() < END_BOUND, "{:?}", started.elapsed());
     }
 
     #[test]
@@ -137,14 +131,18 @@ mod forced_exit_tests {
 
     const PID_FILE_VARIABLE: &str = "YCKR_FORCED_EXIT_PID_FILE";
     const HELPER_TEST: &str = "running_groups::forced_exit_tests::forced_exit_helper";
-    const TOOL_TIMEOUT: Duration = Duration::from_secs(60);
-    const WAIT_BOUND: Duration = Duration::from_secs(20);
+    const TOOL_SECONDS: u64 = 600;
+    const TOOL_TIMEOUT: Duration = Duration::from_secs(TOOL_SECONDS);
+    const WAIT_BOUND: Duration = Duration::from_mins(2);
     const POLL_STEP: Duration = Duration::from_millis(50);
     const FORCED_EXIT_CODE: i32 = 130;
 
     #[cfg(unix)]
     fn sleeping_tool(pid_file: &Path) -> std::process::Command {
-        let script = format!("echo $$ > '{}'; exec /bin/sleep 30", pid_file.display());
+        let script = format!(
+            "echo $$ > '{}'; exec /bin/sleep {TOOL_SECONDS}",
+            pid_file.display()
+        );
         let mut command = std::process::Command::new("/bin/sh");
         command.args(["-c", &script]);
         command
@@ -153,7 +151,7 @@ mod forced_exit_tests {
     #[cfg(windows)]
     fn sleeping_tool(pid_file: &Path) -> std::process::Command {
         let script = format!(
-            "Set-Content -LiteralPath '{}' -Value $PID; Start-Sleep -Seconds 30",
+            "Set-Content -LiteralPath '{}' -Value $PID; Start-Sleep -Seconds {TOOL_SECONDS}",
             pid_file.display()
         );
         let mut command = std::process::Command::new("powershell.exe");

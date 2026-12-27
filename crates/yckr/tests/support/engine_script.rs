@@ -9,7 +9,7 @@ pub struct EngineScript {
 
 impl EngineScript {
     pub const BEHAVIOR_SUFFIX: &'static str = ".behavior";
-    const WAIT_BOUND: Duration = Duration::from_secs(20);
+    const WAIT_BOUND: Duration = Duration::from_mins(4);
     const POLL: Duration = Duration::from_millis(20);
     const TIMED_OUT: i32 = 97;
     const UNKNOWN_COMMAND: i32 = 96;

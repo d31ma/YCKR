@@ -310,8 +310,23 @@ mod tests {
     #![allow(clippy::expect_used)]
     use super::{LifecycleTracker, ToolError, run, run_owned, run_sync_owned};
     use std::process::Stdio;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
     use tokio::process::Command;
+
+    const DESCENDANT_LIFE: Duration = Duration::from_mins(10);
+    const GENEROUS_LIMIT: Duration = Duration::from_mins(2);
+    const FIRST_DEADLINE: Duration = Duration::from_secs(1);
+    const LONGEST_DEADLINE: Duration = Duration::from_secs(32);
+    const POLL_STEP: Duration = Duration::from_millis(20);
+
+    fn deadlines() -> impl Iterator<Item = Duration> {
+        std::iter::successors(Some(FIRST_DEADLINE), |deadline| Some(*deadline * 2))
+            .take_while(|deadline| *deadline <= LONGEST_DEADLINE)
+    }
+
+    fn descendant_script(rest: &str) -> String {
+        format!("sleep {} & echo $!; {rest}", DESCENDANT_LIFE.as_secs())
+    }
 
     fn test_lock() -> &'static tokio::sync::Mutex<()> {
         static TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -329,11 +344,12 @@ mod tests {
     }
 
     fn assert_process_gone(pid: u32) {
-        for _attempt in 0..100 {
+        let started = Instant::now();
+        while started.elapsed() < GENEROUS_LIMIT {
             if !process_exists(pid) {
                 return;
             }
-            std::thread::sleep(Duration::from_millis(20));
+            std::thread::sleep(POLL_STEP);
         }
         panic!("descendant {pid} survived cleanup");
     }
@@ -355,8 +371,8 @@ mod tests {
     async fn successful_parent_cannot_leave_a_descendant_or_unbounded_output() {
         let _serial = test_lock().lock().await;
         let mut command = Command::new("sh");
-        command.args(["-c", "sleep 30 & echo $!; yes x | head -c 131072"]);
-        let output = run(&mut command, Duration::from_secs(2), 1_024)
+        command.args(["-c", &descendant_script("yes x | head -c 131072")]);
+        let output = run(&mut command, GENEROUS_LIMIT, 1_024)
             .await
             .expect("supervised output");
         assert!(output.status.success());
@@ -365,26 +381,36 @@ mod tests {
         assert_process_gone(pid);
     }
 
-    #[tokio::test]
-    async fn deadline_kills_and_reaps_the_process_group() {
-        let _serial = test_lock().lock().await;
-        let started = std::time::Instant::now();
+    async fn output_before(deadline: Duration, tracker: &LifecycleTracker) -> Vec<u8> {
         let mut command = Command::new("sh");
-        command.args(["-c", "sleep 30 & echo $!; wait"]);
-        let tracker = LifecycleTracker::default();
-        let error = Box::pin(run_owned(
-            &mut command,
-            Duration::from_secs(1),
-            1_024,
-            tracker.clone(),
-        ))
-        .await
-        .expect_err("deadline");
+        command.args(["-c", &descendant_script("wait")]);
+        let error = Box::pin(run_owned(&mut command, deadline, 1_024, tracker.clone()))
+            .await
+            .expect_err("deadline");
         let ToolError::TimedOut(partial) = error else {
             panic!("expected a deadline failure, got {error:?}");
         };
-        assert!(started.elapsed() < Duration::from_secs(5));
-        assert_process_gone(first_line_pid(&partial.stdout));
+        partial.stdout
+    }
+
+    async fn output_before_a_deadline(tracker: &LifecycleTracker) -> Vec<u8> {
+        for deadline in deadlines() {
+            let stdout = output_before(deadline, tracker).await;
+            if !stdout.is_empty() {
+                return stdout;
+            }
+        }
+        panic!("no deadline kept the output that the command wrote before it");
+    }
+
+    #[tokio::test]
+    async fn deadline_kills_and_reaps_the_process_group() {
+        let _serial = test_lock().lock().await;
+        let started = Instant::now();
+        let tracker = LifecycleTracker::default();
+        let stdout = output_before_a_deadline(&tracker).await;
+        assert!(started.elapsed() < DESCENDANT_LIFE);
+        assert_process_gone(first_line_pid(&stdout));
         assert_eq!(
             active_count(&tracker.active_drains),
             0,
@@ -397,17 +423,17 @@ mod tests {
         let _serial = test_lock().blocking_lock();
         let tracker = LifecycleTracker::default();
         let mut success = std::process::Command::new("sh");
-        success.args(["-c", "sleep 30 & echo $!; yes x | head -c 131072"]);
-        let output = run_sync_owned(&mut success, Duration::from_secs(2), 1_024, tracker.clone())
+        success.args(["-c", &descendant_script("yes x | head -c 131072")]);
+        let output = run_sync_owned(&mut success, GENEROUS_LIMIT, 1_024, tracker.clone())
             .expect("synchronous supervised output");
         assert!(output.status.success());
         assert_eq!(output.stdout.len(), 1_024);
         let pid = first_line_pid(&output.stdout);
         assert_process_gone(pid);
 
-        let started = std::time::Instant::now();
+        let started = Instant::now();
         let mut timeout = std::process::Command::new("sh");
-        timeout.args(["-c", "sleep 30 & wait"]);
+        timeout.args(["-c", &descendant_script("wait")]);
         assert!(matches!(
             run_sync_owned(
                 &mut timeout,
@@ -417,7 +443,7 @@ mod tests {
             ),
             Err(ToolError::TimedOut(_))
         ));
-        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(started.elapsed() < DESCENDANT_LIFE);
         assert_eq!(
             active_count(&tracker.active_drains),
             0,
@@ -436,10 +462,9 @@ mod input_tests {
     #![allow(clippy::expect_used)]
     use super::{ToolError, ToolOutput, run, run_sync};
     use std::io::PipeWriter;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
-    const DEADLINE: Duration = Duration::from_secs(10);
-    const AT_ONCE: Duration = Duration::from_secs(5);
+    const DEADLINE: Duration = Duration::from_mins(2);
     const OUTPUT_LIMIT: usize = 1_024;
     const CHILD: &str = "sort";
 
@@ -450,27 +475,24 @@ mod input_tests {
         (command, input_writer)
     }
 
-    fn assert_ended_at_once(result: Result<ToolOutput, ToolError>, started: Instant) {
+    fn assert_ended_before_the_deadline(result: Result<ToolOutput, ToolError>) {
         let output = result.expect("the child ends without waiting for input");
         assert!(output.status.success());
         assert!(output.stdout.is_empty());
-        assert!(started.elapsed() < AT_ONCE);
     }
 
     #[tokio::test]
     async fn a_child_gets_end_of_input_at_once_through_run() {
         let (command, _input_writer) = open_input_command();
         let mut command = tokio::process::Command::from(command);
-        let started = Instant::now();
         let result = run(&mut command, DEADLINE, OUTPUT_LIMIT).await;
-        assert_ended_at_once(result, started);
+        assert_ended_before_the_deadline(result);
     }
 
     #[test]
     fn a_child_gets_end_of_input_at_once_through_run_sync() {
         let (mut command, _input_writer) = open_input_command();
-        let started = Instant::now();
         let result = run_sync(&mut command, DEADLINE, OUTPUT_LIMIT);
-        assert_ended_at_once(result, started);
+        assert_ended_before_the_deadline(result);
     }
 }

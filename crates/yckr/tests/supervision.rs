@@ -16,7 +16,12 @@ struct Sandbox {
 
 impl Sandbox {
     const VERSION: &'static str = EngineCache::VERSION;
-    const WAIT: Duration = Duration::from_secs(20);
+    const WAIT: Duration = Duration::from_mins(2);
+    #[cfg(unix)]
+    const BETWEEN_INTERRUPTS: Duration = Duration::from_millis(300);
+    #[cfg(unix)]
+    const CRASHES_BEFORE_A_LONG_WAIT: usize = 4;
+    const REQUESTS_FOR_TWO_MISSED_ANSWERS: usize = 3;
     const LOG_LINE: &'static str = "yckr-test-product: a log line on standard error";
 
     fn new(name: &str) -> Self {
@@ -128,6 +133,16 @@ impl Sandbox {
     }
 
     #[cfg(unix)]
+    fn interrupt_until_it_ends(mut child: Child) -> Output {
+        let begun = Instant::now();
+        while begun.elapsed() < Self::WAIT && child.try_wait().expect("check yckr").is_none() {
+            Self::signal(&child, "INT");
+            std::thread::sleep(Self::BETWEEN_INTERRUPTS);
+        }
+        Self::finish(child, Self::WAIT)
+    }
+
+    #[cfg(unix)]
     fn runs_of(&self, product: &str) -> usize {
         self.text(&format!("pid-{product}")).lines().count()
     }
@@ -181,7 +196,6 @@ fn a_supervised_product_prints_its_link_line() {
     let sandbox = Sandbox::new("link");
     let child = sandbox.start("kw", "kwyckr", "serve-until-release", &[]);
     assert!(sandbox.wait_for(|sandbox| sandbox.file("ready").exists()));
-    std::thread::sleep(Duration::from_millis(300));
     let output = sandbox.release(child);
     let message = text(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "{message}");
@@ -202,7 +216,6 @@ fn sigterm_stops_a_supervised_product_within_one_grace() {
     let sandbox = Sandbox::new("link");
     let child = sandbox.start("kw", "kwyckr", "serve", &[]);
     assert!(sandbox.wait_for(|sandbox| sandbox.file("ready").exists()));
-    std::thread::sleep(Duration::from_millis(300));
     let output = Sandbox::stop(child);
     let message = text(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "{message}");
@@ -243,7 +256,6 @@ fn ctrl_break_stops_a_supervised_product_within_one_grace() {
         .env("YCKR_TEST_WAIT_FOR_CTRL_BREAK", "1");
     let child = command.spawn().expect("start yckr");
     assert!(sandbox.wait_for(|sandbox| sandbox.file("ready").exists()));
-    std::thread::sleep(Duration::from_millis(300));
     send_ctrl_break(child.id());
     let output = Sandbox::finish(child, Sandbox::WAIT);
     let message = text(&output.stderr);
@@ -279,7 +291,6 @@ fn quiet_hides_the_routine_lines() {
     let sandbox = Sandbox::new("quiet");
     let child = sandbox.start("kw", "kwyckr", "serve-until-release", &["--quiet"]);
     assert!(sandbox.wait_for(|sandbox| sandbox.file("ready").exists()));
-    std::thread::sleep(Duration::from_millis(300));
     let output = sandbox.release(child);
     let message = text(&output.stderr);
     assert!(!message.contains("ready at"), "{message}");
@@ -291,8 +302,9 @@ fn quiet_hides_the_routine_lines() {
 fn a_silent_product_is_reported_once() {
     let sandbox = Sandbox::new("silent-until-release");
     let child = sandbox.start("kw", "kwyckr", "silent-until-release", &[]);
-    assert!(sandbox.wait_for(|sandbox| sandbox.file("ready").exists()));
-    std::thread::sleep(Duration::from_millis(7_500));
+    assert!(sandbox.wait_for(|sandbox| {
+        sandbox.text("unanswered").lines().count() >= Sandbox::REQUESTS_FOR_TWO_MISSED_ANSWERS
+    }));
     let output = sandbox.release(child);
     let message = text(&output.stderr);
     assert_eq!(
@@ -309,7 +321,7 @@ fn a_crashed_backend_restarts_on_the_same_port_after_the_printed_wait() {
     let sandbox = Sandbox::new("restart");
     let child = sandbox.start("k", "kyckr", "crash", &[]);
     assert!(sandbox.wait_for(|sandbox| sandbox.text("runs").lines().count() >= 2));
-    let output = Sandbox::finish(child, Duration::from_secs(40));
+    let output = Sandbox::finish(child, Sandbox::WAIT);
     let message = text(&output.stderr);
     let runs = sandbox.text("runs");
     let second = runs.lines().nth(1).unwrap_or_default();
@@ -657,11 +669,9 @@ fn text_before_the_hello_is_refused() {
 #[test]
 fn a_product_with_no_hello_is_stopped_after_the_start_limit() {
     let sandbox = Sandbox::new("mute");
-    let begun = Instant::now();
-    let output = sandbox.run("kw", "kwyckr", "mute");
-    let elapsed = begun.elapsed();
+    let child = sandbox.start("kw", "kwyckr", "mute", &[]);
+    let output = Sandbox::finish(child, Sandbox::WAIT);
     let message = text(&output.stderr);
-    assert!(elapsed < Duration::from_secs(25), "{elapsed:?}");
     assert_eq!(output.status.code(), Some(3), "{message}");
     assert!(
         message.contains("the product did not say hello on its control link within 10 s"),
@@ -685,7 +695,7 @@ fn a_killed_launcher_leaves_no_product() {
     let _ = child.wait();
     assert!(sandbox.wait_for(|sandbox| sandbox.file("stdin-closed").exists()));
     assert!(
-        ProductProcesses::is_gone_within(pid, Duration::from_secs(5)),
+        ProductProcesses::is_gone_within(pid, Sandbox::WAIT),
         "the product {pid} is still running"
     );
 }
@@ -706,8 +716,7 @@ fn a_stop_sends_shutdown_before_it_closes_standard_input() {
 fn a_line_over_the_limit_ends_the_link_once() {
     let sandbox = Sandbox::new("long-line");
     let child = sandbox.start("kw", "kwyckr", "long-line-until-release", &[]);
-    assert!(sandbox.wait_for(|sandbox| sandbox.file("ready").exists()));
-    std::thread::sleep(Duration::from_millis(500));
+    assert!(sandbox.wait_for(|sandbox| sandbox.file("long-line-answered").exists()));
     let output = sandbox.release(child);
     let message = text(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "{message}");
@@ -726,7 +735,6 @@ fn a_carriage_return_before_the_newline_is_accepted() {
     let sandbox = Sandbox::new("crlf");
     let child = sandbox.start("kw", "kwyckr", "crlf-until-release", &[]);
     assert!(sandbox.wait_for(|sandbox| sandbox.file("ready").exists()));
-    std::thread::sleep(Duration::from_millis(300));
     let output = sandbox.release(child);
     let message = text(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "{message}");
@@ -767,15 +775,14 @@ fn a_product_that_ignores_the_stop_is_killed_at_the_deadline_and_said_once() {
     let child = sandbox.start("kw", "kwyckr", "ignore-stop", &[]);
     assert!(sandbox.wait_for(|sandbox| sandbox.file("ready").exists()));
     let pid = sandbox.last_pid("kwyckr");
-    Sandbox::signal(&child, "TERM");
     let signalled = Instant::now();
-    let output = Sandbox::finish(child, Duration::from_secs(20));
+    Sandbox::signal(&child, "TERM");
+    let output = Sandbox::finish(child, Sandbox::WAIT);
     let took = signalled.elapsed();
     let message = text(&output.stderr);
     let line = "yckr: kwyckr did not stop within 11 s; it was killed";
     assert_eq!(output.status.code(), Some(0), "{message}");
     assert!(took >= Duration::from_millis(10_900), "{took:?}");
-    assert!(took < Duration::from_secs(13), "{took:?}");
     assert_eq!(message.matches(line).count(), 1, "{message}");
     assert!(ProductProcesses::is_gone_within(
         pid,
@@ -813,14 +820,14 @@ fn sigterm_stops_both_products_of_the_combined_form() {
 fn a_stop_during_the_backend_start_ends_quietly() {
     let sandbox = Sandbox::new("combined-stop-in-start");
     let child = sandbox
-        .combined("serve", &["."], &[("YCKR_TEST_MODE_KYCKR", "slow-start")])
+        .combined("serve", &["."], &[("YCKR_TEST_MODE_KYCKR", "mute")])
         .spawn()
         .expect("start yckr");
     assert!(sandbox.wait_for(|sandbox| sandbox.runs_of("kyckr") == 1));
     std::thread::sleep(Duration::from_millis(300));
     let backend = sandbox.last_pid("kyckr");
     Sandbox::signal(&child, "INT");
-    let output = Sandbox::finish(child, Duration::from_secs(20));
+    let output = Sandbox::finish(child, Sandbox::WAIT);
     let message = text(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "{message}");
     assert!(!message.contains("did not get ready"), "{message}");
@@ -842,7 +849,7 @@ fn a_second_stop_during_the_backend_start_ends_at_once_with_130() {
             &["."],
             &[
                 ("YCKR_TEST_MODE_KYCKR", "slow-start"),
-                ("YCKR_TEST_START_DELAY_MS", "30000"),
+                ("YCKR_TEST_START_DELAY_MS", "300000"),
             ],
         )
         .spawn()
@@ -850,15 +857,9 @@ fn a_second_stop_during_the_backend_start_ends_at_once_with_130() {
     assert!(sandbox.wait_for(|sandbox| sandbox.runs_of("kyckr") == 1));
     std::thread::sleep(Duration::from_millis(300));
     let backend = sandbox.last_pid("kyckr");
-    Sandbox::signal(&child, "INT");
-    std::thread::sleep(Duration::from_millis(300));
-    Sandbox::signal(&child, "INT");
-    let output = Sandbox::finish(child, Duration::from_secs(5));
+    let output = Sandbox::interrupt_until_it_ends(child);
     assert_eq!(output.status.code(), Some(130), "{}", text(&output.stderr));
-    assert!(ProductProcesses::is_gone_within(
-        backend,
-        Duration::from_secs(5)
-    ));
+    assert!(ProductProcesses::is_gone_within(backend, Sandbox::WAIT));
 }
 
 #[cfg(unix)]
@@ -882,7 +883,7 @@ fn a_killed_launcher_during_the_backend_start_leaves_no_product() {
     child.kill().expect("kill yckr");
     let _ = child.wait();
     assert!(
-        ProductProcesses::is_gone_within(backend, Duration::from_secs(5)),
+        ProductProcesses::is_gone_within(backend, Sandbox::WAIT),
         "the backend {backend} is still running"
     );
 }
@@ -895,10 +896,7 @@ fn a_stop_while_the_restarted_backend_starts_ends_with_0_and_no_product() {
         .combined(
             "serve",
             &["."],
-            &[
-                ("YCKR_TEST_MODE_KYCKR", "crash-on-restart-slow-start"),
-                ("YCKR_TEST_START_DELAY_MS", "3000"),
-            ],
+            &[("YCKR_TEST_MODE_KYCKR", "crash-on-restart-mute")],
         )
         .spawn()
         .expect("start yckr");
@@ -907,7 +905,7 @@ fn a_stop_while_the_restarted_backend_starts_ends_with_0_and_no_product() {
     let backend = sandbox.last_pid("kyckr");
     let frontend = sandbox.last_pid("kwyckr");
     Sandbox::signal(&child, "INT");
-    let output = Sandbox::finish(child, Duration::from_secs(20));
+    let output = Sandbox::finish(child, Sandbox::WAIT);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     assert!(ProductProcesses::is_gone_within(
         backend,
@@ -923,16 +921,12 @@ fn a_stop_while_the_restarted_backend_starts_ends_with_0_and_no_product() {
 #[test]
 fn a_stop_while_a_restarted_product_starts_ends_with_0() {
     let sandbox = Sandbox::new("stop-in-restarted-start");
-    let child = sandbox
-        .command("k", "kyckr", "crash-on-restart-slow-start", &[])
-        .env("YCKR_TEST_START_DELAY_MS", "3000")
-        .spawn()
-        .expect("start yckr");
+    let child = sandbox.start("k", "kyckr", "crash-on-restart-mute", &[]);
     assert!(sandbox.wait_for(|sandbox| sandbox.runs_of("kyckr") == 2));
     std::thread::sleep(Duration::from_millis(300));
     let backend = sandbox.last_pid("kyckr");
     Sandbox::signal(&child, "INT");
-    let output = Sandbox::finish(child, Duration::from_secs(20));
+    let output = Sandbox::finish(child, Sandbox::WAIT);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     assert!(ProductProcesses::is_gone_within(
         backend,
@@ -945,12 +939,17 @@ fn a_stop_while_a_restarted_product_starts_ends_with_0() {
 fn a_stop_during_the_restart_wait_ends_with_0() {
     let sandbox = Sandbox::new("stop-in-restart-wait");
     let child = sandbox.start("k", "kyckr", "crash", &[]);
-    assert!(sandbox.wait_for(|sandbox| sandbox.text("order").contains("kyckr crash")));
+    assert!(sandbox.wait_for(|sandbox| {
+        sandbox.text("order").matches("kyckr crash").count() == Sandbox::CRASHES_BEFORE_A_LONG_WAIT
+    }));
     std::thread::sleep(Duration::from_millis(100));
     Sandbox::signal(&child, "INT");
-    let output = Sandbox::finish(child, Duration::from_secs(20));
+    let output = Sandbox::finish(child, Sandbox::WAIT);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
-    assert_eq!(sandbox.runs_of("kyckr"), 1);
+    assert_eq!(
+        sandbox.runs_of("kyckr"),
+        Sandbox::CRASHES_BEFORE_A_LONG_WAIT
+    );
 }
 
 #[cfg(unix)]

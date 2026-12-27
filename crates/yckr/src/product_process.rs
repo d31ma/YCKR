@@ -209,7 +209,8 @@ mod tests {
     struct ChildPrograms;
 
     impl ChildPrograms {
-        const GONE_WAIT: Duration = Duration::from_secs(2);
+        const CHILD_LIFE: Duration = Duration::from_mins(10);
+        const GONE_WAIT: Duration = Duration::from_mins(2);
         const GONE_POLL: Duration = Duration::from_millis(50);
 
         fn start(program: &str, arguments: &[&str]) -> Child {
@@ -244,12 +245,12 @@ mod tests {
 
         #[cfg(unix)]
         fn hangs() -> Child {
-            Self::start("/bin/sh", &["-c", "exec sleep 30"])
+            Self::start("/bin/sh", &["-c", "exec sleep 600"])
         }
 
         #[cfg(windows)]
         fn hangs() -> Child {
-            Self::start("ping.exe", &["-n", "31", "127.0.0.1"])
+            Self::start("ping.exe", &["-n", "601", "127.0.0.1"])
         }
 
         #[cfg(unix)]
@@ -285,7 +286,8 @@ mod tests {
     #[tokio::test]
     async fn a_product_that_exits_before_it_takes_the_token_gives_its_own_code() {
         let token = ControlToken::fresh().expect("token");
-        let child = ChildPrograms::exits_with_5();
+        let mut child = ChildPrograms::exits_with_5();
+        child.wait().await.expect("the product exits");
         let started = ProductProcess::start(child, Box::new(BrokenPipeSink), &token).await;
         assert!(matches!(started, Ok(Started::ExitedEarly(exit)) if exit.code == 5));
     }
@@ -303,7 +305,7 @@ mod tests {
             message.contains("did not exit; it was stopped"),
             "{message}"
         );
-        assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
+        assert!(elapsed < ChildPrograms::CHILD_LIFE, "{elapsed:?}");
         assert!(
             ChildPrograms::is_gone_within_the_wait(pid),
             "the product {pid} is still running"

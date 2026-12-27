@@ -419,7 +419,7 @@ fn a_realm_write_waits_for_the_lock_and_then_keeps_the_other_realms_newer_result
     std::fs::write(RecordedCalls::path(root.path()), failed_client).expect("client result");
     holder.unlock().expect("release the lock");
     assert_eq!(
-        done.recv_timeout(std::time::Duration::from_secs(10)),
+        done.recv_timeout(std::time::Duration::from_mins(2)),
         Ok(true)
     );
     server.join().expect("server thread");

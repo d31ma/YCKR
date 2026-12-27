@@ -20,7 +20,7 @@ struct Sandbox {
 impl Sandbox {
     const VERSION: &'static str = EngineCache::VERSION;
     const OTHER_VERSION: &'static str = "0.0.0-other";
-    const WAIT: Duration = Duration::from_secs(20);
+    const WAIT: Duration = Duration::from_mins(2);
 
     fn new(name: &str, engine_body: &str) -> Self {
         let sandbox = Self {

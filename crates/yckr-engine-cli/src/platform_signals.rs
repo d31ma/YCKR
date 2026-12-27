@@ -189,7 +189,7 @@ mod tests {
     use std::process::Command;
     use std::time::Duration;
 
-    const BOUND: Duration = Duration::from_secs(10);
+    const BOUND: Duration = Duration::from_mins(2);
 
     fn send_to_self(signal: &str) -> Result<(), Box<dyn Error>> {
         let status = Command::new("/bin/kill")

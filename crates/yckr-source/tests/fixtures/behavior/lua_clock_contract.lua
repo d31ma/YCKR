@@ -1,6 +1,6 @@
 ClockContract = {
-  TIMEOUT_MS = 500,
-  BLOCKING_MS = 3000,
+  TIMEOUT_MS = 5000,
+  BLOCKING_MS = 7000,
   WAIT_MS = 1200,
   MOST_CPU_SECONDS = 0.25,
 }

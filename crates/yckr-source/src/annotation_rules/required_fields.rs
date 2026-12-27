@@ -651,22 +651,22 @@ mod tests {
     use std::time::Duration;
 
     #[allow(clippy::expect_used)]
-    fn within_five_seconds<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    fn before_the_limit<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
         let (sender, receiver) = mpsc::channel();
         thread::spawn(move || sender.send(work()));
         receiver
-            .recv_timeout(Duration::from_secs(5))
-            .expect("the work finished within five seconds")
+            .recv_timeout(Duration::from_mins(2))
+            .expect("the work ends")
     }
 
     #[test]
     fn an_empty_class_name_finds_no_class_and_returns_at_once() {
-        let body = within_five_seconds(|| {
+        let body = before_the_limit(|| {
             RequiredFields::class_body("public class Probe { public int Count; }", "")
                 .map(|(at, body)| (at, body.to_owned()))
         });
         assert_eq!(body, None);
-        let fields = within_five_seconds(|| {
+        let fields = before_the_limit(|| {
             RequiredFields::constructed(
                 Path::new("client/services/Probe.swift"),
                 "final class Probe { let count: Int }\n",

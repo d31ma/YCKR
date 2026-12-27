@@ -29,19 +29,22 @@ impl TestProduct {
     const START_DELAY_VARIABLE: &'static str = "YCKR_TEST_START_DELAY_MS";
     const DEFAULT_START_DELAY_MS: u64 = 2_000;
     const RELEASE_POLL: Duration = Duration::from_millis(50);
-    const RELEASE_BOUND: Duration = Duration::from_secs(60);
+    const RELEASE_BOUND: Duration = Duration::from_mins(10);
     const RELEASE_TIMED_OUT: i32 = 98;
     const INPUT_ENDED: i32 = 3;
     const REFUSED: i32 = 4;
     const NOT_PIPES: i32 = 6;
     const LOG_LINE: &'static str = "yckr-test-product: a log line on standard error";
     const PLAIN_TEXT: &'static str = "listening on port 3000";
+    const MALFORMED_LINE: &'static str = "a line that the launcher answers with an error";
+    const LONG_LINE_ANSWERED_FILE: &'static str = "long-line-answered";
+    const UNANSWERED_FILE: &'static str = "unanswered";
     const LONG_LINE_BYTES: usize = 65_537;
     const WRITE_PIECE_BYTES: usize = 4_096;
     #[cfg(windows)]
     const CTRL_BREAK_FILE: &'static str = "ctrl-break";
     #[cfg(windows)]
-    const CTRL_BREAK_WAIT: Duration = Duration::from_secs(2);
+    const CTRL_BREAK_WAIT: Duration = Duration::from_secs(8);
     #[cfg(windows)]
     const CTRL_BREAK_WAIT_VARIABLE: &'static str = "YCKR_TEST_WAIT_FOR_CTRL_BREAK";
 
@@ -281,12 +284,33 @@ impl TestProduct {
         self.send(&Self::event("starting", None));
         self.record("order", &format!("{} ready", self.name));
         self.send(&Self::event("ready", Some(&self.address())));
+        self.send_text(Self::MALFORMED_LINE);
+        self.wait_for_the_error_answer();
         self.record("ready", "");
         self.record(&format!("ready-{}", self.name), "");
         if self.base_mode() == "long-line" {
-            self.send_text(&"x".repeat(Self::LONG_LINE_BYTES));
+            self.send_the_long_line();
         }
         self.follow_mode();
+    }
+
+    fn send_the_long_line(&self) {
+        self.send_text(&"x".repeat(Self::LONG_LINE_BYTES));
+        self.wait_for_the_error_answer();
+        self.record(Self::LONG_LINE_ANSWERED_FILE, "");
+    }
+
+    fn wait_for_the_error_answer(&self) {
+        while !self.next_answer_is_an_error() {}
+    }
+
+    fn next_answer_is_an_error(&self) -> bool {
+        let Some(line) = Self::read_input_line() else {
+            self.input_ended();
+        };
+        let message: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
+        self.answer(&message);
+        message["kind"] == "error"
     }
 
     fn follow_mode(&self) {
@@ -357,6 +381,7 @@ impl TestProduct {
 
     fn answer_status(&self, message: &Value) {
         if self.base_mode() == "silent" {
+            self.record(Self::UNANSWERED_FILE, "");
             return;
         }
         let request_id = message["request_id"].as_str().unwrap_or_default();

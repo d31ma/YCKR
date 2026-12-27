@@ -648,12 +648,9 @@ mod tests {
             module.as_os_str(),
             std::ffi::OsStr::new(extension),
         ]);
-        yckr_core::node_driver::NodeDriver::run_within(
-            &mut command,
-            std::time::Duration::from_secs(30),
-        )
-        .await
-        .unwrap()
+        yckr_core::node_driver::NodeDriver::run(&mut command)
+            .await
+            .unwrap()
     }
 
     #[test]
@@ -677,11 +674,7 @@ console.log(JSON.stringify(seen))
         .unwrap();
         let mut command = yckr_core::node_driver::NodeDriver::command();
         command.arg(script);
-        let output = yckr_core::node_driver::NodeDriver::output_within(
-            &mut command,
-            std::time::Duration::from_secs(20),
-        )
-        .unwrap();
+        let output = yckr_core::node_driver::NodeDriver::output(&mut command).unwrap();
         assert!(
             output.status.success(),
             "{}",
