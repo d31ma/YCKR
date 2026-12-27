@@ -8,7 +8,7 @@
 //! version, no pin, no download; the file must exist and be executable. Without a version, a
 //! pin or that flag, `engines.<engine>` in ~/.yckr/config.json names the local build. Long-running commands (`--kw serve|dev|preview|start`,
 //! `--k serve`) stay supervised by yckr through api/launcher-protocol/v1; every other
-//! command replaces yckr with the engine. `yckr --kw --k start|serve|dev|preview <root>`
+//! command, also `--kw preview --static`, replaces yckr with the engine. `yckr --kw --k start|serve|dev|preview <root>`
 //! starts kyckr, waits for it, then starts kwyckr and supervises both; `test` and `doctor`
 //! run kyckr, then kwyckr. A bare `yckr doctor` (no product flag) is the same as
 //! `yckr --kw --k doctor`. It owns no product code.
@@ -35,6 +35,7 @@ mod restart_policy;
 mod run_end;
 mod sequential_run;
 mod started;
+mod static_preview;
 mod status_lines;
 mod status_poll;
 mod stop_end;
@@ -144,7 +145,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let supervised = Supervision::applies(product.flag, arguments.command());
+    let supervised = Supervision::applies(product.flag, &arguments.rest);
     let prepared = Prepared {
         flag_version: arguments.version,
         flag_path: arguments.path,

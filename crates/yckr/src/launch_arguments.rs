@@ -41,10 +41,6 @@ impl LaunchArguments {
         Ok(parsed)
     }
 
-    pub fn command(&self) -> Option<&str> {
-        self.rest.first().map(String::as_str)
-    }
-
     fn split(args: &[String]) -> (&[String], &[String]) {
         let end = args
             .iter()

@@ -22,6 +22,8 @@ The key words MUST, MUST NOT, SHOULD and MAY mean what RFC 2119 says.
 - Only for long-running commands, where yckr stays the product's parent:
   `yckr --kw serve|dev|preview|start`, `yckr --k serve`, and the combined form
   `yckr --kw --k start|serve|dev|preview`.
+- `yckr --kw preview --static` has no control link: it serves the files of an
+  existing build and needs no supervision. yckr MUST NOT pass `--control` to it.
 - Every other command (build, bundle, test, doctor, ...) replaces yckr with the
   product (exec), so it has no control link.
 - A product that is started without `--control` MUST behave as before: it has

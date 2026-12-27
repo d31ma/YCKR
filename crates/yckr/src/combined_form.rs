@@ -1,12 +1,12 @@
 use yckr_contracts::{LauncherCommands, LauncherFlags, LauncherRefusals};
 
 use crate::launch_arguments::LaunchArguments;
+use crate::static_preview::StaticPreview;
 
 pub struct CombinedForm;
 
 impl CombinedForm {
     const BACKEND_COMMAND: &'static str = "serve";
-    const PREVIEW: &'static str = "preview";
     const OPTION_MARK: char = '-';
     const BARE_COMMAND: &'static str = "doctor";
     const MODE_VARIABLE: &'static str = "NODE_ENV";
@@ -28,7 +28,7 @@ impl CombinedForm {
         Self::command_refusal(command)
             .or_else(|| Self::flag_refusal(rest))
             .or_else(Self::environment_refusal)
-            .or_else(|| Self::static_preview_refusal(command, rest))
+            .or_else(|| Self::static_preview_refusal(rest))
     }
 
     pub fn runs_in_sequence(rest: &[String]) -> bool {
@@ -64,9 +64,8 @@ impl CombinedForm {
         std::env::var(Self::MODE_VARIABLE).is_ok_and(|mode| mode == Self::PRODUCTION_MODE)
     }
 
-    fn static_preview_refusal(command: &str, rest: &[String]) -> Option<&'static str> {
-        let static_preview = command == Self::PREVIEW && Self::has(rest, LauncherFlags::STATIC);
-        static_preview.then_some(LauncherRefusals::COMBINED_STATIC)
+    fn static_preview_refusal(rest: &[String]) -> Option<&'static str> {
+        StaticPreview::requested(rest).then_some(LauncherRefusals::COMBINED_STATIC)
     }
 
     fn has(args: &[String], flag: &str) -> bool {

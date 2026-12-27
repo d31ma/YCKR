@@ -67,6 +67,18 @@ impl Sandbox {
             .expect("run yckr")
     }
 
+    fn run_unsupervised(&self, arguments: &[&str]) -> Output {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_yckr"));
+        command
+            .args(["--kw", "--kw-version", Self::VERSION])
+            .args(arguments)
+            .current_dir(&self.root)
+            .env("SANDBOX", &self.root)
+            .env("YCKR_TEST_MODE", "exit-before-ready");
+        EngineCache::use_machine_home(&mut command, &self.root, None);
+        command.output().expect("run yckr")
+    }
+
     fn combined(&self, command: &str, extra: &[&str], modes: &[(&str, &str)]) -> Command {
         let mut arguments = vec!["--kw", "--k"];
         arguments.push(command);
@@ -387,14 +399,7 @@ fn the_product_gets_the_control_pipes_and_not_the_launcher_flags() {
 #[test]
 fn a_short_command_still_replaces_the_launcher_after_the_version_line() {
     let sandbox = Sandbox::new("short");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_yckr"));
-    command
-        .args(["--kw", "--kw-version", Sandbox::VERSION, "build"])
-        .current_dir(&sandbox.root)
-        .env("SANDBOX", &sandbox.root)
-        .env("YCKR_TEST_MODE", "exit-before-ready");
-    EngineCache::use_machine_home(&mut command, &sandbox.root, None);
-    let output = command.output().expect("run yckr");
+    let output = sandbox.run_unsupervised(&["build"]);
     let message = text(&output.stderr);
     assert_eq!(output.status.code(), Some(5));
     assert!(
@@ -402,6 +407,15 @@ fn a_short_command_still_replaces_the_launcher_after_the_version_line() {
         "{message}"
     );
     assert!(!sandbox.text("runs").contains("--control"));
+}
+
+#[test]
+fn a_static_preview_replaces_the_launcher_and_gets_no_control_pipes() {
+    let sandbox = Sandbox::new("static-preview");
+    let output = sandbox.run_unsupervised(&["preview", ".", "--static", "--port", "0"]);
+    let runs = sandbox.text("runs");
+    assert_eq!(runs.trim(), "preview . --static --port 0", "{runs}");
+    assert_eq!(output.status.code(), Some(5), "{}", text(&output.stderr));
 }
 
 #[test]
