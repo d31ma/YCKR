@@ -1,7 +1,4 @@
-use std::time::Duration;
-
 use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _, BufReader};
-use tokio::time::Instant;
 
 use yckr_contracts::{
     ControlTokenForm, LauncherError, LauncherErrorCode, LauncherIdentity, LauncherLine,
@@ -11,6 +8,7 @@ use yckr_contracts::{
 use crate::control_message::ControlMessage;
 use crate::control_token::ControlToken;
 use crate::product_process::{LinkSink, LinkSource};
+use crate::start_deadline::StartDeadline;
 
 pub struct ControlConnection {
     reader: Option<BufReader<LinkSource>>,
@@ -24,7 +22,6 @@ enum HelloCheck {
 }
 
 impl ControlConnection {
-    pub const START_LIMIT: Duration = Duration::from_secs(10);
     const LAUNCHER_VERSION: &'static str = env!("CARGO_PKG_VERSION");
     const READ_LIMIT: usize = LauncherLine::MAX_LINE_BYTES + 2;
     const LINE_END: [u8; 2] = *b"\n\r";
@@ -33,16 +30,16 @@ impl ControlConnection {
         writer: LinkSink,
         reader: LinkSource,
         token: &ControlToken,
-        until: Instant,
+        deadline: StartDeadline,
     ) -> Result<(Self, ProductHello), String> {
         let mut connection = Self {
             reader: Some(BufReader::new(reader)),
             writer,
             pending: Vec::new(),
         };
-        let line = tokio::time::timeout_at(until, connection.read_line())
+        let line = tokio::time::timeout_at(deadline.until, connection.read_line())
             .await
-            .map_err(|_| Self::no_hello())?;
+            .map_err(|_| deadline.limit.no_hello())?;
         let check = Self::check(line.as_deref(), token);
         connection.answer(check).await
     }
@@ -157,13 +154,6 @@ impl ControlConnection {
         LauncherError::new(LauncherLine::PROTOCOL_VERSION, None, code, message)
     }
 
-    fn no_hello() -> String {
-        format!(
-            "the product did not say hello on its control link within {} s",
-            Self::START_LIMIT.as_secs()
-        )
-    }
-
     fn write_failed(error: std::io::Error) -> String {
         format!("the control link failed: {error}")
     }
@@ -240,6 +230,8 @@ mod tests {
     use super::ControlConnection;
     use crate::control_message::ControlMessage;
     use crate::control_token::ControlToken;
+    use crate::start_deadline::StartDeadline;
+    use crate::start_limit::StartLimit;
 
     struct FakeProduct {
         input: BufReader<DuplexStream>,
@@ -299,10 +291,17 @@ mod tests {
             reader: DuplexStream,
             within: Duration,
         ) -> Result<ControlConnection, String> {
-            let until = Instant::now() + within;
-            ControlConnection::open(Box::new(writer), Box::new(reader), &self.token, until)
+            let deadline = Self::deadline(within);
+            ControlConnection::open(Box::new(writer), Box::new(reader), &self.token, deadline)
                 .await
                 .map(|(connection, _)| connection)
+        }
+
+        fn deadline(within: Duration) -> StartDeadline {
+            StartDeadline {
+                until: Instant::now() + within,
+                limit: StartLimit::default(),
+            }
         }
     }
 
@@ -368,9 +367,9 @@ mod tests {
         let (product, writer, reader) = FakeProduct::start();
         let FakeProduct { output, token, .. } = product;
         drop(output);
-        let until = Instant::now() + FakeProduct::GENEROUS_LIMIT;
+        let deadline = FakeProduct::deadline(FakeProduct::GENEROUS_LIMIT);
         let opened =
-            ControlConnection::open(Box::new(writer), Box::new(reader), &token, until).await;
+            ControlConnection::open(Box::new(writer), Box::new(reader), &token, deadline).await;
         assert_eq!(
             opened.err().as_deref(),
             Some("the control link closed before hello")

@@ -122,7 +122,7 @@ All times are in milliseconds and measured by the side that applies them.
 
 | Rule | Limit | What happens |
 | --- | --- | --- |
-| Start: from the product's start to a valid `hello` | 10,000 | The launcher closes the product's standard input, kills it after `grace_ms` + 1,000 if it is still running, and treats the start as failed. |
+| Start: from the product's start to a valid `hello` | 60,000, or the seconds given with `yckr --start-limit <seconds>` (1 to 3,600) | The launcher closes the product's standard input, kills it after `grace_ms` + 1,000 if it is still running, and treats the start as failed. |
 | Status: from the moment the product reads the request | `deadline_ms` (1 to 60,000; the launcher sends 2,000) | The product answers `deadline_exceeded` if it cannot answer in time. |
 | Launcher wait for a status answer | `deadline_ms` | The launcher prints "<product> is not answering status" once, until the product answers again. It changes nothing else: only a process exit counts as a failure. |
 | Poll interval | 5,000 | The launcher sends one `status` request every 5,000 ms, at most one in flight. |

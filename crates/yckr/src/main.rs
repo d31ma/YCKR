@@ -1,6 +1,6 @@
 //! yckr — the bootstrap dispatcher.
 //!
-//! `yckr --kw|--k|--b|--h [--<flag>-version <v>] [--quiet] <args…>` picks a product engine
+//! `yckr --kw|--k|--b|--h [--<flag>-version <v>] [--quiet] [--start-limit <seconds>] <args…>` picks a product engine
 //! version (from the flag or the project's yckr.lock; for `--h` ~/.yckr/yckr.lock), downloads and
 //! SHA-256-verifies it from its GitHub release when it is not cached, then runs it
 //! with the remaining arguments. The launcher reads no argument after the first `--`: those
@@ -8,7 +8,8 @@
 //! version, no pin, no download; the file must exist and be executable. Without a version, a
 //! pin or that flag, `engines.<engine>` in ~/.yckr/config.json names the local build. Long-running commands (`--kw serve|dev|preview|start`,
 //! `--k serve`) stay supervised by yckr through api/launcher-protocol/v1; every other
-//! command, also `--kw preview --static`, replaces yckr with the engine. `yckr --kw --k start|serve|dev|preview <root>`
+//! command, also `--kw preview --static`, replaces yckr with the engine. `--start-limit` is the time a
+//! supervised engine has to say hello (60 seconds without it). `yckr --kw --k start|serve|dev|preview <root>`
 //! starts kyckr, waits for it, then starts kwyckr and supervises both; `test` and `doctor`
 //! run kyckr, then kwyckr. A bare `yckr doctor` (no product flag) is the same as
 //! `yckr --kw --k doctor`. It owns no product code.
@@ -34,6 +35,8 @@ mod product_process;
 mod restart_policy;
 mod run_end;
 mod sequential_run;
+mod start_deadline;
+mod start_limit;
 mod started;
 mod static_preview;
 mod status_lines;
@@ -70,6 +73,7 @@ use local_build::LocalBuild;
 use machine_engine::MachineEngine;
 use pin_file::{PinFile, PinSearch};
 use sequential_run::SequentialRun;
+use start_limit::StartLimit;
 use supervised_product::SupervisedProduct;
 use supervision::Supervision;
 use supervisor::Supervisor;
@@ -123,6 +127,7 @@ struct Prepared {
     arguments: Vec<String>,
     quiet: bool,
     restarts: bool,
+    start_limit: StartLimit,
 }
 
 fn main() -> ExitCode {
@@ -145,6 +150,13 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    let start_limit = match StartLimit::from_flag(arguments.start_limit.as_deref()) {
+        Ok(limit) => limit,
+        Err(e) => {
+            eprintln!("yckr: {e}");
+            return ExitCode::from(2);
+        }
+    };
     let supervised = Supervision::applies(product.flag, &arguments.rest);
     let prepared = Prepared {
         flag_version: arguments.version,
@@ -152,6 +164,7 @@ fn main() -> ExitCode {
         arguments: arguments.rest,
         quiet: arguments.quiet,
         restarts: true,
+        start_limit,
     };
     let engine = match prepare(product, prepared) {
         Ok(engine) => engine,
@@ -182,10 +195,11 @@ fn combined(args: &[String]) -> ExitCode {
     let parsed = LaunchArguments::parse(args, FRONTEND.flag).and_then(|frontend| {
         Ok((
             LaunchArguments::parse(&frontend.rest, BACKEND.flag)?,
+            StartLimit::from_flag(frontend.start_limit.as_deref())?,
             frontend,
         ))
     });
-    let (backend_arguments, frontend_arguments) = match parsed {
+    let (backend_arguments, start_limit, frontend_arguments) = match parsed {
         Ok(parsed) => parsed,
         Err(e) => {
             eprintln!("yckr: {e}");
@@ -212,6 +226,7 @@ fn combined(args: &[String]) -> ExitCode {
             arguments: backend_rest,
             quiet,
             restarts: true,
+            start_limit,
         },
     )
     .and_then(|backend| {
@@ -223,6 +238,7 @@ fn combined(args: &[String]) -> ExitCode {
                 arguments: rest,
                 quiet,
                 restarts: false,
+                start_limit,
             },
         )?;
         Ok((backend, frontend))
@@ -313,6 +329,7 @@ fn prepare_released(
         checksum,
         quiet: prepared.quiet,
         restarts: prepared.restarts,
+        start_limit: prepared.start_limit,
     })
 }
 
@@ -332,6 +349,7 @@ fn prepare_local(
         checksum,
         quiet: prepared.quiet,
         restarts: prepared.restarts,
+        start_limit: prepared.start_limit,
     })
 }
 
@@ -341,9 +359,11 @@ fn launcher_only(args: &[String]) -> ExitCode {
         println!("yckr {}", yckr_contracts::PRODUCT_VERSION);
         return ExitCode::SUCCESS;
     }
-    eprintln!("usage: yckr --kw|--k|--b|--h [--<flag>-version <version>] [--quiet] <args…>");
     eprintln!(
-        "       yckr --kw|--k|--b|--h --<flag>-path <file> [--quiet] <args…>   (a local build; never downloads)"
+        "usage: yckr --kw|--k|--b|--h [--<flag>-version <version>] [--quiet] [--start-limit <seconds>] <args…>"
+    );
+    eprintln!(
+        "       yckr --kw|--k|--b|--h --<flag>-path <file> [--quiet] [--start-limit <seconds>] <args…>   (a local build; never downloads)"
     );
     eprintln!("       yckr doctor [root] [flags]");
     eprintln!("       yckr --version");

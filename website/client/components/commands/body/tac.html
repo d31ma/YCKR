@@ -31,6 +31,7 @@ yckr --k --k-version=26.48.01 serve .</code></pre>
 <p><code>yckr</code> watches <code>--kw start|serve|dev|preview</code>, <code>--k serve</code> and the combined form. Other commands hand over to the tool.</p>
 <ul>
   <li>A tool that exits is started again after 0.5, 1, 2, 4 and 8 seconds.</li>
+  <li>A tool has 60 seconds to answer after its start. The first start from a slow disk can take longer: give it more time with <code>--start-limit &lt;seconds&gt;</code> (1 to 3600).</li>
   <li>After 5 exits within 60 seconds, <code>yckr</code> gives up.</li>
   <li>Ctrl-C asks each tool to stop. A second Ctrl-C stops at once (exit code 130).</li>
 </ul>

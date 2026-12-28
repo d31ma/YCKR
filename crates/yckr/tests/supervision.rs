@@ -681,18 +681,65 @@ fn text_before_the_hello_is_refused() {
 }
 
 #[test]
-fn a_product_with_no_hello_is_stopped_after_the_start_limit() {
+fn a_product_with_no_hello_is_stopped_after_the_given_start_limit() {
     let sandbox = Sandbox::new("mute");
-    let child = sandbox.start("kw", "kwyckr", "mute", &[]);
+    let child = sandbox.start("kw", "kwyckr", "mute", &["--start-limit", "1"]);
     let output = Sandbox::finish(child, Sandbox::WAIT);
     let message = text(&output.stderr);
     assert_eq!(output.status.code(), Some(3), "{message}");
     assert!(
-        message.contains("the product did not say hello on its control link within 10 s"),
+        message.contains("the product did not say hello on its control link within 1 s"),
         "{message}"
     );
+    assert!(message.contains("--start-limit <seconds>"), "{message}");
     assert!(sandbox.file("stdin-closed").exists());
     assert_eq!(sandbox.text("runs").lines().count(), 1);
+    assert!(!sandbox.text("runs").contains("--start-limit"));
+}
+
+#[test]
+fn a_first_start_that_takes_longer_than_ten_seconds_gets_ready() {
+    let sandbox = Sandbox::new("slow-first-start");
+    let mut command = sandbox.command("kw", "kwyckr", "slow-start-until-release", &[]);
+    command.env("YCKR_TEST_START_DELAY_MS", "11000");
+    let child = command.spawn().expect("start yckr");
+    assert!(sandbox.wait_for(|sandbox| sandbox.file("ready").exists()));
+    let output = sandbox.release(child);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{message}");
+    assert!(!message.contains("did not say hello"), "{message}");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_combined_form_gives_the_start_limit_to_the_backend() {
+    let sandbox = Sandbox::new("combined-start-limit");
+    let child = sandbox
+        .combined(
+            "serve",
+            &[".", "--start-limit=1"],
+            &[("YCKR_TEST_MODE_KYCKR", "mute")],
+        )
+        .spawn()
+        .expect("start yckr");
+    let output = Sandbox::finish(child, Sandbox::WAIT);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(3), "{message}");
+    assert!(message.contains("within 1 s"), "{message}");
+}
+
+#[test]
+fn a_start_limit_that_is_not_a_number_of_seconds_is_refused() {
+    let sandbox = Sandbox::new("bad-start-limit");
+    let child = sandbox.start("kw", "kwyckr", "serve", &["--start-limit", "soon"]);
+    let output = Sandbox::finish(child, Sandbox::WAIT);
+    let message = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(2), "{message}");
+    assert!(
+        message.contains("--start-limit needs a whole number of seconds from 1 to 3600"),
+        "{message}"
+    );
+    assert!(!sandbox.file("runs").exists());
 }
 
 #[test]

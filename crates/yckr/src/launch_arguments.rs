@@ -3,6 +3,7 @@ use yckr_contracts::LauncherFlags;
 pub struct LaunchArguments {
     pub version: Option<String>,
     pub path: Option<String>,
+    pub start_limit: Option<String>,
     pub quiet: bool,
     pub rest: Vec<String>,
 }
@@ -29,6 +30,7 @@ impl LaunchArguments {
         let mut parsed = Self {
             version: None,
             path: None,
+            start_limit: None,
             quiet: false,
             rest: Vec::new(),
         };
@@ -60,6 +62,10 @@ impl LaunchArguments {
         }
         if let Some(value) = Self::value(arg, &keys.path, iter)? {
             return Self::store(&mut self.path, &keys.path, &value);
+        }
+        let limit = LauncherFlags::START_LIMIT;
+        if let Some(value) = Self::value(arg, limit, iter)? {
+            return Self::store(&mut self.start_limit, limit, &value);
         }
         self.keep(arg, keys);
         Ok(())
