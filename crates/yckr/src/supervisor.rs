@@ -14,6 +14,7 @@ use crate::product_exit::ProductExit;
 use crate::product_process::ProductProcess;
 use crate::restart_policy::RestartPolicy;
 use crate::run_end::RunEnd;
+use crate::start_deadline::StartDeadline;
 use crate::started::Started;
 use crate::status_lines::StatusLines;
 use crate::status_poll::StatusPoll;
@@ -195,9 +196,9 @@ impl Supervisor {
             Ok(pipes) => pipes,
             Err(message) => return Self::refused(&mut process, &message, started).await,
         };
-        let until = started + ControlConnection::START_LIMIT;
+        let deadline = StartDeadline::after(started, self.product.start_limit);
         let opened = tokio::select! {
-            opened = ControlConnection::open(writer, reader, &token, until) => opened,
+            opened = ControlConnection::open(writer, reader, &token, deadline) => opened,
             exit = process.exited() => return Self::exited(exit, false, started),
             () = stop.received() => return RunEnd::Stopped(process.stop_on_request(Self::STOP_WAIT, stop.signalled()).await),
         };
@@ -409,6 +410,7 @@ mod tests {
 
     use super::Supervisor;
     use crate::restart_policy::RestartPolicy;
+    use crate::start_limit::StartLimit;
     use crate::stop_end::StopEnd;
     use crate::supervised_product::SupervisedProduct;
     use crate::supervisor_hooks::SupervisorHooks;
@@ -424,6 +426,7 @@ mod tests {
             checksum: String::new(),
             quiet: true,
             restarts: true,
+            start_limit: StartLimit::default(),
         };
         let hooks = SupervisorHooks {
             keep_trying,

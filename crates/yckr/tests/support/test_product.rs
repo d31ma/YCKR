@@ -212,7 +212,7 @@ impl TestProduct {
         if self.mode == "mute" {
             self.wait_for_the_input_to_end();
         }
-        if self.mode == "slow-start" {
+        if self.base_mode() == "slow-start" {
             Self::wait_before_the_hello();
         }
         self.say_hello(&token);
