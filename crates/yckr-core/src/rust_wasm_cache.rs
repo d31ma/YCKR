@@ -37,7 +37,7 @@ impl RustWasmCache {
         let stored = std::fs::read(&self.entry).ok()?;
         let rest = stored.strip_prefix(Self::format().as_slice())?;
         let (digest, module) = rest.split_at_checked(Self::DIGEST_BYTES)?;
-        (Sha256::digest(module).as_slice() == digest).then(|| module.to_vec())
+        (*Sha256::digest(module) == *digest).then(|| module.to_vec())
     }
 
     pub fn store(&self, module: &[u8]) -> std::io::Result<()> {
