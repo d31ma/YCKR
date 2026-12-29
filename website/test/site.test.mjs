@@ -72,7 +72,8 @@ test('the install line is marked Planned wherever it appears', () => {
 
 test('the commands page shows the exact usage text and version', () => {
   const text = visible(ROUTES.commands)
-  assert.ok(text.includes('usage: yckr --kw|--k|--b [--<flag>-version <version>] [--quiet] <args…>'))
+  assert.ok(text.includes('usage: yckr --kw|--k|--b|--h [--<flag>-version <version>] [--quiet] [--start-limit <seconds>] <args…>'))
+  assert.ok(text.includes('yckr --kw|--k|--b|--h --<flag>-path <file> [--quiet] [--start-limit <seconds>] <args…>   (a local build; never downloads)'))
   assert.ok(text.includes('yckr doctor [root] [flags]'))
   assert.ok(text.includes('yckr 0.1.0'))
 })
@@ -159,7 +160,7 @@ test('every yckr command on the commands page is a real form', () => {
   const lines = strings(ROUTES.commands).text.flatMap((text) => text.split('\n')).map((line) => line.trim())
   const commands = lines.filter((line) => line.startsWith('yckr --') || line.startsWith('yckr doctor'))
   assert.ok(commands.length > 0)
-  for (const command of commands) assert.match(command, /^yckr (--(kw|k|b) |--version$|doctor)/, command)
+  for (const command of commands) assert.match(command, /^yckr (--(kw|k|b|h)(\|--(kw|k|b|h))* |--version$|doctor)/, command)
 })
 
 test('every DuVay asset matches the sha256 pinned in PROVENANCE.json and the manifest', () => {
