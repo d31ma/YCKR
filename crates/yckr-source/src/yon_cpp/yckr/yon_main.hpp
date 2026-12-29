@@ -112,6 +112,7 @@ private:
 
     template <typename Routes>
     static YonAnswer answered(const YonFrame& frame) {
+        YonJob::begin(frame.text("request_id"));
         try {
             return Routes::answer(frame);
         } catch (const YonArgumentException& error) {
@@ -119,11 +120,15 @@ private:
         } catch (const TacValidationError& error) {
             return YonAnswer::rejected(error.all());
         } catch (const std::exception& error) {
-            report(frame, error.what());
+            return failed(frame, error.what());
         } catch (...) {
-            report(frame, "The route method threw a value that is not a std::exception.");
+            return failed(frame, "The route method threw a value that is not a std::exception.");
         }
-        return YonAnswer::unhandled(500, "Handler failed.");
+    }
+
+    static YonAnswer failed(const YonFrame& frame, const std::string& message) {
+        report(frame, message);
+        return YonJob::active() ? YonAnswer::failure(500, message) : YonAnswer::unhandled(500, "Handler failed.");
     }
 
     static void report(const YonFrame& frame, const std::string& message) {
