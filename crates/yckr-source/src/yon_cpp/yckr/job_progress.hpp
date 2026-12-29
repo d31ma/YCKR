@@ -7,15 +7,22 @@ namespace yckr {
 class JobProgress {
 public:
     static void report(std::uint64_t done, std::uint64_t total, const std::string& unit, const std::string& note) {
-        const char* named = std::getenv("KYCKR_JOB_PROGRESS");
-        if (named == nullptr || *named == '\0') {
+        if (!yon::YonJob::active()) {
             return;
         }
-        std::filesystem::path path(named);
+        std::filesystem::path path = yon::YonJob::progress();
         if (done < total && isFresh(path)) {
             return;
         }
         replace(path, text(done, total, unit, note));
+    }
+
+    static std::string jobId() {
+        return yon::YonJob::id();
+    }
+
+    static bool stopped() {
+        return yon::YonJob::stopped();
     }
 
 private:

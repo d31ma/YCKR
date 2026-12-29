@@ -21,6 +21,7 @@ impl CppYonRuntime {
         include_str!("yckr/yon_socket.hpp"),
         include_str!("yckr/yon_gateway.hpp"),
         include_str!("yckr/yon_relay.hpp"),
+        include_str!("yckr/yon_job.hpp"),
         include_str!("yckr/yon_main.hpp"),
         include_str!("yckr/job_progress.hpp"),
         include_str!("yckr/yon_application.hpp"),
@@ -67,7 +68,7 @@ mod tests {
     impl ProgressProgram {
         const VARIABLE: &'static str = "KYCKR_JOB_PROGRESS";
         const CLASS: &'static str = "class JobProgress {";
-        const FRAME: &'static [u8] = br#"{"method":"POST","route":"/"}"#;
+        const FRAME: &'static [u8] = br#"{"request_id":"job-1","method":"POST","route":"/"}"#;
         const WORKER_PATH: &'static str = "server/workers/Mirror.hpp";
         const REPORTING: &'static str = r#"#pragma once
 #include <map>
@@ -114,6 +115,29 @@ private:
     static std::string written() {
         std::ifstream file(path());
         return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    }
+};
+"#;
+        const ASKING: &'static str = r#"#pragma once
+#include <map>
+#include <string>
+
+class [[Job({"mostseconds":60})]] Handler {
+public:
+    std::map<std::string, std::string> POST() {
+        return {{"id", JobProgress::jobId()}, {"stopped", JobProgress::stopped() ? "yes" : "no"}};
+    }
+};
+"#;
+        const THROWN: &'static str = r#"std::runtime_error("The \"big\" disk is full.")"#;
+        const FAILING: &'static str = r#"#pragma once
+#include <stdexcept>
+#include <string>
+
+class [[Job({"mostseconds":60})]] Handler {
+public:
+    std::string POST() {
+        throw std::runtime_error("The \"big\" disk is full.");
     }
 };
 "#;
@@ -168,6 +192,14 @@ private:
             serde_json::from_slice(&output.stdout).expect("JSON answer")
         }
 
+        fn stop_file(&self) -> PathBuf {
+            self.folder.path().join("progress.json.stop")
+        }
+
+        fn body(answer: &serde_json::Value) -> serde_json::Value {
+            serde_json::from_str(answer["body"].as_str().expect("body")).expect("body JSON")
+        }
+
         fn files(&self) -> usize {
             std::fs::read_dir(self.folder.path())
                 .expect("folder")
@@ -182,6 +214,7 @@ private:
             let order = [
                 "class JsonObject ",
                 "class YonText {",
+                "class YonJob {",
                 "class YonMain {",
                 ProgressProgram::CLASS,
                 "using yckr::JobProgress;",
@@ -237,5 +270,84 @@ private:
         let later = serde_json::json!({"done": 5, "total": 9, "unit": "bytes", "text": "\u{FFFD}"});
         let done = serde_json::json!({"done": u64::MAX, "total": u64::MAX, "unit": "bytes"});
         assert_eq!(seen, [first.clone(), first, later, done]);
+    }
+
+    #[test]
+    fn a_cpp_job_reads_its_id_and_an_empty_id_outside_a_job() {
+        if !Roles::compiler_available() {
+            eprintln!("skipping: clang++ is not installed");
+            return;
+        }
+        let program = ProgressProgram::built(ProgressProgram::ASKING);
+        let inside = program.answer(Some(&program.progress()));
+        assert_eq!(ProgressProgram::body(&inside)["id"], "job-1", "{inside}");
+        for unnamed in [None, Some(Path::new(""))] {
+            let outside = program.answer(unnamed);
+            assert_eq!(ProgressProgram::body(&outside)["id"], "", "{outside}");
+        }
+    }
+
+    #[test]
+    fn a_cpp_job_is_stopped_only_when_its_stop_file_exists() {
+        if !Roles::compiler_available() {
+            eprintln!("skipping: clang++ is not installed");
+            return;
+        }
+        let program = ProgressProgram::built(ProgressProgram::ASKING);
+        let path = program.progress();
+        let running = program.answer(Some(&path));
+        assert_eq!(ProgressProgram::body(&running)["stopped"], "no");
+        std::fs::write(program.stop_file(), "").expect("stop file");
+        let stopped = program.answer(Some(&path));
+        assert_eq!(ProgressProgram::body(&stopped)["stopped"], "yes");
+        let outside = program.answer(None);
+        assert_eq!(ProgressProgram::body(&outside)["stopped"], "no");
+    }
+
+    #[test]
+    fn a_failed_cpp_job_answers_with_the_text_of_its_error() {
+        if !Roles::compiler_available() {
+            eprintln!("skipping: clang++ is not installed");
+            return;
+        }
+        let program = ProgressProgram::built(ProgressProgram::FAILING);
+        let answer = program.answer(Some(&program.progress()));
+        assert_eq!(answer["status"], 500, "{answer}");
+        assert_eq!(answer["unhandled"], serde_json::Value::Null, "{answer}");
+        assert_eq!(
+            ProgressProgram::body(&answer),
+            serde_json::json!({"error": "The \"big\" disk is full."})
+        );
+    }
+
+    #[test]
+    fn a_cpp_job_that_throws_no_exception_type_answers_with_a_fixed_text() {
+        if !Roles::compiler_available() {
+            eprintln!("skipping: clang++ is not installed");
+            return;
+        }
+        let worker = ProgressProgram::FAILING.replace(ProgressProgram::THROWN, "7");
+        let program = ProgressProgram::built(&worker);
+        let answer = program.answer(Some(&program.progress()));
+        assert_eq!(answer["status"], 500, "{answer}");
+        assert_eq!(
+            ProgressProgram::body(&answer)["error"],
+            "The route method threw a value that is not a std::exception."
+        );
+    }
+
+    #[test]
+    fn a_failure_outside_a_job_keeps_the_text_of_its_error_private() {
+        if !Roles::compiler_available() {
+            eprintln!("skipping: clang++ is not installed");
+            return;
+        }
+        let program = ProgressProgram::built(ProgressProgram::FAILING);
+        for unnamed in [None, Some(Path::new(""))] {
+            let answer = program.answer(unnamed);
+            assert_eq!(answer["status"], 500, "{answer}");
+            assert_eq!(answer["unhandled"], true, "{answer}");
+            assert_eq!(ProgressProgram::body(&answer)["error"], "Handler failed.");
+        }
     }
 }
