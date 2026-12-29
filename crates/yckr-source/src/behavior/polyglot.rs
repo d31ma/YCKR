@@ -1299,7 +1299,7 @@ fn line_annotation(
     if qualified.contains("::") && !qualified.starts_with(&format!("{environment}::")) {
         return Err(input.failure(
             at,
-            "Behavior annotation namespace must match its Tac or Yon source",
+            "Behavior annotation namespace must match its Client or Server source",
         ));
     }
     let arguments = annotation_arguments(input, prefix, rest, length, &span)?;

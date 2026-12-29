@@ -56,7 +56,7 @@ impl RoleSource {
             return Err(Failure::one(diagnostic(
                 Failure::yckr_code(2101),
                 "Annotation module manifests are no longer supported.",
-                Some("Remove the manifest and place annotated same-language role files in plural role folders beneath their Tac or Yon entry directory.".into()),
+                Some("Remove the manifest and place annotated same-language role files in plural role folders beneath their Client or Server entry directory.".into()),
                 source_span(&PortablePath::of(&file.relative), 0, 0),
             )));
         }
