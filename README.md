@@ -58,6 +58,15 @@ cargo build --workspace --locked
 cargo run --bin yckr --locked -- --version
 ```
 
+To save a build of `yckr` in a folder without a clone, name the Rust version yourself:
+
+```bash
+RUSTUP_TOOLCHAIN=1.97.1 cargo install --git https://github.com/d31ma/YCKR --rev <full commit id> --locked --root <folder> --bin yckr yckr
+```
+
+Outside a clone, rustup does not read `rust-toolchain.toml` and uses your default Rust version.
+Use the version that `rust-toolchain.toml` names in that commit.
+
 ## Test
 
 Install [cargo-nextest](https://nexte.st) first. Test one crate:
