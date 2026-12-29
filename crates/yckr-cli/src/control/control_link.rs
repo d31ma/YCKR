@@ -20,7 +20,6 @@ pub struct ControlLink {
 impl ControlLink {
     const REFUSED: u16 = 1302;
     const FINISH_WAIT: Duration = Duration::from_secs(1);
-    const READY_WAIT: Duration = Duration::from_secs(10);
 
     pub async fn start<S: ControlSource>(
         command: &str,
@@ -72,7 +71,7 @@ impl ControlLink {
     ) -> Result<Self, Failure> {
         let token = ControlToken::read(command)?;
         let channel = ControlChannel::standard().map_err(|error| Self::failure(command, &error))?;
-        let (channel, first) = Self::answered_in_time(channel, source.as_ref(), token)
+        let (channel, first) = Self::answered(channel, source.as_ref(), token)
             .await
             .map_err(|error| Self::failure(command, &error))?;
         Self::require_ready(command, first)?;
@@ -85,21 +84,6 @@ impl ControlLink {
             ControlTransport::Pipes => Ok(()),
             ControlTransport::Other(value) => Err(Self::not_pipes(command, &value)),
         }
-    }
-
-    async fn answered_in_time<S: ControlSource>(
-        channel: ControlChannel,
-        source: &S,
-        token: String,
-    ) -> io::Result<(ControlChannel, LauncherMessage)> {
-        tokio::time::timeout(Self::READY_WAIT, Self::answered(channel, source, token))
-            .await
-            .map_err(|_elapsed| {
-                io::Error::other(format!(
-                    "the launcher did not answer with ready within {} s",
-                    Self::READY_WAIT.as_secs()
-                ))
-            })?
     }
 
     async fn answered<S: ControlSource>(
@@ -156,8 +140,10 @@ mod tests {
     use super::ControlLink;
     use crate::control::control_channel::ControlChannel;
     use crate::control::control_transport::ControlTransport;
+    use crate::control::input_line::InputLine;
     use crate::control::link_writer::LinkWriter;
     use crate::control::test_source::TestSource;
+    use std::time::Duration;
     use tokio::sync::mpsc::unbounded_channel;
     use yckr_contracts::{
         LauncherError, LauncherErrorCode, LauncherIdentity, LauncherLine, LauncherMessage,
@@ -179,6 +165,16 @@ mod tests {
             .map(|failure| format!("{failure:?}"))
     }
 
+    fn ready_message() -> LauncherMessage {
+        LauncherMessage::Ready(LauncherReady {
+            protocol_version: LauncherLine::PROTOCOL_VERSION,
+            launcher: LauncherIdentity {
+                name: LauncherName::Yckr,
+                version: String::from("1.0.0"),
+            },
+        })
+    }
+
     #[test]
     fn the_pipes_transport_is_accepted() {
         assert_eq!(refusal(ControlTransport::Pipes), None);
@@ -194,14 +190,7 @@ mod tests {
 
     #[test]
     fn a_ready_answer_opens_the_link() {
-        let ready = LauncherMessage::Ready(LauncherReady {
-            protocol_version: LauncherLine::PROTOCOL_VERSION,
-            launcher: LauncherIdentity {
-                name: LauncherName::Yckr,
-                version: String::from("1.0.0"),
-            },
-        });
-        assert_eq!(ready_failure(ready), None);
+        assert_eq!(ready_failure(ready_message()), None);
     }
 
     #[test]
@@ -233,19 +222,40 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn no_ready_within_ten_seconds_fails_the_start() {
-        let (_input, receiver) = unbounded_channel();
+    async fn a_ready_that_comes_after_ten_minutes_still_opens_the_link() {
+        let (input, receiver) = unbounded_channel();
         let (output, _written) = LinkWriter::capture();
         let channel = ControlChannel::new(receiver, output);
+        let ready = LauncherLine::encode(&ready_message()).expect("a ready line");
+        let source = TestSource::new();
+        let answered = ControlLink::answered(channel, &source, String::from(TOKEN));
+        let late = async {
+            tokio::time::sleep(Duration::from_mins(10)).await;
+            input.send(InputLine::Text(ready))
+        };
+        let (answered, sent) = tokio::join!(answered, late);
+        let message = answered
+            .map(|(_channel, first)| first)
+            .map_err(|error| error.to_string());
+        assert_eq!(message, Ok(ready_message()));
+        assert_eq!(sent, Ok(()));
+    }
+
+    #[tokio::test]
+    async fn the_launcher_ends_the_wait_when_it_closes_standard_input() {
+        let (input, receiver) = unbounded_channel::<InputLine>();
+        let (output, _written) = LinkWriter::capture();
+        let channel = ControlChannel::new(receiver, output);
+        drop(input);
         let answered =
-            ControlLink::answered_in_time(channel, &TestSource::new(), String::from(TOKEN)).await;
+            ControlLink::answered(channel, &TestSource::new(), String::from(TOKEN)).await;
         let message = answered
             .map(|_answered| ())
             .map_err(|error| error.to_string());
         assert_eq!(
             message,
             Err(String::from(
-                "the launcher did not answer with ready within 10 s"
+                "the launcher closed standard input before ready"
             ))
         );
     }
