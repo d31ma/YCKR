@@ -1,3 +1,10 @@
+mod csharp_worker;
+mod fsharp_worker;
+mod groovy_worker;
+mod java_worker;
+mod kotlin_worker;
+mod managed_worker;
+
 use crate::handler_declaration::{DeclaredHandler, OwnedSourceRoot};
 use std::path::Path;
 
@@ -201,4 +208,104 @@ fn a_job_worker_without_needs_leaves_the_call_to_the_runner() {
             assert!(!program.contains("KYCKR_FRAMES"), "{program}");
         }
     }
+}
+
+#[test]
+fn a_java_job_worker_that_needs_a_service_gets_its_model() {
+    java_worker::JavaWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn a_java_job_worker_whose_service_listens_to_events_gets_its_model() {
+    java_worker::JavaWorker::WORKER.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn a_java_worker_that_takes_no_model_keeps_its_call() {
+    java_worker::JavaWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn a_java_timed_worker_keeps_its_call() {
+    java_worker::JavaWorker::WORKER.assert_keeps_its_timed_call();
+}
+
+#[test]
+fn a_groovy_job_worker_that_needs_a_service_gets_its_model() {
+    groovy_worker::GroovyWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn a_groovy_job_worker_whose_service_listens_to_events_gets_its_model() {
+    groovy_worker::GroovyWorker::WORKER.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn a_groovy_worker_that_takes_no_model_keeps_its_call() {
+    groovy_worker::GroovyWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn a_groovy_timed_worker_keeps_its_call() {
+    groovy_worker::GroovyWorker::WORKER.assert_keeps_its_timed_call();
+}
+
+#[test]
+fn a_kotlin_job_worker_that_needs_a_service_gets_its_model() {
+    kotlin_worker::KotlinWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn a_kotlin_job_worker_whose_service_listens_to_events_gets_its_model() {
+    kotlin_worker::KotlinWorker::WORKER.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn a_kotlin_worker_that_takes_no_model_keeps_its_call() {
+    kotlin_worker::KotlinWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn a_kotlin_timed_worker_keeps_its_call() {
+    kotlin_worker::KotlinWorker::WORKER.assert_keeps_its_timed_call();
+}
+
+#[test]
+fn a_csharp_job_worker_that_needs_a_service_gets_its_model() {
+    csharp_worker::CsharpWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn a_csharp_job_worker_whose_service_listens_to_events_gets_its_model() {
+    csharp_worker::CsharpWorker::WORKER.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn a_csharp_worker_that_takes_no_model_keeps_its_call() {
+    csharp_worker::CsharpWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn a_csharp_timed_worker_keeps_its_call() {
+    csharp_worker::CsharpWorker::WORKER.assert_keeps_its_timed_call();
+}
+
+#[test]
+fn an_fsharp_job_worker_that_needs_a_service_gets_its_model() {
+    fsharp_worker::FsharpWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn an_fsharp_job_worker_whose_service_listens_to_events_gets_its_model() {
+    fsharp_worker::FsharpWorker::WORKER.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn an_fsharp_worker_that_takes_no_model_keeps_its_call() {
+    fsharp_worker::FsharpWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn an_fsharp_timed_worker_keeps_its_call() {
+    fsharp_worker::FsharpWorker::WORKER.assert_keeps_its_timed_call();
 }
