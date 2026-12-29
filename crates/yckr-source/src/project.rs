@@ -23,6 +23,9 @@ mod route_graph;
 mod route_node;
 mod scheduled_worker;
 mod snapshot_context;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod source_place_tests;
 mod source_root_step;
 mod source_walk;
 mod view_kind;
