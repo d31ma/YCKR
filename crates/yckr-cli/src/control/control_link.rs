@@ -222,11 +222,11 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_ready_that_comes_after_ten_minutes_still_opens_the_link() {
+    async fn a_ready_that_comes_after_ten_minutes_still_opens_the_link() -> Result<(), String> {
         let (input, receiver) = unbounded_channel();
         let (output, _written) = LinkWriter::capture();
         let channel = ControlChannel::new(receiver, output);
-        let ready = LauncherLine::encode(&ready_message()).expect("a ready line");
+        let ready = LauncherLine::encode(&ready_message()).map_err(|failure| failure.message)?;
         let source = TestSource::new();
         let answered = ControlLink::answered(channel, &source, String::from(TOKEN));
         let late = async {
@@ -239,6 +239,7 @@ mod tests {
             .map_err(|error| error.to_string());
         assert_eq!(message, Ok(ready_message()));
         assert_eq!(sent, Ok(()));
+        Ok(())
     }
 
     #[tokio::test]
