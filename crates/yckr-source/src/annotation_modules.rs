@@ -133,7 +133,7 @@ fn entry_extension<'a>(entry: &'a Path, environment: &str) -> Result<&'a str, Fa
     if !supported {
         return Err(invalid(
             entry,
-            "The entry language is not supported in this Tac or Yon realm.",
+            "The entry language is not supported in this Client or Server realm.",
         ));
     }
     Ok(extension)
@@ -1875,7 +1875,7 @@ fn erase_java_public(path: &Path, source: &str) -> Result<String, Failure> {
 }
 
 fn invalid(path: &Path, message: &str) -> Failure {
-    Failure::one(diagnostic(Failure::yckr_code(2101), message, Some("Place annotated same-language role files in plural role folders beneath this Tac or Yon entry directory; no module manifest or ambient imports are needed.".into()), source_span(&path.to_string_lossy(), 0, 0)))
+    Failure::one(diagnostic(Failure::yckr_code(2101), message, Some("Place annotated same-language role files in plural role folders beneath this Client or Server entry directory; no module manifest or ambient imports are needed.".into()), source_span(&path.to_string_lossy(), 0, 0)))
 }
 
 #[cfg(test)]
@@ -2512,9 +2512,14 @@ mod tests {
             let root = project();
             let failure = assemble(root.path(), Path::new(entry), "", realm)
                 .expect_err("unsupported realm language");
+            let diagnostic = &failure.diagnostics()[0];
             assert_contains(
-                &failure.to_string(),
-                "not supported in this Tac or Yon realm",
+                &diagnostic.message,
+                "not supported in this Client or Server realm",
+            );
+            assert_contains(
+                diagnostic.help.as_deref().unwrap_or_default(),
+                "beneath this Client or Server entry directory",
             );
         }
     }
