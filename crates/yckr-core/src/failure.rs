@@ -1,3 +1,4 @@
+use crate::joined_text::JoinedText;
 use crate::portable_path::PortablePath;
 use crate::source_places::SourcePlaces;
 use std::fmt;
@@ -10,6 +11,7 @@ use yckr_diagnostics::{
 pub struct Failure {
     diagnostics: Vec<Diagnostic>,
     places: Option<SourcePlaces>,
+    counted: Option<String>,
 }
 
 impl Failure {
@@ -18,6 +20,7 @@ impl Failure {
         Self {
             diagnostics: vec![diagnostic],
             places: None,
+            counted: None,
         }
     }
 
@@ -27,6 +30,7 @@ impl Failure {
         Self {
             diagnostics,
             places: None,
+            counted: None,
         }
     }
 
@@ -34,6 +38,31 @@ impl Failure {
     pub fn located(mut self, root: &Path) -> Self {
         self.places = Some(SourcePlaces::read(root, &self.diagnostics));
         self
+    }
+
+    #[must_use]
+    pub fn counted_in(mut self, text: &str) -> Self {
+        self.counted.get_or_insert_with(|| text.to_owned());
+        self
+    }
+
+    #[must_use]
+    pub fn placed_in(mut self, file: &str, source: &str) -> Self {
+        let counted = self.counted.take().unwrap_or_else(|| source.to_owned());
+        let joined = JoinedText::new(&counted, source);
+        self.diagnostics
+            .iter_mut()
+            .flat_map(|diagnostic| &mut diagnostic.spans)
+            .filter(|span| span.file == file)
+            .for_each(|span| Self::place_span(span, &joined));
+        self
+    }
+
+    fn place_span(span: &mut SourceSpan, joined: &JoinedText<'_>) {
+        let found = joined.in_file(span.start as usize..span.end as usize);
+        let place = found.unwrap_or_default();
+        span.start = place.start as u64;
+        span.end = place.end as u64;
     }
 
     #[must_use]

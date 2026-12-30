@@ -3,6 +3,8 @@ pub use crate::model::{Model, ModelField, Record};
 pub use crate::number_limit::NumberLimit;
 use crate::plan::{ParameterSource, Route, RouteParameter};
 pub use crate::shape::Shape;
+use crate::type_place::TypePlace;
+use crate::type_refusal::TypeRefusal;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -273,26 +275,63 @@ impl ModelTable {
     }
 
     pub fn check_all(&self) -> Result<(), String> {
-        for (name, model) in &self.models {
-            if let Err(message) = self.check_model_names(model) {
-                return Err(match self.paths.get(name) {
-                    Some(path) => format!("Model '{name}' in '{path}': {message}"),
-                    None => format!("Model '{name}': {message}"),
-                });
-            }
-        }
-        Ok(())
+        self.check_declared().map_err(|refusal| refusal.message)
     }
 
-    fn check_model_names(&self, model: &Model) -> Result<(), String> {
+    pub fn check_declared(&self) -> Result<(), TypeRefusal> {
+        self.models
+            .iter()
+            .flat_map(|(name, model)| {
+                Self::members(model)
+                    .into_iter()
+                    .map(move |(member, shape)| (name, member, shape))
+            })
+            .try_for_each(|(name, member, shape)| {
+                self.check_names(shape)
+                    .map_err(|message| self.model_refusal(name, member, shape, &message))
+            })
+    }
+
+    fn members(model: &Model) -> Vec<(&str, &Shape)> {
         match model {
-            Model::Record(record) => {
-                for field in &record.fields {
-                    self.check_names(&field.shape)?;
-                }
-                Ok(())
-            }
-            Model::Alias(shape) => self.check_names(shape),
+            Model::Record(record) => record
+                .fields
+                .iter()
+                .map(|field| (field.name.as_str(), &field.shape))
+                .collect(),
+            Model::Alias(shape) => vec![("", shape)],
+        }
+    }
+
+    fn model_refusal(&self, name: &str, member: &str, shape: &Shape, message: &str) -> TypeRefusal {
+        let file = self.paths.get(name);
+        let source = file.map_or_else(String::new, |path| format!(" in '{path}'"));
+        let written = self.unknown_name(shape).unwrap_or_default();
+        TypeRefusal {
+            message: format!("Model '{name}'{source}: {message}"),
+            place: Box::new(TypePlace::model(file.cloned(), name, member, written)),
+        }
+    }
+
+    fn method_refusal(
+        &self,
+        extension: &str,
+        [method, member, text]: [&str; 3],
+        message: String,
+    ) -> TypeRefusal {
+        let shape = TypeText::shape(extension, text).ok();
+        let unknown = shape.as_ref().and_then(|shape| self.unknown_name(shape));
+        TypeRefusal {
+            message,
+            place: Box::new(TypePlace::method(method, member, unknown.unwrap_or(text))),
+        }
+    }
+
+    fn unknown_name<'a>(&self, shape: &'a Shape) -> Option<&'a str> {
+        match shape {
+            Shape::List(inner) | Shape::Optional(inner) => self.unknown_name(inner),
+            Shape::Model(name) if !self.contains(name) => Some(name),
+            _ => None,
         }
     }
 
@@ -496,12 +535,12 @@ impl RouteTypes {
         root: &Path,
         source: &str,
         routes: &mut [Route],
-    ) -> Result<ModelTable, String> {
+    ) -> Result<ModelTable, TypeRefusal> {
         let mut models = ModelTable::read(root, extension)?;
         if extension == "js" {
             models.add_documented(source);
         }
-        models.check_all()?;
+        models.check_declared()?;
         let extension = crate::groovy_source::GroovySource::syntax(extension);
         let extension = crate::fsharp_syntax::syntax(extension);
         let extension = crate::lua_syntax::syntax(extension);
@@ -515,31 +554,21 @@ impl RouteTypes {
         extension: &str,
         models: &ModelTable,
         route: &mut Route,
-    ) -> Result<(), String> {
+    ) -> Result<(), TypeRefusal> {
         for parameter in &mut route.parameters {
             if parameter.source == ParameterSource::Request {
                 continue;
             }
             let text = Self::written_type(extension, &route.documentation, parameter);
-            let shape = Self::shape(extension, models, &text).map_err(|message| {
-                format!(
-                    "The parameter '{}' of {}: {message}",
-                    parameter.code_name, route.method
-                )
-            })?;
-            Self::check_place(parameter.source, &parameter.code_name, &shape)?;
-            if [ParameterSource::Body, ParameterSource::Identity].contains(&parameter.source) {
-                models.check_readable(&shape).map_err(|message| {
-                    format!(
-                        "The parameter '{}' of {}: {message}",
-                        parameter.code_name, route.method
-                    )
-                })?;
-            }
+            let written = [&route.method, &parameter.code_name, &text].map(String::as_str);
+            let shape = Self::parameter_shape(extension, models, parameter.source, written)
+                .map_err(|message| models.method_refusal(extension, written, message))?;
             parameter.shape = shape;
         }
         if route.socket.is_some() {
-            return Self::check_socket_message(route);
+            return Self::check_socket_message(route).map_err(|message| {
+                models.method_refusal(extension, [&route.method, "", ""], message)
+            });
         }
         if route.streaming {
             return Ok(());
@@ -549,8 +578,10 @@ impl RouteTypes {
         } else {
             route.returns.clone()
         };
-        route.return_shape = Self::shape(extension, models, &text)
-            .map_err(|message| format!("The return type of {}: {message}", route.method))?;
+        route.return_shape = Self::shape(extension, models, &text).map_err(|message| {
+            let message = format!("The return type of {}: {message}", route.method);
+            models.method_refusal(extension, [&route.method, "", &text], message)
+        })?;
         for error in &mut route.error_responses {
             let text = if extension == "js" {
                 Self::documented_type(&error.documentation, "@returns", "")
@@ -561,6 +592,21 @@ impl RouteTypes {
                 .map_err(|message| format!("The response for {}: {message}", error.error_type))?;
         }
         Ok(())
+    }
+
+    fn parameter_shape(
+        extension: &str,
+        models: &ModelTable,
+        source: ParameterSource,
+        [method, name, text]: [&str; 3],
+    ) -> Result<Shape, String> {
+        let named = |message| format!("The parameter '{name}' of {method}: {message}");
+        let shape = Self::shape(extension, models, text).map_err(named)?;
+        Self::check_place(source, name, &shape)?;
+        if [ParameterSource::Body, ParameterSource::Identity].contains(&source) {
+            models.check_readable(&shape).map_err(named)?;
+        }
+        Ok(shape)
     }
 
     pub fn written_type(

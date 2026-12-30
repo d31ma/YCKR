@@ -52,6 +52,7 @@ impl Input<'_> {
             Some("A controller is one @RequestRoute(\"/path\") class in server/controllers/. Mark each route method with @GetRoute, @PostRoute, @PutRoute, @PatchRoute or @DeleteRoute, and start its name with that HTTP method (ADR 0048). NeedsAll generates initialization and infers provider dependencies from fields; explicit @Needs remains available for handwritten constructors.".to_owned()),
             source_span(&self.path.to_string_lossy(), at, (at + 1).min(self.source.len())),
         ))
+        .counted_in(self.source)
     }
 
     fn missing_provider(&self, name: &str) -> String {

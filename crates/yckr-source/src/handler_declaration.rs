@@ -8,6 +8,8 @@ use std::io::Write as _;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use yckr_core::failure::{diagnostic, source_span};
+use yckr_core::type_place_finder::TypePlaceFinder;
+use yckr_core::type_refusal::TypeRefusal;
 
 pub struct DeclaredHandler {
     project_root: PathBuf,
@@ -186,6 +188,7 @@ impl DeclaredHandler {
         let models = server_models(source_root.path(), relative_source, receives_models)?;
         let metadata = models.metadata();
         let has_modules = assembled.is_some();
+        let written = contents.to_owned();
         let bytes = assembled.map_or(bytes, String::into_bytes);
         let contents = std::str::from_utf8(&bytes)
             .map_err(|_| invalid_source(&portable, "Handler source must be valid UTF-8."))?;
@@ -201,11 +204,15 @@ impl DeclaredHandler {
                 &program,
                 &portable,
                 has_modules,
-            )?
+            )
+            .map_err(|failure| failure.counted_in(&program).placed_in(&portable, &written))?
         } else {
             CppYon::middleware(middleware, relative_source, &program, source_root.path())?
         };
-        let route_types = route_models(source_root.path(), relative_source, &program, &mut routes)?;
+        let route_types = route_models(source_root.path(), relative_source, &program, &mut routes)
+            .map_err(|refusal| {
+                route_type_failure(source_root.path(), &portable, &written, &refusal)
+            })?;
         let lowered = lowered.or_else(|| job_reader.then(|| program.clone()));
         let needs_readers = !routes.is_empty() || job_reader;
         let lowered =
@@ -426,22 +433,36 @@ pub fn route_models(
     relative_source: &Path,
     contents: &str,
     routes: &mut [yckr_core::plan::Route],
-) -> Result<crate::route_types::ModelTable, Failure> {
+) -> Result<crate::route_types::ModelTable, TypeRefusal> {
     if routes.is_empty() {
         return Ok(crate::route_types::ModelTable::default());
     }
     let extension = lowercase_extension(relative_source);
-    crate::route_types::RouteTypes::resolve(&extension, root, contents, routes).map_err(|message| {
-        let portable = portable(relative_source);
-        Failure::one(diagnostic(
-            Failure::yckr_code(2015),
-            format!("Cannot read the route types in '{portable}': {message}"),
-            Some(String::from(
-                "Route parameters and return values use text, numbers, true or false, lists, or models from server/models/ (ADR 0048).",
-            )),
-            source_span(&portable, 0, contents.len()),
-        ))
-    })
+    crate::route_types::RouteTypes::resolve(&extension, root, contents, routes)
+}
+
+fn route_type_failure(
+    root: &Path,
+    portable: &str,
+    written: &str,
+    refusal: &TypeRefusal,
+) -> Failure {
+    let model = refusal.place.model_file.as_deref();
+    let file = model.unwrap_or(portable);
+    let source = model.map_or_else(
+        || written.to_owned(),
+        |path| std::fs::read_to_string(root.join(path)).unwrap_or_default(),
+    );
+    let extension = lowercase_extension(Path::new(file));
+    let place = TypePlaceFinder::find(&extension, &source, &refusal.place).unwrap_or_default();
+    Failure::one(diagnostic(
+        Failure::yckr_code(2015),
+        format!("Cannot read the route types in '{portable}': {refusal}"),
+        Some(String::from(
+            "Route parameters and return values use text, numbers, true or false, lists, or models from server/models/ (ADR 0048).",
+        )),
+        source_span(file, place.start, place.end),
+    ))
 }
 
 pub fn needs_job_reader(relative_source: &Path, portable: &str, contents: &str) -> bool {
