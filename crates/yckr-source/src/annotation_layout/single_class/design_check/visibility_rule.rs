@@ -6,6 +6,7 @@ use super::design_problem::DesignProblem;
 use super::design_rule::DesignRule;
 use super::member_reader::MemberReader;
 use super::member_uses::MemberUses;
+use super::passed_services::PassedServices;
 use super::private_form::PrivateForm;
 use super::source_reach::SourceReach;
 use super::unused_member::UnusedMember;
@@ -41,18 +42,19 @@ impl VisibilityRule {
     ) -> Vec<(&'c ClassFile<'a>, ClassMember)> {
         let reaches = SourceReach::read_all(sources);
         let delegates = DelegateReach::read(sources);
+        let passed = PassedServices::read(sources);
         classes
             .iter()
             .filter(|class| Self::FOLDERS.contains(&class.folder))
-            .flat_map(|class| Self::class_unused(class, (&reaches, &delegates)))
+            .flat_map(|class| Self::class_unused(class, (&reaches, &delegates, &passed)))
             .collect()
     }
 
     fn class_unused<'c, 'a>(
         class: &'c ClassFile<'a>,
-        (reaches, delegates): (&[SourceReach], &DelegateReach),
+        (reaches, delegates, passed): (&[SourceReach], &DelegateReach, &PassedServices),
     ) -> Vec<(&'c ClassFile<'a>, ClassMember)> {
-        let uses = MemberUses::read(class, reaches, &delegates.delegates_of(class.path));
+        let uses = MemberUses::read(class, reaches, &delegates.delegates_of(class.path), passed);
         MemberReader::public_members(class)
             .into_iter()
             .filter(|member| !uses.contains(&member.name))
@@ -74,7 +76,7 @@ impl VisibilityRule {
             return String::new();
         }
         format!(
-            " If a view should read it, check the name in the view: a view reads {} only as `{}`, and another name reads nothing.",
+            " If a view should read it, check the name in the view: a view reads {} only as `{}` or through a property that receives it, and another name reads nothing.",
             class.name,
             yckr_core::instance_name::instance_name(class.name)
         )
