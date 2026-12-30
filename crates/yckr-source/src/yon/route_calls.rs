@@ -67,6 +67,39 @@ impl RouteCalls {
         [route.pattern.is_none(), read] == [true, true]
     }
 
+    pub fn worker_arguments(
+        extension: &str,
+        controller: &str,
+        route: &Route,
+        request: &str,
+    ) -> String {
+        let input = Self::job_input_argument(extension, controller, route);
+        [Some(request.to_owned()), input]
+            .into_iter()
+            .flatten()
+            .filter(|argument| !argument.is_empty())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    fn job_input_argument(extension: &str, controller: &str, route: &Route) -> Option<String> {
+        let index = Self::job_input_index(route)?;
+        match extension {
+            "java" => Some(java::JavaRoutes::job_input(controller, route, index)),
+            "kt" => Some(kotlin::KotlinRoutes::job_input(controller, route, index)),
+            "cs" => Some(csharp::CSharpRoutes::job_input(route, index)),
+            _ => None,
+        }
+    }
+
+    fn job_input_index(route: &Route) -> Option<usize> {
+        route
+            .parameters
+            .iter()
+            .position(|parameter| parameter.source == ParameterSource::Body)
+            .filter(|_| route.pattern.is_none())
+    }
+
     pub fn verb_plan(plan: &Plan, extension: &str) -> Result<Plan, String> {
         let mut routes: Vec<Route> = Vec::new();
         for route in &plan.routes {
