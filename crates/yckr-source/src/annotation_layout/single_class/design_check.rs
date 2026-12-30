@@ -52,6 +52,9 @@ mod named_value;
 mod need;
 mod parameter;
 mod parameter_list;
+mod passed_property;
+mod passed_services;
+mod passing_view;
 mod path_parts;
 mod private_form;
 mod project_words;
@@ -65,6 +68,7 @@ mod test_rule;
 mod token_index;
 mod type_rule;
 mod unused_member;
+mod view_tag;
 mod visibility_rule;
 mod word_check;
 

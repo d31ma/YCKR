@@ -1,5 +1,6 @@
 use super::class_file::ClassFile;
 use super::name_forms::NameForms;
+use super::passed_services::PassedServices;
 use super::source_reach::SourceReach;
 use std::collections::BTreeSet;
 
@@ -11,7 +12,12 @@ pub(super) struct MemberUses {
 impl MemberUses {
     const IGNORED_MARKS: [char; 3] = ['_', '$', '#'];
 
-    pub(super) fn read(class: &ClassFile, reaches: &[SourceReach], delegates: &[&str]) -> Self {
+    pub(super) fn read(
+        class: &ClassFile,
+        reaches: &[SourceReach],
+        delegates: &[&str],
+        passed: &PassedServices,
+    ) -> Self {
         let forms = Self::forms(class.name);
         let counted_forms: Vec<String> = delegates
             .iter()
@@ -22,8 +28,15 @@ impl MemberUses {
             .iter()
             .filter(|reach| reach.beside(class.path, class.realm))
             .collect();
+        let mut names = Self::used_names(&beside, &counted_forms, class, reaches);
+        names.extend(
+            passed
+                .used_names(class.realm, &counted_forms)
+                .into_iter()
+                .map(Self::plain),
+        );
         Self {
-            names: Self::used_names(&beside, &counted_forms, class, reaches),
+            names,
             handed_over: beside
                 .iter()
                 .any(|reach| reach.hands_over(&forms, class.path)),
