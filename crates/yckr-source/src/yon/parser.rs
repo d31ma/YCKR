@@ -18,6 +18,8 @@ mod java_stream_return;
 mod job_marker;
 mod outgoing_hosts_marker;
 mod parameter_markers;
+mod parsed_root;
+pub use parsed_root::ParsedRoot;
 mod routes;
 mod ruby;
 mod sockets;
@@ -36,6 +38,7 @@ struct Input<'a> {
     code: String,
     extension: &'a str,
     manual_helpers: BTreeSet<String>,
+    job: bool,
 }
 
 impl Input<'_> {
@@ -107,16 +110,16 @@ impl ManagedType {
 
 pub fn parse(path: &Path, source: &str) -> Result<Option<Parsed>, Failure> {
     let manual = super::manual_helpers::ManualHelpers::read(path, source)?;
-    parse_prepared(path, source, None, &manual)
+    parse_prepared(path, source, ParsedRoot::authored(path, source)?, &manual)
 }
 
 pub fn parse_prepared(
     path: &Path,
     source: &str,
-    target: Option<&str>,
+    root: ParsedRoot<'_>,
     manual: &BTreeSet<String>,
 ) -> Result<Option<Parsed>, Failure> {
-    parse_with_root(path, source, target, manual)
+    parse_with_root(path, source, root, manual)
 }
 
 pub fn parse_test(path: &Path, source: &str) -> Result<Option<Parsed>, Failure> {
@@ -146,7 +149,7 @@ pub fn parse_test_prepared(
             },
             String::as_str,
         );
-    let Some(mut parsed) = parse_with_root(path, source, Some(name), manual)? else {
+    let Some(mut parsed) = parse_with_root(path, source, ParsedRoot::Gateway(name), manual)? else {
         return Ok(None);
     };
     parsed.plan.routes.push(Route {
@@ -161,7 +164,7 @@ pub fn parse_test_prepared(
 fn parse_with_root(
     path: &Path,
     source: &str,
-    gateway_target: Option<&str>,
+    root: ParsedRoot<'_>,
     manual: &BTreeSet<String>,
 ) -> Result<Option<Parsed>, Failure> {
     let extension = path
@@ -183,6 +186,7 @@ fn parse_with_root(
         code: masked_code(source, mask.code),
         extension: yckr_core::groovy_source::GroovySource::syntax(extension),
         manual_helpers: manual.clone(),
+        job: root.is_job(),
     };
     let declarations = declarations(&input)?;
     if declarations.is_empty() {
@@ -192,7 +196,7 @@ fn parse_with_root(
         return Err(input.failure(0, error));
     }
     let mut markers = Vec::new();
-    let plan = match gateway_target {
+    let plan = match root.gateway() {
         Some(target) => {
             markers.extend(parameter_markers::ParameterMarkers::spans(&input));
             build_gateway_plan(&input, &declarations, target)?
@@ -1986,7 +1990,7 @@ mod tests {
         let path = Path::new("server/delegates/ReaderDelegate.js");
         let manual = super::super::manual_helpers::ManualHelpers::read(path, source)
             .expect("helper ownership");
-        let failure = parse_prepared(path, source, Some("ReaderDelegate"), &manual)
+        let failure = parse_prepared(path, source, ParsedRoot::Gateway("ReaderDelegate"), &manual)
             .err()
             .expect("explicit helper is not gateway provider");
         assert!(
