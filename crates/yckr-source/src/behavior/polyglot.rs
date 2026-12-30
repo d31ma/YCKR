@@ -2643,22 +2643,22 @@ mod gateway_runtime_tests {
     #[test]
     fn the_gateway_runtime_text_is_unchanged() {
         let csharp = super::gateway_unit_runtime("cs", "").expect("C# runtime");
-        assert_eq!(csharp.len(), 80_825);
+        assert_eq!(csharp.len(), 83_569);
         assert_eq!(
             digest(&csharp),
-            "f8fd32c42acfffd703ce4df32f237825fa9deab3e4a3d6e62b92147480574af1"
+            "b8e711a4afa8170cb1719bac2c4edb9040dbd95d79a93702d0a5e7718699b488"
         );
         let rust = super::gateway_unit_runtime("rs", "").expect("Rust runtime");
-        assert_eq!(rust.len(), 94_376);
+        assert_eq!(rust.len(), 95_042);
         assert_eq!(
             digest(&rust),
-            "e83166dcc1869f65719789df252d74c9d70cd15056f775d15fb3415c88e97678"
+            "800121faae2ce7c93096a20d356b2319f52e58b40e1711d4f0a199e0c0b9b4be"
         );
         let go = super::gateway_unit_runtime("go", "").expect("Go runtime");
-        assert_eq!(go.len(), 93_698);
+        assert_eq!(go.len(), 94_522);
         assert_eq!(
             digest(&go),
-            "b264cd9c63473068f4441dae671a95af53d60ec5b52dbf231f295dc7df0b7e59"
+            "bec046572b26f990047d1e6bf100f216601ba84eb54d1a850a2364cfb49d35db"
         );
     }
 
