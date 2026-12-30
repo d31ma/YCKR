@@ -517,7 +517,7 @@ fn both_go_managed_provider_limits_still_reject_a_required_129_provider_chain() 
             let parsed = crate::yon::parser::parse_prepared(
                 Path::new(ServerTestProject::ENTRY),
                 &parser_source,
-                Some("Required000Service"),
+                crate::yon::parser::ParsedRoot::Gateway("Required000Service"),
                 &BTreeSet::new(),
             );
             assert!(

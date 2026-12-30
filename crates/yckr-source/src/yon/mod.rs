@@ -46,6 +46,7 @@ pub fn lower_with_routes(
     let contents = marked.as_deref().unwrap_or(contents);
     let extension = GroovySource::syntax(extension);
     let manual_helpers = manual_helpers::ManualHelpers::read(source, contents)?;
+    let worker_root = parser::ParsedRoot::authored(source, contents)?;
     let mut event_module = crate::events::extract(source, contents, "yon")?;
     if let (Some(module), Some(root)) = (event_module.as_mut(), models_root) {
         crate::events::describe(module, source, root, "server")?;
@@ -61,7 +62,7 @@ pub fn lower_with_routes(
     let parsed = if is_test {
         parser::parse_test_prepared(source, contents, &manual_helpers)?
     } else {
-        parser::parse_prepared(source, contents, None, &manual_helpers)?
+        parser::parse_prepared(source, contents, worker_root, &manual_helpers)?
     };
     let Some(parsed) = parsed else {
         if event_module.is_some() {
@@ -129,8 +130,8 @@ pub fn lower_gateway_unit(
     let contents = prepared.as_deref().unwrap_or(contents);
     let behavior_source = crate::behavior::lower(source, contents, "yon")?;
     let contents = behavior_source.as_deref().unwrap_or(contents);
-    let Some(parsed) = parser::parse_prepared(source, contents, Some(target), &manual_helpers)?
-    else {
+    let root = parser::ParsedRoot::Gateway(target);
+    let Some(parsed) = parser::parse_prepared(source, contents, root, &manual_helpers)? else {
         return Err(crate::behavior::gateway_target_failure(
             &portable,
             0,

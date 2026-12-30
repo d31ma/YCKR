@@ -1,6 +1,8 @@
 use super::YonConvention;
 use super::native_http::NativeHttp;
 use crate::Failure;
+use crate::yon::ManualHelpers;
+use crate::yon::parser::ParsedRoot;
 use std::path::Path;
 use yckr_core::failure::{diagnostic, source_span};
 
@@ -32,6 +34,7 @@ impl HandlerCheck {
 
     pub fn check(source: &Path, contents: &str) -> Result<(), Failure> {
         NativeHttp::check(source, contents)?;
+        let root = ParsedRoot::authored(source, contents)?;
         let events = crate::events::extract(source, contents, "yon")?;
         let contents = events
             .as_ref()
@@ -41,15 +44,21 @@ impl HandlerCheck {
         let is_test = crate::behavior::test_configuration_name(source, contents, "yon")?.is_some();
         let behavior_source = crate::behavior::lower(source, contents, "yon")?;
         let contents = behavior_source.as_deref().unwrap_or(contents);
-        let parsed = Self::parses(source, contents, is_test)?;
+        let parsed = Self::parses(source, contents, is_test, root)?;
         Self::check_unparsed(source, contents, parsed)
     }
 
-    fn parses(source: &Path, contents: &str, is_test: bool) -> Result<bool, Failure> {
+    fn parses(
+        source: &Path,
+        contents: &str,
+        is_test: bool,
+        root: ParsedRoot<'_>,
+    ) -> Result<bool, Failure> {
+        let manual = ManualHelpers::read(source, contents)?;
         let parsed = if is_test {
-            crate::yon::parser::parse_test(source, contents)?
+            crate::yon::parser::parse_test_prepared(source, contents, &manual)?
         } else {
-            crate::yon::parser::parse(source, contents)?
+            crate::yon::parser::parse_prepared(source, contents, root, &manual)?
         };
         Ok(parsed.is_some())
     }
