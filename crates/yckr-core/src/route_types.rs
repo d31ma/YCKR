@@ -1,7 +1,9 @@
 use crate::check_place::CheckPlace;
+use crate::iso_text::IsoText;
 pub use crate::model::{Model, ModelField, Record};
 pub use crate::number_limit::NumberLimit;
 use crate::plan::{ParameterSource, Route, RouteParameter};
+use crate::python_dates::PythonDates;
 pub use crate::shape::Shape;
 use crate::type_place::TypePlace;
 use crate::type_refusal::TypeRefusal;
@@ -41,10 +43,11 @@ impl ModelTable {
     pub const MAX_DEPTH: usize = 32;
     pub const REQUEST_BOUND: [&'static str; 5] =
         ["Request", "Context", "FileHeader", "File", "Form"];
+    const SERVER: &'static str = "server";
     pub const REQUEST_BOUND_HINT: &'static str = ". A request, its context or an uploaded file is not JSON data, so it cannot be a model field (ADR 0043): read it from the native request parameter of the route method, or keep the field out of JSON (in Go, tag it `json:\"-\"`)";
 
     pub fn read(root: &Path, extension: &str) -> Result<Self, String> {
-        Self::read_realm(root, "server", extension)
+        Self::read_realm(root, Self::SERVER, extension)
     }
 
     pub fn read_realm(root: &Path, realm: &str, extension: &str) -> Result<Self, String> {
@@ -52,7 +55,21 @@ impl ModelTable {
         for language in crate::dotnet_model_languages::dotnet_model_languages(extension) {
             files.extend(model_files::ModelFolder::read_realm(root, realm, language)?);
         }
-        Ok(Self::from_files(&files))
+        let table = Self::from_files(&files);
+        Ok(if realm == Self::SERVER {
+            table.with_dates(extension)
+        } else {
+            table
+        })
+    }
+
+    fn with_dates(mut self, extension: &str) -> Self {
+        self.models = self
+            .models
+            .into_iter()
+            .map(|(name, model)| (name, PythonDates::in_model(extension, model)))
+            .collect();
+        self
     }
 
     pub fn from_files(files: &[(String, String)]) -> Self {
@@ -242,7 +259,7 @@ impl ModelTable {
         }
         match shape {
             Shape::Any => String::from("any"),
-            Shape::Text => String::from("string"),
+            Shape::Text | Shape::DateTime | Shape::Date | Shape::Time => String::from("string"),
             Shape::Integer => String::from("integer"),
             Shape::Number => String::from("number"),
             Shape::Boolean => String::from("boolean"),
@@ -395,6 +412,9 @@ impl ModelTable {
             Shape::Integer => value.is_i64() || value.is_u64(),
             Shape::Number => value.is_number(),
             Shape::Boolean => value.is_boolean(),
+            Shape::DateTime => value.as_str().is_some_and(IsoText::is_date_time),
+            Shape::Date => value.as_str().is_some_and(IsoText::is_date),
+            Shape::Time => value.as_str().is_some_and(IsoText::is_time),
             Shape::Optional(inner) => {
                 return if value.is_null() {
                     Ok(())
@@ -469,6 +489,9 @@ impl ModelTable {
             Shape::Integer => json!({"type": "integer"}),
             Shape::Number => json!({"type": "number"}),
             Shape::Boolean => json!({"type": "boolean"}),
+            Shape::DateTime => json!({"type": "string", "format": "date-time"}),
+            Shape::Date => json!({"type": "string", "format": "date"}),
+            Shape::Time => json!({"type": "string", "format": "time"}),
             Shape::List(item) => json!({"type": "array", "items": Self::schema(item)}),
             Shape::Optional(inner) => json!({"anyOf": [Self::schema(inner), {"type": "null"}]}),
             Shape::Model(name) => json!({"$ref": format!("#/models/{name}")}),
@@ -624,7 +647,7 @@ impl RouteTypes {
     }
 
     fn shape(extension: &str, models: &ModelTable, text: &str) -> Result<Shape, String> {
-        let shape = TypeText::shape(extension, text)?;
+        let shape = PythonDates::in_shape(extension, TypeText::shape(extension, text)?);
         models.check_names(&shape)?;
         Ok(shape)
     }

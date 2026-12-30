@@ -650,7 +650,9 @@ impl DartConverters {
     fn read(shape: &Shape, value: &str) -> String {
         match shape {
             Shape::Any => value.to_owned(),
-            Shape::Text => format!("({value} as String)"),
+            Shape::Text | Shape::DateTime | Shape::Date | Shape::Time => {
+                format!("({value} as String)")
+            }
             Shape::Integer => format!("({value} as num).toInt()"),
             Shape::Number => format!("({value} as num).toDouble()"),
             Shape::Boolean => format!("({value} as bool)"),
