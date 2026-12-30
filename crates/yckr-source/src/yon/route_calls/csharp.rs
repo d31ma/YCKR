@@ -47,6 +47,14 @@ impl CSharpRoutes {
         output
     }
 
+    pub(super) fn job_input(route: &Route, index: usize) -> String {
+        Self::argument(&route.parameters[index].type_text, "request.Arguments()", 0)
+    }
+
+    fn argument(type_text: &str, values: &str, index: usize) -> String {
+        format!("YonModels.Argument<{type_text}>({values}, {index})")
+    }
+
     fn arguments(route: &Route) -> String {
         let mut arguments = Vec::new();
         for (index, parameter) in route.parameters.iter().enumerate() {
@@ -54,10 +62,7 @@ impl CSharpRoutes {
                 arguments.push(String::from("YonHttp.Request(request)"));
                 continue;
             }
-            arguments.push(format!(
-                "YonModels.Argument<{}>(values, {index})",
-                parameter.type_text
-            ));
+            arguments.push(Self::argument(&parameter.type_text, "values", index));
         }
         arguments.join(", ")
     }

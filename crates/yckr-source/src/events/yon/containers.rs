@@ -600,14 +600,16 @@ fn managed_route(
         topic_arguments(events)
     );
     managed_setup(out, syntax, plan, events)?;
+    let extension = if syntax.is_java { "java" } else { "cs" };
     let request = request_argument(route, "request");
+    let arguments = RouteCalls::worker_arguments(extension, &plan.controller, route, request);
     let drain = syntax.drain;
     let errors = RouteCalls::error_owners(plan)
         .iter()
         .map(|(index, _)| format!("c.p{index}"))
         .collect::<Vec<_>>();
     let invocation =
-        RouteCalls::invocation_errors(route, &format!("c.p{controller}"), ".", request, &errors);
+        RouteCalls::invocation_errors(route, &format!("c.p{controller}"), ".", &arguments, &errors);
     let _ = writeln!(
         out,
         "events.{drain}(); var result = {invocation}; events.{drain}(); return result; }} finally {{ events.{}(); }} }}",
@@ -724,12 +726,13 @@ fn kotlin_route(
     );
     kotlin_setup(out, plan, events)?;
     let request = request_argument(route, "request");
+    let arguments = RouteCalls::worker_arguments("kt", &plan.controller, route, request);
     let errors = RouteCalls::error_owners(plan)
         .iter()
         .map(|(index, _)| format!("c.p{index}"))
         .collect::<Vec<_>>();
     let invocation =
-        RouteCalls::invocation_errors(route, &format!("c.p{controller}"), ".", request, &errors);
+        RouteCalls::invocation_errors(route, &format!("c.p{controller}"), ".", &arguments, &errors);
     let _ = writeln!(
         out,
         "events.drain()\nval result = {invocation}\nevents.drain()\nreturn result\n}} finally {{ events.close() }} }}"

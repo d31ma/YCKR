@@ -21,6 +21,7 @@ impl MappedRoutes {
     const WORKER_METHOD: &'static str = "POST";
     const WORKER_MARKER: &'static str = "Schedule";
     const JOB_INPUT_SYNTAX: &'static str = "rb";
+    const JOB_ONLY_INPUT_SYNTAXES: [&'static str; 3] = ["java", "kt", "cs"];
     const REQUEST: &'static str = "request";
     const JOB_WORKER_SHAPE: &'static str = "A job worker that declares Needs builds its Handler like a controller, so POST must be one instance method that takes at most one model, the job input, for example `void POST(Mirror mirror)`";
     const WORKER_SHAPE: &'static str = "A worker that declares Needs builds its Handler like a controller, so POST must be one instance method that takes no parameters, for example `void POST()` and not `static void POST()`";
@@ -75,23 +76,32 @@ impl MappedRoutes {
     }
 
     fn may_take_input(input: &Input<'_>) -> Result<bool, Failure> {
-        let relative = input.path.to_string_lossy().replace('\\', "/");
-        let job = crate::job::Job::declared(&relative, input.source)?.is_some();
+        let job = Self::is_job(input)?;
         Ok([job, input.extension == Self::JOB_INPUT_SYNTAX].contains(&true))
+    }
+
+    fn is_job(input: &Input<'_>) -> Result<bool, Failure> {
+        let relative = input.path.to_string_lossy().replace('\\', "/");
+        Ok(crate::job::Job::declared(&relative, input.source)?.is_some())
     }
 
     fn mark_job_input(
         input: &Input<'_>,
         markers: &MethodMarkers,
         parameters: &mut [RouteParameter],
-    ) {
-        let ruby_worker = [
-            markers.written == Self::WORKER_MARKER,
-            input.extension == Self::JOB_INPUT_SYNTAX,
-        ] == [true, true];
-        if ruby_worker {
+    ) -> Result<(), Failure> {
+        let worker = markers.written == Self::WORKER_MARKER;
+        if [worker, Self::reads_job_input(input)?] == [true, true] {
             Self::mark_unnamed_request(parameters);
         }
+        Ok(())
+    }
+
+    fn reads_job_input(input: &Input<'_>) -> Result<bool, Failure> {
+        if Self::JOB_ONLY_INPUT_SYNTAXES.contains(&input.extension) {
+            return Self::is_job(input);
+        }
+        Ok(input.extension == Self::JOB_INPUT_SYNTAX)
     }
 
     fn mark_unnamed_request(parameters: &mut [RouteParameter]) {
@@ -316,7 +326,7 @@ impl MappedRoutes {
             search = at + piece.len();
             result.extend(self.declared_parameter(input, start, index, at, piece)?);
         }
-        Self::mark_job_input(input, markers, &mut result);
+        Self::mark_job_input(input, markers, &mut result)?;
         markers.check_parameters(input, start, &result, pattern)?;
         Ok(result)
     }
