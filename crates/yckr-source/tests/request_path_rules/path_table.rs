@@ -1,4 +1,5 @@
 use serde_json::Value;
+use std::fmt::Write as _;
 
 pub struct PathTable;
 
@@ -52,6 +53,10 @@ impl PathTable {
     }
 
     fn hexadecimal(text: &str) -> String {
-        text.bytes().map(|byte| format!("{byte:02x}")).collect()
+        let mut digits = String::new();
+        for byte in text.bytes() {
+            write!(digits, "{byte:02x}").expect("text buffer");
+        }
+        digits
     }
 }
