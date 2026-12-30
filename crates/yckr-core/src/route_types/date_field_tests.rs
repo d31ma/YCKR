@@ -127,3 +127,11 @@ fn a_python_page_model_still_refuses_a_date() {
     let refused = table.check_all().expect_err("a date in a page model");
     assert!(refused.contains("'datetime' is not a model"), "{refused}");
 }
+
+#[test]
+fn an_event_model_of_the_server_may_hold_dates() {
+    let root = DateFields::project("server/models");
+    let table = ModelTable::read_realm(root.path(), "server", "py").expect("server models");
+    let described = table.event_models("Visit");
+    assert!(described.is_ok(), "{:?}", described.err());
+}

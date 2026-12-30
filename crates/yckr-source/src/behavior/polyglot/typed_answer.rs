@@ -43,7 +43,7 @@ impl TypedAnswer {
     fn text(shape: &Shape) -> String {
         match shape {
             Shape::Any => String::from(Self::ANY),
-            Shape::Text => String::from("string"),
+            Shape::Text | Shape::DateTime | Shape::Date | Shape::Time => String::from("string"),
             Shape::Integer => String::from("integer"),
             Shape::Number => String::from("number"),
             Shape::Boolean => String::from("boolean"),
