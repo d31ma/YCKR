@@ -174,8 +174,9 @@ final class Behaviors {
                 int index = (int)pair[1];
                 Object value = index >= 0 && index < arguments.length ? arguments[index] : null;
                 String text = value instanceof String || value instanceof Number || value instanceof Boolean ? String.valueOf(value) : null;
-                if (text == null || !text.matches("[A-Za-z0-9._~-]{1,256}") || text.equals(".") || text.equals("..")) throw fail("http-request");
-                filled = filled.replace("{" + pair[0] + "}", text);
+                String written = writtenValue(text);
+                if (written == null) throw fail("http-request");
+                filled = filled.replace("{" + pair[0] + "}", written);
             }
             return new Exchange(client, method, filled, query, headers, body, pathVariables);
         }
@@ -637,7 +638,9 @@ final class Behaviors {
             for (String key : request.keySet()) if (!java.util.Set.of("query", "headers", "body").contains(key)) throw fail("http-request");
             validateRequest(request);
             if ((metadata.method.equals("GET") || metadata.method.equals("HEAD")) && request.containsKey("body")) throw fail("http-request");
-            request.put("method", metadata.method); request.put("path", metadata.path);
+            String path = writtenPath(metadata.path);
+            if (path == null) throw fail("http-request");
+            request.put("method", metadata.method); request.put("path", path);
             request.put("redirect", "error"); request.put("credentials", "omit"); request.put("maxResponseBytes", 1048576);
             return java.util.Collections.unmodifiableMap(request);
         }
@@ -679,7 +682,7 @@ final class Behaviors {
         private Object body;
         private boolean hasBody;
         RestCall(Context context, String name, String method, String path) {
-            if (!safePath(path)) throw fail("http-request");
+            if (writtenPath(path) == null) throw fail("http-request");
             this.context = context; this.name = name; this.method = method; this.path = path;
         }
         RestCall query(java.util.Map<String, Object> values) { query.putAll(values); return this; }
@@ -697,14 +700,60 @@ final class Behaviors {
             });
         }
     }
-    static boolean safePath(String path) {
-        if (path == null || !path.startsWith("/") || path.startsWith("//") || path.length() > 2048) return false;
-        for (int index = 0; index < path.length(); index++) {
-            char character = path.charAt(index);
-            if (character <= ' ' || character == '\\' || character == '?' || character == '#' || character == '%') return false;
+    static String writtenPath(String path) {
+        boolean rooted = path != null && path.startsWith("/") && !path.startsWith("//");
+        if (!rooted || !boundedText(path, 2048) || refusedByte(utf8(path), "\\?#")) return null;
+        for (String part : path.split("/", -1)) if (!safePart(utf8(part))) return null;
+        return percentWritten(utf8(path), "-._~!$&'()*+,;=:@/%");
+    }
+    static String writtenValue(String text) {
+        if (text == null || text.isEmpty() || !boundedText(text, 256) || !safeBytes(utf8(text))) return null;
+        return percentWritten(utf8(text), "-._~");
+    }
+    private static byte[] utf8(String text) { return text.getBytes(java.nio.charset.StandardCharsets.UTF_8); }
+    private static String utf8Text(byte[] bytes) { return new String(bytes, java.nio.charset.StandardCharsets.UTF_8); }
+    private static boolean boundedText(String text, int limit) {
+        byte[] bytes = utf8(text);
+        return bytes.length <= limit && utf8Text(bytes).equals(text);
+    }
+    private static boolean safePart(byte[] part) {
+        byte[] decoded = decodedPart(part);
+        return decoded != null && java.util.Arrays.equals(utf8(utf8Text(decoded)), decoded) && safeBytes(decoded);
+    }
+    private static boolean safeBytes(byte[] text) {
+        boolean dots = text.length > 0 && text.length < 3 && text[0] == '.' && text[text.length - 1] == '.';
+        return !dots && !refusedByte(text, "/\\");
+    }
+    private static boolean refusedByte(byte[] text, String refused) {
+        for (byte current : text) if ((current >= 0 && current < ' ') || current == 127 || refused.indexOf(current) >= 0) return true;
+        return false;
+    }
+    private static byte[] decodedPart(byte[] part) {
+        java.io.ByteArrayOutputStream decoded = new java.io.ByteArrayOutputStream();
+        for (int index = 0; index < part.length; index++) {
+            int current = part[index];
+            if (current == '%') {
+                current = index + 2 < part.length ? percentByte(part[index + 1], part[index + 2]) : -1;
+                if (current < 0) return null;
+                index += 2;
+            }
+            decoded.write(current);
         }
-        for (String part : path.split("/", -1)) if (part.equals(".") || part.equals("..")) return false;
-        return true;
+        return decoded.toByteArray();
+    }
+    private static int percentByte(byte high, byte low) {
+        int first = Character.digit((char)high, 16);
+        int second = Character.digit((char)low, 16);
+        return high < 0 || low < 0 || first < 0 || second < 0 ? -1 : first * 16 + second;
+    }
+    private static String percentWritten(byte[] text, String marks) {
+        StringBuilder written = new StringBuilder();
+        for (byte current : text) {
+            boolean kept = current > 0 && (Character.isLetterOrDigit((char)current) || marks.indexOf(current) >= 0);
+            if (kept) written.append((char)current);
+            else written.append('%').append("0123456789ABCDEF".charAt(current >> 4 & 15)).append("0123456789ABCDEF".charAt(current & 15));
+        }
+        return written.toString();
     }
     static final class Repository {
         final Context context;

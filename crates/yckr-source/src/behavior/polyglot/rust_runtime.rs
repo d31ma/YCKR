@@ -1490,9 +1490,7 @@ impl BehaviorContext {
         descriptor: BehaviorValue,
     ) -> BehaviorResult<BehaviorValue> {
         let operation = self.operation()?;
-        if !behavior_safe_path(path) {
-            return Err(behavior_invalid());
-        }
+        let path = behavior_written_path(path).ok_or_else(behavior_invalid)?;
         let policy = BehaviorHttpPolicy {
             client: name,
             method,
@@ -1503,7 +1501,7 @@ impl BehaviorContext {
             path_variables: &[],
         };
         let mut request = behavior_http_request(&policy, descriptor)?;
-        request.path = path.to_owned();
+        request.path = path;
         let adapter = self.http_adapter(name)?;
         operation
             .http_exchange(|| adapter.exchange(&request, &operation.execution))?
@@ -2511,19 +2509,10 @@ fn behavior_exchange_path(
             Some(BehaviorValue::Number(value)) => value.to_string(),
             _ => return Err(behavior_invalid()),
         };
-        let allowed = text.len() <= 256
-            && !text.is_empty()
-            && text != "."
-            && text != ".."
-            && text
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'~' | b'-'));
-        if !allowed {
-            return Err(behavior_invalid());
-        }
-        path = path.replace(&format!("{{{name}}}"), &text);
+        let written = behavior_written_value(&text).ok_or_else(behavior_invalid)?;
+        path = path.replace(&format!("{{{name}}}"), &written);
     }
-    Ok(path)
+    behavior_written_path(&path).ok_or_else(behavior_invalid)
 }
 
 fn behavior_http_request(
@@ -2608,36 +2597,58 @@ fn behavior_allowed_header(key: &str, value: &str) -> bool {
     !forbidden.contains(&key.to_ascii_lowercase().as_str())
 }
 fn behavior_safe_path(path: &str) -> bool {
-    if path.len() > 2048 || !path.starts_with('/') || path.starts_with("//") {
-        return false;
-    }
+    behavior_written_path(path).is_some()
+}
+fn behavior_written_path(path: &str) -> Option<String> {
+    let rooted = path.starts_with('/') && !path.starts_with("//");
+    let plain = path.len() <= 2048 && !behavior_refused_byte(path.as_bytes(), b"\\?#");
+    (rooted && plain && path.split('/').all(behavior_safe_part))
+        .then(|| behavior_percent_written(path, b"-._~!$&'()*+,;=:@/%"))
+}
+fn behavior_written_value(text: &str) -> Option<String> {
+    let bounded = !text.is_empty() && text.len() <= 256;
+    (bounded && behavior_safe_bytes(text.as_bytes()))
+        .then(|| behavior_percent_written(text, b"-._~"))
+}
+fn behavior_safe_part(part: &str) -> bool {
+    behavior_decoded_part(part).is_some_and(|decoded| {
+        std::str::from_utf8(&decoded).is_ok() && behavior_safe_bytes(&decoded)
+    })
+}
+fn behavior_safe_bytes(text: &[u8]) -> bool {
+    text != b"." && text != b".." && !behavior_refused_byte(text, b"/\\")
+}
+fn behavior_refused_byte(text: &[u8], refused: &[u8]) -> bool {
+    text.iter()
+        .any(|byte| byte.is_ascii_control() || refused.contains(byte))
+}
+fn behavior_decoded_part(part: &str) -> Option<Vec<u8>> {
     let mut decoded = Vec::new();
-    let mut bytes = path.bytes();
+    let mut bytes = part.bytes();
     while let Some(byte) = bytes.next() {
-        let byte = if byte == b'%' {
-            let Some(escaped) = behavior_percent_byte(&mut bytes) else {
-                return false;
-            };
-            escaped
+        decoded.push(if byte == b'%' {
+            behavior_percent_byte(&mut bytes)?
         } else {
             byte
-        };
-        if byte.is_ascii_whitespace() || byte < 32 || b"\\?#%".contains(&byte) {
-            return false;
-        }
-        decoded.push(byte);
+        });
     }
-    let Ok(decoded) = std::str::from_utf8(&decoded) else {
-        return false;
-    };
-    !decoded.starts_with("//")
-        && !decoded.chars().any(char::is_whitespace)
-        && !decoded.split('/').any(|part| matches!(part, "." | ".."))
+    Some(decoded)
 }
 fn behavior_percent_byte(bytes: &mut impl Iterator<Item = u8>) -> Option<u8> {
     let high = char::from(bytes.next()?).to_digit(16)?;
     let low = char::from(bytes.next()?).to_digit(16)?;
     Some((high * 16 + low) as u8)
+}
+fn behavior_percent_written(text: &str, marks: &[u8]) -> String {
+    text.bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || marks.contains(&byte) {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
 }
 
 pub struct BehaviorCalls;
