@@ -995,9 +995,9 @@ class BehaviorContext {
       final at = BehaviorJson.integer(index);
       final value = at >= 0 && at < arguments.length ? arguments[at] : null;
       final text = value is String || value is num || value is bool ? '$value' : null;
-      final allowed = text != null && RegExp(r'^[A-Za-z0-9._~-]{1,256}$').hasMatch(text) && text != '.' && text != '..';
-      if (!allowed) throw BehaviorError('HTTP_ARGUMENT');
-      path = path.replaceAll('{$name}', text);
+      final written = text == null ? null : _writtenValue(text);
+      if (written == null) throw BehaviorError('HTTP_ARGUMENT');
+      path = path.replaceAll('{$name}', written);
     });
     return <String, Object?>{
       ...BehaviorJson.members(metadata),
@@ -1151,7 +1151,7 @@ class BehaviorContext {
         'query': BehaviorJson.get(descriptor, 'query') ?? const <String, Object?>{},
         'headers': BehaviorJson.get(descriptor, 'headers') ?? const <String, Object?>{},
         'method': method,
-        'path': path,
+        'path': _writtenPath(path) ?? (throw BehaviorError('HTTP_PATH')),
         'redirect': 'error',
         'credentials': 'omit',
         'deadline': execution.deadline,
@@ -1236,11 +1236,72 @@ class BehaviorContext {
         return _httpAdapter(execution, configured != null, () => client.exchange(request, execution));
       });
 
-  static bool _safePath(String path) {
-    if (!path.startsWith('/') || path.startsWith('//') || behavior_convert.utf8.encode(path).length > 2048) return false;
-    if (path.runes.any((code) => code <= 32 || r'\?#%'.runes.contains(code))) return false;
-    return !path.split('/').any((segment) => segment == '.' || segment == '..');
+  static String? _writtenPath(String path) {
+    final bytes = behavior_convert.utf8.encode(path);
+    final rooted = path.startsWith('/') && !path.startsWith('//');
+    if (!rooted || bytes.length > 2048 || _holdsHalfCharacter(path) || _refusedByte(bytes, r'\?#')) return null;
+    if (!path.split('/').every((part) => _safePart(behavior_convert.utf8.encode(part)))) return null;
+    return _percentWritten(bytes, r"-._~!$&'()*+,;=:@/%");
   }
+
+  static String? _writtenValue(String text) {
+    final bytes = behavior_convert.utf8.encode(text);
+    if (bytes.isEmpty || bytes.length > 256 || _holdsHalfCharacter(text) || !_safeBytes(bytes)) return null;
+    return _percentWritten(bytes, '-._~');
+  }
+
+  static final RegExp _halfCharacter = RegExp(r'[\uD800-\uDFFF]', unicode: true);
+
+  static bool _holdsHalfCharacter(String text) => _halfCharacter.hasMatch(text);
+
+  static bool _safePart(List<int> part) {
+    final decoded = _decodedPart(part);
+    return decoded != null && _validText(decoded) && _safeBytes(decoded);
+  }
+
+  static bool _validText(List<int> bytes) {
+    try {
+      behavior_convert.utf8.decode(bytes);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  static bool _safeBytes(List<int> text) {
+    final dots = (text.length == 1 || text.length == 2) && text.every((byte) => byte == 46);
+    return !dots && !_refusedByte(text, r'/\');
+  }
+
+  static bool _refusedByte(List<int> text, String refused) =>
+      text.any((byte) => byte < 32 || byte == 127 || refused.codeUnits.contains(byte));
+
+  static List<int>? _decodedPart(List<int> part) {
+    final decoded = <int>[];
+    for (var index = 0; index < part.length; index++) {
+      if (part[index] != 37) {
+        decoded.add(part[index]);
+        continue;
+      }
+      final byte = _percentByte(part, index);
+      if (byte == null) return null;
+      decoded.add(byte);
+      index += 2;
+    }
+    return decoded;
+  }
+
+  static int? _percentByte(List<int> part, int index) {
+    if (index + 2 >= part.length) return null;
+    final digits = String.fromCharCodes(part, index + 1, index + 3);
+    return RegExp(r'^[0-9A-Fa-f]{2}$').hasMatch(digits) ? int.parse(digits, radix: 16) : null;
+  }
+
+  static String _percentWritten(List<int> text, String marks) => text.map((byte) {
+        final character = String.fromCharCode(byte);
+        final kept = RegExp('[A-Za-z0-9]').hasMatch(character) || marks.contains(character);
+        return kept ? character : '%${byte.toRadixString(16).toUpperCase().padLeft(2, '0')}';
+      }).join();
 
   BehaviorRepository repository(Type entity) => BehaviorRepository._(this, Behaviors.entity(entity));
 
@@ -1409,7 +1470,7 @@ final class BehaviorRestClient {
 
 final class BehaviorRestCall {
   BehaviorRestCall._(this._context, this._name, this._method, this._path) {
-    if (!BehaviorContext._safePath(_path)) throw BehaviorError('HTTP_PATH');
+    if (BehaviorContext._writtenPath(_path) == null) throw BehaviorError('HTTP_PATH');
   }
   final BehaviorContext _context;
   final String _name;

@@ -2916,15 +2916,11 @@ func (call *BehaviorRestCall) Retrieve() (BehaviorValue, error) {
 		return nil, err
 	}
 	defer operation.finish()
-	if !behaviorSafePath(call.path) {
-		return nil, behaviorInvalid()
-	}
-	policy := &BehaviorHttpPolicy{Client: call.name, Method: call.method, Path: "/"}
+	policy := &BehaviorHttpPolicy{Client: call.name, Method: call.method, Path: call.path}
 	request, err := behaviorHttpRequest(policy, descriptor)
 	if err != nil {
 		return nil, err
 	}
-	request.Path = call.path
 	adapter, present := call.context.configuration.Http[call.name]
 	if !present {
 		return nil, behaviorInvalid()
@@ -3237,28 +3233,15 @@ func behaviorExchangePath(policy *BehaviorHttpPolicy, args []BehaviorValue) (*Be
 		default:
 			return nil, behaviorInvalid()
 		}
-		if !behaviorPathValue(text) {
+		written, accepted := behaviorWrittenValue(text)
+		if !accepted {
 			return nil, behaviorInvalid()
 		}
-		path = strings.ReplaceAll(path, "{"+entry.Name+"}", text)
+		path = strings.ReplaceAll(path, "{"+entry.Name+"}", written)
 	}
 	filled := *policy
 	filled.Path = path
 	return &filled, nil
-}
-
-func behaviorPathValue(text string) bool {
-	if text == "" || text == "." || text == ".." || len(text) > 256 {
-		return false
-	}
-	for _, character := range text {
-		letter := (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z')
-		digit := character >= '0' && character <= '9'
-		if !letter && !digit && !strings.ContainsRune("._~-", character) {
-			return false
-		}
-	}
-	return true
 }
 
 func behaviorExchangeRequest(policy *BehaviorHttpPolicy, args []BehaviorValue) (BehaviorValue, error) {
@@ -3287,7 +3270,8 @@ func behaviorExchangeRequest(policy *BehaviorHttpPolicy, args []BehaviorValue) (
 }
 
 func behaviorHttpRequest(policy *BehaviorHttpPolicy, input BehaviorValue) (*BehaviorHttpRequest, error) {
-	if !behaviorIdentifier(policy.Client) || !behaviorHttpMethod(policy.Method) || !behaviorSafePath(policy.Path) {
+	path, accepted := behaviorWrittenPath(policy.Path)
+	if !accepted || !behaviorIdentifier(policy.Client) || !behaviorHttpMethod(policy.Method) {
 		return nil, behaviorInvalid()
 	}
 	checked, err := behaviorChecked(input, 1048576)
@@ -3328,7 +3312,7 @@ func behaviorHttpRequest(policy *BehaviorHttpPolicy, input BehaviorValue) (*Beha
 	}
 	return &BehaviorHttpRequest{
 		Method:           policy.Method,
-		Path:             policy.Path,
+		Path:             path,
 		Query:            query,
 		Headers:          headers,
 		Body:             body,
@@ -3379,41 +3363,78 @@ func behaviorAllowedHeader(key string, value string) bool {
 }
 
 func behaviorSafePath(path string) bool {
-	if len(path) > 2048 || !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
-		return false
+	_, accepted := behaviorWrittenPath(path)
+	return accepted
+}
+
+func behaviorWrittenPath(path string) (string, bool) {
+	rooted := strings.HasPrefix(path, "/") && !strings.HasPrefix(path, "//")
+	if !rooted || len(path) > 2048 || !utf8.ValidString(path) || behaviorRefusedByte(path, "\\?#") {
+		return "", false
 	}
+	for _, part := range strings.Split(path, "/") {
+		decoded, valid := behaviorDecodedPart(part)
+		if !valid || !behaviorSafeText(decoded) {
+			return "", false
+		}
+	}
+	return behaviorPercentWritten(path, "-._~!$&'()*+,;=:@/%"), true
+}
+
+func behaviorWrittenValue(text string) (string, bool) {
+	if text == "" || len(text) > 256 || !behaviorSafeText(text) {
+		return "", false
+	}
+	return behaviorPercentWritten(text, "-._~"), true
+}
+
+func behaviorSafeText(text string) bool {
+	return text != "." && text != ".." && utf8.ValidString(text) && !behaviorRefusedByte(text, "/\\")
+}
+
+func behaviorRefusedByte(text string, refused string) bool {
+	for index := 0; index < len(text); index++ {
+		if text[index] < ' ' || text[index] == 127 || strings.IndexByte(refused, text[index]) >= 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func behaviorDecodedPart(part string) (string, bool) {
 	decoded := []byte{}
-	for index := 0; index < len(path); index++ {
-		current := path[index]
+	for index := 0; index < len(part); index++ {
+		current := part[index]
 		if current == '%' {
-			if index+2 >= len(path) {
-				return false
+			if index+2 >= len(part) {
+				return "", false
 			}
-			value, err := strconv.ParseUint(path[index+1:index+3], 16, 8)
+			value, err := strconv.ParseUint(part[index+1:index+3], 16, 8)
 			if err != nil {
-				return false
+				return "", false
 			}
 			current = uint8(value)
 			index += 2
 		}
-		if current <= ' ' || strings.ContainsRune("\\?#%", rune(current)) {
-			return false
-		}
 		decoded = append(decoded, current)
 	}
-	if !utf8.Valid(decoded) {
-		return false
-	}
-	text := string(decoded)
-	if strings.HasPrefix(text, "//") || strings.ContainsFunc(text, behaviorUnicodeWhitespace) {
-		return false
-	}
-	for _, part := range strings.Split(text, "/") {
-		if part == "." || part == ".." {
-			return false
+	return string(decoded), true
+}
+
+func behaviorPercentWritten(text string, marks string) string {
+	const digits = "0123456789ABCDEF"
+	written := []byte{}
+	for index := 0; index < len(text); index++ {
+		current := text[index]
+		letter := (current >= 'a' && current <= 'z') || (current >= 'A' && current <= 'Z')
+		digit := current >= '0' && current <= '9'
+		if letter || digit || strings.IndexByte(marks, current) >= 0 {
+			written = append(written, current)
+		} else {
+			written = append(written, '%', digits[current>>4], digits[current&15])
 		}
 	}
-	return true
+	return string(written)
 }
 
 type behaviorCallLog struct {

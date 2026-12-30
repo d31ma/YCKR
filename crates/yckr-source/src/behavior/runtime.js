@@ -312,14 +312,24 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
     const delay = Math.min(policy.delayMs * policy.multiplier ** attempt, policy.maxDelayMs)
     return Math.round(delay + Math.random() * policy.jitterMs)
   }
-  function safePath(path) {
-    if (typeof path !== 'string' || path.length > 2048 || !path.startsWith('/') || path.startsWith('//')) return false
-    if (/[\\?#\s\u0000-\u001f]/.test(path)) return false
-    let decoded
-    try { decoded = decodeURIComponent(path) } catch { return false }
-    if (/[\\?#%\s\u0000-\u001f]/.test(decoded) || decoded.startsWith('//')) return false
-    return !decoded.split('/').some((part) => part === '.' || part === '..')
+  const unsafeText = (text) => /[/\\\u0000-\u001f\u007f]/.test(text) || text === '.' || text === '..'
+  const holdsHalfCharacter = (text) => /[\ud800-\udfff]/u.test(text)
+  const percentWritten = (text) => encodeURIComponent(text)
+    .replace(/[!'()*]/g, (mark) => `%${mark.charCodeAt(0).toString(16).toUpperCase()}`)
+  function safePart(part) {
+    try { return !unsafeText(decodeURIComponent(part)) } catch { return false }
   }
+  function writtenPath(path) {
+    if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return null
+    if (encoder.encode(path).length > 2048 || holdsHalfCharacter(path) || /[\\?#\u0000-\u001f\u007f]/.test(path)) return null
+    if (!path.split('/').every(safePart)) return null
+    return path.replace(/[^A-Za-z0-9._~!$&'()*+,;=:@/%-]+/g, percentWritten)
+  }
+  function writtenValue(text) {
+    if (typeof text !== 'string' || text === '' || encoder.encode(text).length > 256) return null
+    return holdsHalfCharacter(text) || unsafeText(text) ? null : percentWritten(text)
+  }
+  const safePath = (path) => writtenPath(path) !== null
   function exchangeRequest(metadata, args) {
     const pick = (index) => {
       if (!own(args, index)) invalid('A request argument is missing.')
@@ -336,11 +346,13 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
     for (const [name, index] of Object.entries(metadata.pathVariables ?? {})) {
       const value = own(args, index) ? args[index] : undefined
       const text = ['number', 'boolean'].includes(typeof value) ? String(value) : value
-      if (typeof text !== 'string' || !/^[A-Za-z0-9._~-]{1,256}$/.test(text) || text === '.' || text === '..') invalid('A path variable may use only letters, digits and - _ . ~')
-      path = path.split(`{${name}}`).join(text)
+      const written = writtenValue(text)
+      if (written === null) invalid("A path variable may not be empty, '.' or '..', be longer than 256 bytes, or hold a slash, a backslash or a control character.")
+      path = path.split(`{${name}}`).join(written)
     }
-    if (!safePath(path)) invalid('The request path is not a safe origin-relative path.')
-    return path
+    const written = writtenPath(path)
+    if (written === null) invalid('The request path is not a safe origin-relative path.')
+    return written
   }
   function requestDescriptor(raw) {
     exactKeys(raw, ['query', 'headers', 'body'], 'HTTP request descriptor')
@@ -642,7 +654,7 @@ function __tachyon_create_behaviors__(registrations, environment, moduleId) {
           retrieve: () => this.#perform(async (operation) => {
             const request = requestDescriptor(descriptor)
             const adapter = this.#adapter('http', name, 'exchange')
-            const command = Object.freeze({ ...request, method, path,
+            const command = Object.freeze({ ...request, method, path: writtenPath(path),
               redirect: 'error', credentials: 'omit', signal: operation.execution.signal,
               deadline: operation.execution.deadline, maxResponseBytes: MAX_BYTES })
             return json(await operation.call(() => httpExchange(adapter, command, operation.execution), true))

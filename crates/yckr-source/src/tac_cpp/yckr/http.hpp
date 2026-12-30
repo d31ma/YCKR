@@ -220,6 +220,7 @@ class TacBrowserRequest {
 public:
     static constexpr double DEADLINE_MILLISECONDS = 30000;
     static constexpr int MOST_RESPONSE_BYTES = 1048576;
+    static constexpr std::size_t MOST_VALUE_BYTES = 256;
 
     static std::string text(const HttpRequestMessage& request, const TacCall& call = TacCall()) {
         std::size_t mark = request.requestUri.find('?');
@@ -268,11 +269,15 @@ public:
     }
 
     static std::string segment(const std::string& value) {
-        bool unsafe = value.empty() || value.find_first_of("/?#% \t\\") != std::string::npos || value == "." || value == "..";
-        if (unsafe) {
+        bool dots = value == "." || value == "..";
+        if (value.empty() || value.size() > MOST_VALUE_BYTES || dots || holdsRefusedByte(value) || !isUnicode(value)) {
             throw HttpRequestException("HTTP_ORIGIN");
         }
-        return value;
+        std::string written;
+        for (char current : value) {
+            written += writtenByte(static_cast<unsigned char>(current));
+        }
+        return written;
     }
 
     template <typename T>
@@ -298,6 +303,56 @@ public:
     }
 
 private:
+    static bool holdsRefusedByte(const std::string& value) {
+        return std::any_of(value.begin(), value.end(), [](unsigned char current) {
+            return current < 0x20 || current == 0x7F || current == '/' || current == '\\';
+        });
+    }
+
+    static std::string writtenByte(unsigned char current) {
+        static constexpr char DIGITS[] = "0123456789ABCDEF";
+        bool letter = (current >= 'a' && current <= 'z') || (current >= 'A' && current <= 'Z');
+        bool mark = current == '-' || current == '.' || current == '_' || current == '~';
+        if (letter || mark || (current >= '0' && current <= '9')) {
+            return std::string(1, static_cast<char>(current));
+        }
+        return {'%', DIGITS[current >> 4], DIGITS[current & 15]};
+    }
+
+    static bool isUnicode(const std::string& value) {
+        std::size_t at = 0;
+        while (at < value.size()) {
+            std::size_t length = characterBytes(value, at);
+            if (length == 0) {
+                return false;
+            }
+            at += length;
+        }
+        return true;
+    }
+
+    static std::size_t characterBytes(const std::string& value, std::size_t at) {
+        unsigned char lead = static_cast<unsigned char>(value[at]);
+        std::size_t length = lead < 0x80 ? 1 : lead < 0xC2 ? 0 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : lead < 0xF5 ? 4 : 0;
+        bool complete = length > 0 && at + length <= value.size();
+        return complete && holdsFollowers(value.substr(at, length)) ? length : 0;
+    }
+
+    static bool holdsFollowers(const std::string& character) {
+        bool following = std::all_of(character.begin() + 1, character.end(), [](unsigned char current) {
+            return (current & 0xC0) == 0x80;
+        });
+        return following && holdsPlainSecond(character);
+    }
+
+    static bool holdsPlainSecond(const std::string& character) {
+        unsigned char lead = static_cast<unsigned char>(character[0]);
+        unsigned char second = character.size() > 1 ? static_cast<unsigned char>(character[1]) : 0;
+        bool tooLong = (lead == 0xE0 && second < 0xA0) || (lead == 0xF0 && second < 0x90);
+        bool outside = (lead == 0xED && second > 0x9F) || (lead == 0xF4 && second > 0x8F);
+        return !tooLong && !outside;
+    }
+
     static json::JsonNode query(const std::string& written) {
         json::JsonObject values;
         std::size_t start = 0;
