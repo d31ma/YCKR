@@ -365,6 +365,10 @@ fn launcher_only(args: &[String]) -> ExitCode {
     eprintln!(
         "       yckr --kw|--k|--b|--h --<flag>-path <file> [--quiet] [--start-limit <seconds>] <args…>   (a local build; never downloads)"
     );
+    eprintln!(
+        "       yckr --kw|--k|--b <args…>   (no version and no pin: runs the local build that engines.kwyckr, engines.kyckr or engines.byckr names in {})",
+        MachineConfig::SHOWN_PATH
+    );
     eprintln!("       yckr doctor [root] [flags]");
     eprintln!("       yckr --version");
     ExitCode::from(2)

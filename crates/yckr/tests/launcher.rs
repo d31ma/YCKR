@@ -1113,6 +1113,21 @@ fn the_usage_names_the_path_flag() {
 }
 
 #[test]
+fn the_help_names_the_engine_settings() {
+    let sandbox = local_sandbox("local-help");
+    let output = sandbox.run_in(&sandbox.root, &["--help"]);
+    let message = text(&output.stderr);
+    for expected in [
+        "engines.kwyckr",
+        "engines.kyckr",
+        "engines.byckr",
+        "~/.yckr/config.json",
+    ] {
+        assert!(message.contains(expected), "{expected}: {message}");
+    }
+}
+
+#[test]
 fn both_tools_run_from_local_builds_in_the_combined_form() {
     let sandbox = local_sandbox("local-combined");
     let frontend = local_build(&sandbox, "front", "record ran-kw local $*");
