@@ -712,6 +712,8 @@ fn managed_route(
         (true, false, true) => "Yon.exchange(request)",
         (true, false, false) => "YonHttp.Request(request)",
     };
+    let extension = if java { "java" } else { "cs" };
+    let arguments = RouteCalls::worker_arguments(extension, &plan.controller, route, argument);
     let result_type = if java { "Object" } else { "object" };
     let throws = if java { " throws Exception" } else { "" };
     let errors = RouteCalls::error_owners(plan)
@@ -722,7 +724,7 @@ fn managed_route(
         route,
         &format!("container.resolve_{controller}()"),
         ".",
-        argument,
+        &arguments,
         &errors,
     );
     let _ = writeln!(
@@ -793,6 +795,7 @@ fn kotlin_container(plan: &Plan, dependencies: &[Vec<usize>], controller: usize)
             (true, true) => "request",
             (true, false) => "Yon.exchange(request)",
         };
+        let arguments = RouteCalls::worker_arguments("kt", &plan.controller, route, argument);
         let result_type = "Any?";
         let errors = RouteCalls::error_owners(plan)
             .iter()
@@ -802,7 +805,7 @@ fn kotlin_container(plan: &Plan, dependencies: &[Vec<usize>], controller: usize)
             route,
             &format!("container.resolve_{controller}()"),
             ".",
-            argument,
+            &arguments,
             &errors,
         );
         let _ = writeln!(
