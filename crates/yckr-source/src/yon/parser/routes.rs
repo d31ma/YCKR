@@ -21,6 +21,7 @@ impl MappedRoutes {
     const WORKER_METHOD: &'static str = "POST";
     const WORKER_MARKER: &'static str = "Schedule";
     const JOB_INPUT_SYNTAX: &'static str = "rb";
+    const JOB_ONLY_INPUT_SYNTAXES: [&'static str; 3] = ["java", "kt", "cs"];
     const REQUEST: &'static str = "request";
     const JOB_WORKER_SHAPE: &'static str = "A job worker that declares Needs builds its Handler like a controller, so POST must be one instance method that takes at most one model, the job input, for example `void POST(Mirror mirror)`";
     const WORKER_SHAPE: &'static str = "A worker that declares Needs builds its Handler like a controller, so POST must be one instance method that takes no parameters, for example `void POST()` and not `static void POST()`";
@@ -77,7 +78,7 @@ impl MappedRoutes {
     fn may_take_input(input: &Input<'_>) -> Result<bool, Failure> {
         let relative = input.path.to_string_lossy().replace('\\', "/");
         let job = crate::job::Job::declared(&relative, input.source)?.is_some();
-        Ok([job, input.extension == Self::JOB_INPUT_SYNTAX].contains(&true))
+        Ok([job, Self::reads_job_input(input)].contains(&true))
     }
 
     fn mark_job_input(
@@ -85,13 +86,16 @@ impl MappedRoutes {
         markers: &MethodMarkers,
         parameters: &mut [RouteParameter],
     ) {
-        let ruby_worker = [
-            markers.written == Self::WORKER_MARKER,
-            input.extension == Self::JOB_INPUT_SYNTAX,
-        ] == [true, true];
-        if ruby_worker {
+        let worker = markers.written == Self::WORKER_MARKER;
+        if [worker, Self::reads_job_input(input)] == [true, true] {
             Self::mark_unnamed_request(parameters);
         }
+    }
+
+    fn reads_job_input(input: &Input<'_>) -> bool {
+        let syntax = Self::JOB_ONLY_INPUT_SYNTAXES.contains(&input.extension);
+        let job = [syntax, input.job] == [true, true];
+        [job, input.extension == Self::JOB_INPUT_SYNTAX].contains(&true)
     }
 
     fn mark_unnamed_request(parameters: &mut [RouteParameter]) {
