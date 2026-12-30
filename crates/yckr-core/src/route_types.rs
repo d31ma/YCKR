@@ -9,6 +9,9 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod date_field_tests;
 pub mod mapping_models;
 pub mod model_files;
 #[cfg(test)]
