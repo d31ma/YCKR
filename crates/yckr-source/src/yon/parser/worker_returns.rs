@@ -27,6 +27,7 @@ impl WorkerReturns {
             code: OwnLineMarker::visible_code(source, &mask.code),
             extension: GroovySource::syntax(written),
             manual_helpers: BTreeSet::new(),
+            job: false,
         };
         let start = Self::declaration_start(&input.code, after);
         let name = Self::name_at(&input.code, start)?;

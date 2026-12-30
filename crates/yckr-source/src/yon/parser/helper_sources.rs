@@ -32,6 +32,7 @@ impl HelperSources {
             code: masked_code(source, mask.code),
             extension: yckr_core::groovy_source::GroovySource::syntax(extension),
             manual_helpers: BTreeSet::new(),
+            job: false,
         };
         Self::helper_mask_error(&input, mask.error)?;
         Ok(input)

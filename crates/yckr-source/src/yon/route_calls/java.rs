@@ -8,6 +8,9 @@ pub(super) struct JavaRoutes;
 impl JavaRoutes {
     const BUILT_IN_CASE: &'static str = "        if (route.equals(\"{route}\")) return __YonErrors.handle(__YonBuiltInErrors.create(values.isEmpty() ? null : values.get(0)), request{arguments});\n";
 
+    const JOB_INPUT: &'static str =
+        "request.arguments().isEmpty() ? null : request.arguments().get(0)";
+
     pub(super) fn functions(plan: &Plan) -> String {
         let mut output = String::from("\nfinal class __YonRoutes {\n");
         let errors = !plan.errors.is_empty();
@@ -51,18 +54,28 @@ impl JavaRoutes {
         output
     }
 
+    pub(super) fn job_input(controller: &str, route: &Route, index: usize) -> String {
+        Self::argument(controller, route, index, Self::JOB_INPUT)
+    }
+
+    fn argument(controller: &str, route: &Route, index: usize, value: &str) -> String {
+        format!(
+            "({}) YonModels.argument({controller}.class, \"{}\", {}, {index}, {value})",
+            route.parameters[index].type_text,
+            route.method,
+            route.parameters.len()
+        )
+    }
+
     fn arguments(controller: &str, route: &Route) -> String {
-        let count = route.parameters.len();
         let mut arguments = Vec::new();
         for (index, parameter) in route.parameters.iter().enumerate() {
             if parameter.source == ParameterSource::Request {
                 arguments.push(String::from("Yon.exchange(request)"));
                 continue;
             }
-            arguments.push(format!(
-                "({}) YonModels.argument({controller}.class, \"{}\", {count}, {index}, values.get({index}))",
-                parameter.type_text, route.method
-            ));
+            let value = format!("values.get({index})");
+            arguments.push(Self::argument(controller, route, index, &value));
         }
         arguments.join(", ")
     }
