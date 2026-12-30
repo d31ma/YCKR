@@ -8,6 +8,8 @@ pub(super) struct KotlinRoutes;
 impl KotlinRoutes {
     const BUILT_IN_CASE: &'static str = "    if (route == \"{route}\") return __YonErrors.handle(__YonBuiltInErrors.create(values.getOrNull(0)), request{arguments})\n";
 
+    const JOB_INPUT: &'static str = "request.arguments().getOrNull(0)";
+
     pub(super) fn functions(plan: &Plan) -> String {
         let mut output = String::new();
         let errors = !plan.errors.is_empty();
@@ -26,7 +28,7 @@ impl KotlinRoutes {
                     "    if (route == {}) return controller.{}({})",
                     RouteCalls::pattern(route),
                     route.method,
-                    Self::arguments(&plan.controller, route)
+                    Self::route_arguments(&plan.controller, route)
                 );
             }
             output.push_str(
@@ -44,18 +46,33 @@ impl KotlinRoutes {
         output
     }
 
-    fn arguments(controller: &str, route: &Route) -> String {
-        let count = route.parameters.len();
+    pub(super) fn job_arguments(controller: &str, route: &Route) -> String {
+        Self::arguments(controller, route, |_| Self::JOB_INPUT.to_owned())
+    }
+
+    fn route_arguments(controller: &str, route: &Route) -> String {
+        Self::arguments(controller, route, |index| {
+            format!("values.getOrNull({index})")
+        })
+    }
+
+    fn argument(controller: &str, route: &Route, index: usize, value: &str) -> String {
+        format!(
+            "YonModels.argument({controller}::class.java, \"{}\", {}, {index}, {value}) as {}",
+            route.method,
+            route.parameters.len(),
+            route.parameters[index].type_text
+        )
+    }
+
+    fn arguments(controller: &str, route: &Route, value: impl Fn(usize) -> String) -> String {
         let mut arguments = Vec::new();
         for (index, parameter) in route.parameters.iter().enumerate() {
             if parameter.source == ParameterSource::Request {
                 arguments.push(String::from("Yon.exchange(request)"));
                 continue;
             }
-            arguments.push(format!(
-                "YonModels.argument({controller}::class.java, \"{}\", {count}, {index}, values.getOrNull({index})) as {}",
-                route.method, parameter.type_text
-            ));
+            arguments.push(Self::argument(controller, route, index, &value(index)));
         }
         arguments.join(", ")
     }

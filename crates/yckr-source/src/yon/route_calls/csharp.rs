@@ -21,7 +21,11 @@ impl CSharpRoutes {
                 plan.controller
             );
             for route in RouteCalls::routes_for(plan, verb) {
-                let call = format!("controller.{}({})", route.method, Self::arguments(route));
+                let call = format!(
+                    "controller.{}({})",
+                    route.method,
+                    Self::route_arguments(route)
+                );
                 let body = if route.returns == "void" {
                     format!("{{ {call}; return null; }}")
                 } else {
@@ -47,17 +51,30 @@ impl CSharpRoutes {
         output
     }
 
-    fn arguments(route: &Route) -> String {
+    pub(super) fn job_arguments(route: &Route) -> String {
+        Self::arguments(route, |type_text, _| {
+            Self::argument(type_text, "request.Arguments()", 0)
+        })
+    }
+
+    fn route_arguments(route: &Route) -> String {
+        Self::arguments(route, |type_text, index| {
+            Self::argument(type_text, "values", index)
+        })
+    }
+
+    fn argument(type_text: &str, values: &str, index: usize) -> String {
+        format!("YonModels.Argument<{type_text}>({values}, {index})")
+    }
+
+    fn arguments(route: &Route, value: impl Fn(&str, usize) -> String) -> String {
         let mut arguments = Vec::new();
         for (index, parameter) in route.parameters.iter().enumerate() {
             if parameter.source == ParameterSource::Request {
                 arguments.push(String::from("YonHttp.Request(request)"));
                 continue;
             }
-            arguments.push(format!(
-                "YonModels.Argument<{}>(values, {index})",
-                parameter.type_text
-            ));
+            arguments.push(value(&parameter.type_text, index));
         }
         arguments.join(", ")
     }
