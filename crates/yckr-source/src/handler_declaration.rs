@@ -287,7 +287,7 @@ pub struct RuntimeWorkspace {
 impl RuntimeWorkspace {
     pub fn new(portable: &str) -> Result<Arc<Self>, Failure> {
         tempfile::Builder::new()
-            .prefix("tachyon-handler-runtime-")
+            .prefix("yckr-handler-runtime-")
             .tempdir()
             .map(|directory| Arc::new(Self { directory }))
             .map_err(|error| {
@@ -748,11 +748,20 @@ pub fn write_compiler_file(path: &Path, bytes: &[u8], portable: &str) -> Result<
 #[allow(clippy::expect_used)]
 mod tests {
     use super::{
-        DeclaredHandler, OwnedSourceRoot, lower_annotation_entry, server_models, with_models,
+        DeclaredHandler, OwnedSourceRoot, RuntimeWorkspace, lower_annotation_entry, server_models,
+        with_models,
     };
     use crate::Failure;
     use std::path::PathBuf;
     use std::sync::Arc;
+
+    #[test]
+    fn the_runtime_workspace_folder_carries_the_tool_name() {
+        let workspace = RuntimeWorkspace::new("server/controllers/status.js").expect("workspace");
+        let folder = workspace.path().file_name().expect("folder name");
+        let name = folder.to_string_lossy();
+        assert!(name.starts_with("yckr-handler-runtime-"), "{name}");
+    }
 
     struct WorkerLanguage {
         extension: &'static str,
