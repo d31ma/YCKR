@@ -2893,18 +2893,24 @@ mod tests {
             "/../secret",
             "/./secret",
             "/%2e%2e/secret",
-            "/%252e%252e/secret",
             "/%2fexample.com",
+            "/a%2Fb",
             "/%5csecret",
             "/%00secret",
-            "/%20secret",
             "/?query",
-            "/%3fquery",
             "/%zz",
         ] {
             assert!(!super::safe_path(path), "{path}");
         }
-        for path in ["/products", "/products/123", "/products/%E2%9C%93"] {
+        for path in [
+            "/products",
+            "/products/123",
+            "/products/%E2%9C%93",
+            "/%20secret",
+            "/%3fquery",
+            "/%252e%252e/secret",
+            "/articles/My first é",
+        ] {
             assert!(super::safe_path(path), "{path}");
         }
     }

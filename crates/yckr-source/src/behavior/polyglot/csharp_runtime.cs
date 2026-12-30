@@ -571,8 +571,9 @@ public sealed class BehaviorContext : System.IDisposable {
             var value = arguments[index];
             string text;
             try { text = value.Text; } catch (BehaviorError) { text = value.ToString(); }
-            if (!System.Text.RegularExpressions.Regex.IsMatch(text, "^[A-Za-z0-9._~-]{1,256}$") || text == "." || text == "..") throw new BehaviorError("HTTP_ARGUMENT");
-            path = path.Replace("{" + pair.Key + "}", text);
+            string written = WrittenValue(text);
+            if (written == null) throw new BehaviorError("HTTP_ARGUMENT");
+            path = path.Replace("{" + pair.Key + "}", written);
         }
         var exchange = new System.Collections.Generic.Dictionary<string, BehaviorJSON>(policy.Members) { ["path"] = BehaviorJSON.From(path) };
         var copy = new System.Collections.Generic.Dictionary<string, BehaviorJSON>(metadata.Members) { ["httpExchange"] = BehaviorJSON.Object(exchange) };
@@ -664,7 +665,8 @@ public sealed class BehaviorContext : System.IDisposable {
         result.Keys("query", "headers", "body"); var policy = metadata.Get("httpExchange");
         if ((policy.Get("method").Text == "GET" || policy.Get("method").Text == "HEAD") && result.Has("body")) throw new BehaviorError("HTTP_BODY");
         var client = HttpAdapter(policy.Get("client").Text);
-        var request = result.Members; if (!request.ContainsKey("query")) request["query"] = BehaviorJSON.Parse("{}"); if (!request.ContainsKey("headers")) request["headers"] = BehaviorJSON.Parse("{}"); request["method"] = policy.Get("method"); request["path"] = policy.Get("path"); request["redirect"] = BehaviorJSON.From("error"); request["credentials"] = BehaviorJSON.From("omit"); request["deadline"] = BehaviorJSON.From(execution.Deadline); request["maxResponseBytes"] = BehaviorJSON.From(1048576);
+        string path = WrittenPath(policy.Get("path").Text) ?? throw new BehaviorError("HTTP_PATH");
+        var request = result.Members; if (!request.ContainsKey("query")) request["query"] = BehaviorJSON.Parse("{}"); if (!request.ContainsKey("headers")) request["headers"] = BehaviorJSON.Parse("{}"); request["method"] = policy.Get("method"); request["path"] = BehaviorJSON.From(path); request["redirect"] = BehaviorJSON.From("error"); request["credentials"] = BehaviorJSON.From("omit"); request["deadline"] = BehaviorJSON.From(execution.Deadline); request["maxResponseBytes"] = BehaviorJSON.From(1048576);
         ValidateHTTP(result); BrowserCacheRequest(client, request, metadata); return await HttpExchange(execution, client, BehaviorJSON.Object(request));
     }
     private void BrowserCacheRequest(BehaviorHTTPAdapter client, System.Collections.Generic.Dictionary<string, BehaviorJSON> request, BehaviorJSON metadata)
@@ -707,11 +709,59 @@ public sealed class BehaviorContext : System.IDisposable {
         request["deadline"] = BehaviorJSON.From(execution.Deadline); request["maxResponseBytes"] = BehaviorJSON.From(1048576);
         return await HttpExchange(execution, client, BehaviorJSON.Object(request));
     });
-    internal static bool SafePath(string path) {
-        if (string.IsNullOrEmpty(path) || !path.StartsWith("/") || path.StartsWith("//") || path.Length > 2048) return false;
-        foreach (var character in path) if (character <= ' ' || character == '\\' || character == '?' || character == '#' || character == '%') return false;
-        foreach (var part in path.Split('/')) if (part == "." || part == "..") return false;
-        return true;
+    internal static string WrittenPath(string path) {
+        byte[] bytes = Utf8Bytes(path, 2048);
+        if (bytes == null || bytes.Length == 0 || bytes[0] != '/' || (bytes.Length > 1 && bytes[1] == '/') || RefusedByte(bytes, "\\?#")) return null;
+        foreach (var part in path.Split('/')) if (!SafePart(System.Text.Encoding.UTF8.GetBytes(part))) return null;
+        return PercentWritten(bytes, "-._~!$&'()*+,;=:@/%");
+    }
+    internal static string WrittenValue(string text) {
+        byte[] bytes = Utf8Bytes(text, 256);
+        return bytes == null || bytes.Length == 0 || !SafeBytes(bytes) ? null : PercentWritten(bytes, "-._~");
+    }
+    private static byte[] Utf8Bytes(string text, int limit) {
+        if (text == null) return null;
+        try { byte[] bytes = new System.Text.UTF8Encoding(false, true).GetBytes(text); return bytes.Length <= limit ? bytes : null; }
+        catch (System.ArgumentException) { return null; }
+    }
+    private static bool SafePart(byte[] part) {
+        byte[] decoded = DecodedPart(part);
+        return decoded != null && ValidText(decoded) && SafeBytes(decoded);
+    }
+    private static bool ValidText(byte[] bytes) {
+        try { new System.Text.UTF8Encoding(false, true).GetCharCount(bytes); return true; }
+        catch (System.ArgumentException) { return false; }
+    }
+    private static bool SafeBytes(byte[] text) {
+        bool dots = (text.Length == 1 || text.Length == 2) && System.Array.TrueForAll(text, current => current == '.');
+        return !dots && !RefusedByte(text, "/\\");
+    }
+    private static bool RefusedByte(byte[] text, string refused) => System.Array.Exists(text, current => current < 32 || current == 127 || refused.IndexOf((char)current) >= 0);
+    private static byte[] DecodedPart(byte[] part) {
+        var decoded = new System.Collections.Generic.List<byte>();
+        for (int index = 0; index < part.Length; index++) {
+            int current = part[index];
+            if (current == '%') { current = PercentByte(part, index); index += 2; }
+            if (current < 0) return null;
+            decoded.Add((byte)current);
+        }
+        return decoded.ToArray();
+    }
+    private static int PercentByte(byte[] part, int index) {
+        if (index + 2 >= part.Length) return -1;
+        const string digits = "0123456789ABCDEF";
+        int high = digits.IndexOf(char.ToUpperInvariant((char)part[index + 1]));
+        int low = digits.IndexOf(char.ToUpperInvariant((char)part[index + 2]));
+        return high < 0 || low < 0 ? -1 : high * 16 + low;
+    }
+    private static string PercentWritten(byte[] text, string marks) {
+        var written = new System.Text.StringBuilder();
+        foreach (byte current in text) {
+            bool letter = (current >= 'a' && current <= 'z') || (current >= 'A' && current <= 'Z');
+            bool kept = letter || (current >= '0' && current <= '9') || marks.IndexOf((char)current) >= 0;
+            if (kept) written.Append((char)current); else written.Append('%').Append(current.ToString("X2", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return written.ToString();
     }
     public static BehaviorJSON MapValue(BehaviorJSON plan, BehaviorJSON value) {
         if (value.Value.ValueKind != System.Text.Json.JsonValueKind.Object) throw new BehaviorError("JSON_OBJECT");
@@ -815,8 +865,8 @@ public sealed class BehaviorRestCall {
     private readonly System.Collections.Generic.Dictionary<string, BehaviorJSON> fields = new System.Collections.Generic.Dictionary<string, BehaviorJSON>();
     private BehaviorJSON payload; private bool hasBody;
     internal BehaviorRestCall(BehaviorContext context, string name, string method, string path) {
-        if (!BehaviorContext.SafePath(path)) throw new BehaviorError("HTTP_PATH");
-        this.context = context; this.name = name; this.method = method; this.path = path;
+        this.path = BehaviorContext.WrittenPath(path) ?? throw new BehaviorError("HTTP_PATH");
+        this.context = context; this.name = name; this.method = method;
     }
     public BehaviorRestCall query(BehaviorJSON values) {
         foreach (var pair in values.Members) parameters[pair.Key] = pair.Value;

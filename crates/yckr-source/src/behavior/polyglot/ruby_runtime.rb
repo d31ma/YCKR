@@ -254,9 +254,9 @@ class BehaviorBoundary
     (policy["pathVariables"] || {}).each do |name, index|
       value = arguments[index]
       text = value.is_a?(Integer) || value.is_a?(Float) || value == true || value == false ? value.to_s : value
-      safe = text.is_a?(String) && text.match?(/\A[A-Za-z0-9._~-]{1,256}\z/) && text != "." && text != ".."
-      invalid("A path variable may use only letters, digits and - _ . ~") unless safe
-      path = path.gsub("{#{name}}", text)
+      written = written_value(text)
+      invalid("A path variable may not be empty, '.' or '..', be longer than 256 bytes, or hold a slash, a backslash or a control character.") if written.nil?
+      path = path.gsub("{#{name}}", written)
     end
     path
   end
@@ -282,10 +282,38 @@ class BehaviorBoundary
     (delay + rand * policy["jitterMs"]).round
   end
 
-  def self.safe_path?(path)
-    return false unless path.is_a?(String) && path.start_with?("/") && !path.start_with?("//") && path.bytesize <= 2048
-    return false if path.match?(/[\\?#%\x00-\x20]/)
-    path.split("/").none? { |part| part == "." || part == ".." }
+  def self.written_path(path)
+    text = utf8(path, 2048)
+    return nil if text.nil? || !text.start_with?("/") || text.start_with?("//")
+    return nil if text.match?(/[\\?#\x00-\x1f\x7f]|%(?!\h\h)/) || !text.split("/", -1).all? { |part| safe_part?(part) }
+    percent_written(text, /[^A-Za-z0-9._~!$&'()*+,;=:@\/%-]/n)
+  end
+
+  def self.written_value(value)
+    text = utf8(value, 256)
+    return nil if text.nil? || text.empty? || !safe_text?(text)
+    percent_written(text, /[^A-Za-z0-9._~-]/n)
+  end
+
+  def self.utf8(text, limit)
+    return nil unless text.is_a?(String)
+    encoded = text.encode(Encoding::UTF_8)
+    encoded if encoded.valid_encoding? && encoded.bytesize <= limit
+  rescue EncodingError
+    nil
+  end
+
+  def self.safe_part?(part)
+    decoded = part.b.gsub(/%\h\h/n) { |code| code[1, 2].hex.chr }.force_encoding(Encoding::UTF_8)
+    decoded.valid_encoding? && safe_text?(decoded)
+  end
+
+  def self.safe_text?(text)
+    text != "." && text != ".." && !text.match?(/[\/\\\x00-\x1f\x7f]/)
+  end
+
+  def self.percent_written(text, refused)
+    text.b.gsub(refused) { |byte| format("%%%02X", byte.ord) }.force_encoding(Encoding::UTF_8)
   end
 
   def self.entity_id(id)
@@ -650,8 +678,10 @@ class BehaviorContext
     end
     headers.each { |name, value| check_header(name, value) }
     BehaviorBoundary.invalid("HTTP reads cannot contain a request body.") if ["GET", "HEAD"].include?(policy["method"]) && descriptor.key?("body")
+    path = BehaviorBoundary.written_path(policy["path"])
+    BehaviorBoundary.invalid("The request path is not a safe origin-relative path.") if path.nil?
     request = descriptor.merge(
-      "method" => policy["method"], "path" => policy["path"], "query" => query, "headers" => headers,
+      "method" => policy["method"], "path" => path, "query" => query, "headers" => headers,
       "redirect" => "error", "credentials" => "omit", "maxResponseBytes" => 1_048_576,
       "signal" => execution.signal, "deadline" => execution.deadline
     )
@@ -797,7 +827,7 @@ end
 
 class BehaviorRestCall
   def initialize(context, name, method, path)
-    BehaviorBoundary.invalid("RestClient requires a bounded origin-relative path without query, fragment or backslash.") unless BehaviorBoundary.safe_path?(path)
+    BehaviorBoundary.invalid("RestClient requires a bounded origin-relative path without query, fragment or backslash.") if BehaviorBoundary.written_path(path).nil?
     @context = context
     @name = name
     @method = method

@@ -50,6 +50,7 @@ class _BehaviorLimits:
     MAX_TRANSACTION_ID = 128
     MAX_IN_VALUES = 100
     MAX_PATH_LENGTH = 2048
+    MAX_PATH_VALUE = 256
     MAX_HEADER_NAME = 128
     MAX_ENTITY_ID_BYTES = 256
     ENTITY_ID_JSON_BYTES = 1024
@@ -59,6 +60,7 @@ class _BehaviorLimits:
     MAX_REPOSITORY_PAGE_SIZE = 100
 
 class _BehaviorText:
+    LETTERS_AND_DIGITS = b'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
     UNSAFE_KEYS = ('__proto__', 'prototype', 'constructor', 'behaviors')
     UNSAFE_ADAPTER_NAMES = ('__proto__', 'prototype', 'constructor', 'behaviors', 'tac')
     ADAPTER_GROUPS = ('caches', 'http', 'entities')
@@ -291,14 +293,41 @@ def _behavior_http_status(error):
     except (BehaviorError, TypeError, ValueError):
         return failed
 
-def _behavior_safe_path(path):
+def _behavior_written_path(path):
     if type(path) is not str or not path.startswith('/') or path.startswith('//'):
+        return None
+    data = _behavior_utf8(path, _BehaviorLimits.MAX_PATH_LENGTH)
+    if data is None or _behavior_re.search(r'[\\?#\x00-\x1f\x7f]|%(?![0-9A-Fa-f]{2})', path):
+        return None
+    if not all(_behavior_safe_part(part) for part in data.split(b'/')):
+        return None
+    return _behavior_percent_written(data, b"-._~!$&'()*+,;=:@/%")
+
+def _behavior_written_value(text):
+    data = _behavior_utf8(text, _BehaviorLimits.MAX_PATH_VALUE) if type(text) is str else None
+    return _behavior_percent_written(data, b'-._~') if data and _behavior_safe_bytes(data) else None
+
+def _behavior_utf8(text, limit):
+    try:
+        data = text.encode('utf-8')
+    except UnicodeEncodeError:
+        return None
+    return data if len(data) <= limit else None
+
+def _behavior_safe_part(part):
+    decoded = _behavior_re.sub(rb'%([0-9A-Fa-f]{2})', lambda match: bytes([int(match[1], 16)]), part)
+    try:
+        decoded.decode('utf-8')
+    except UnicodeDecodeError:
         return False
-    if len(path) > _BehaviorLimits.MAX_PATH_LENGTH:
-        return False
-    if any(char in path for char in '\\?#%') or any(ord(char) < 33 for char in path):
-        return False
-    return not any(part in ('.', '..') for part in path.split('/'))
+    return _behavior_safe_bytes(decoded)
+
+def _behavior_safe_bytes(data):
+    return data not in (b'.', b'..') and not _behavior_re.search(rb'[/\\\x00-\x1f\x7f]', data)
+
+def _behavior_percent_written(data, marks):
+    kept = _BehaviorText.LETTERS_AND_DIGITS + marks
+    return ''.join(chr(byte) if byte in kept else f'%{byte:02X}' for byte in data)
 
 def _behavior_read_path(value, source):
     current = value
@@ -351,9 +380,10 @@ def _behavior_exchange_path(policy, args):
         text = ('true' if value else 'false') if type(value) is bool else value
         if type(text) in (int, float):
             text = str(text)
-        if type(text) is not str or not _behavior_re.fullmatch(r'[A-Za-z0-9._~-]{1,256}', text) or text in ('.', '..'):
-            _behavior_invalid('A path variable may use only letters, digits and - _ . ~')
-        path = path.replace('{' + name + '}', text)
+        written = _behavior_written_value(text)
+        if written is None:
+            _behavior_invalid("A path variable may not be empty, '.' or '..', be longer than 256 bytes, or hold a slash, a backslash or a control character.")
+        path = path.replace('{' + name + '}', written)
     return path
 
 def _behavior_exchange_request(policy, args):
@@ -988,7 +1018,10 @@ class _BehaviorContext:
         _behavior_check_headers(headers)
         if policy['method'] in _BehaviorText.READ_METHODS and 'body' in descriptor:
             _behavior_invalid('HTTP reads cannot contain a request body.')
-        request = dict(descriptor, method=policy['method'], path=policy['path'], query=query, headers=headers,
+        path = _behavior_written_path(policy['path'])
+        if path is None:
+            _behavior_invalid('The request path is not a safe origin-relative path.')
+        request = dict(descriptor, method=policy['method'], path=path, query=query, headers=headers,
                        redirect='error', credentials='omit', maxResponseBytes=_BehaviorLimits.MAX_JSON_BYTES,
                        signal=execution.signal, deadline=execution.deadline)
         custom = self.adapters.get('http', {}).get(policy['client'])
@@ -1252,7 +1285,7 @@ class _BehaviorRestClient:
 
 class _BehaviorRestCall:
     def __init__(self, context, name, method, path):
-        if not _behavior_safe_path(path):
+        if _behavior_written_path(path) is None:
             _behavior_invalid('RestClient requires a bounded origin-relative path without query, fragment or backslash.')
         self.context = context
         self.name = name

@@ -491,7 +491,7 @@ await test('constructWith builds the real services that a type needs', async () 
 
 await test('metadata rejects unsafe outbound paths, mutable policy, duplicate and endpoint caching', async () => {
   class Client { async request() { return {} } }
-  for (const path of ['//host/path', '/../private', '/a/../private', '/%2e%2e/private', '/%252e%252e/private', '/path?query=x', '/\\host', '/%2fhost']) {
+  for (const path of ['//host/path', '/../private', '/a/../private', '/%2e%2e/private', '/a%2Fb', '/path?query=x', '/\\host', '/%2fhost']) {
     assert.throws(() => BehaviorRuntimeTest.createBehaviors([{ type: Client, name: 'Client', configuration: false,
       methods: [{ name: 'request', httpExchange: { client: 'transport', method: 'GET', path } }],
     }], 'tac', BehaviorRuntimeTest.moduleId), /HTTP exchange/i)
@@ -893,6 +893,7 @@ await test('a request method fills its path variables from its arguments', async
     const catalog = new Catalog(context)
     assert.deepEqual(await catalog.find(7, 'full'), { path: '/products/7', query: { view: 'full' } })
     assert.deepEqual(await catalog.find('anvil-2', 'short'), { path: '/products/anvil-2', query: { view: 'short' } })
+    assert.deepEqual(await catalog.find('My first é', 'full'), { path: '/products/My%20first%20%C3%A9', query: { view: 'full' } })
     await assert.rejects(catalog.find('../secret', 'full'), /path variable/i)
     await assert.rejects(catalog.find({ id: 1 }, 'full'), /path variable/i)
   } finally { context.dispose() }

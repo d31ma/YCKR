@@ -470,9 +470,50 @@ function BehaviorBoundary.callable(value)
 end
 
 BehaviorExchange = {
-  PATH_VALUE = "^[%w._~-]+$",
+  PATH_BYTES = "[^A-Za-z0-9._~!$&'()*+,;=:@/%%-]",
+  VALUE_BYTES = "[^A-Za-z0-9._~-]",
+  MAX_PATH = 2048,
   MAX_PATH_VALUE = 256,
 }
+
+function BehaviorExchange.percent_written(text, refused)
+  return (text:gsub(refused, function(byte)
+    return string.format("%%%02X", byte:byte())
+  end))
+end
+
+function BehaviorExchange.safe_text(text)
+  return text ~= "." and text ~= ".." and utf8.len(text) ~= nil and not text:find("[/\\\0-\31\127]")
+end
+
+function BehaviorExchange.safe_part(part)
+  local plain = part:gsub("%%%x%x", "")
+  local decoded = part:gsub("%%(%x%x)", function(digits)
+    return string.char(tonumber(digits, 16))
+  end)
+  return not plain:find("%", 1, true) and BehaviorExchange.safe_text(decoded)
+end
+
+function BehaviorExchange.written_path(path)
+  local rooted = type(path) == "string" and path:sub(1, 1) == "/" and path:sub(2, 2) ~= "/"
+  if not rooted or #path > BehaviorExchange.MAX_PATH or path:find("[\\?#\0-\31\127]") then
+    return nil
+  end
+  for part in path:gmatch("[^/]+") do
+    if not BehaviorExchange.safe_part(part) then
+      return nil
+    end
+  end
+  return BehaviorExchange.percent_written(path, BehaviorExchange.PATH_BYTES)
+end
+
+function BehaviorExchange.written_value(text)
+  local bounded = type(text) == "string" and #text > 0 and #text <= BehaviorExchange.MAX_PATH_VALUE
+  if not bounded or not BehaviorExchange.safe_text(text) then
+    return nil
+  end
+  return BehaviorExchange.percent_written(text, BehaviorExchange.VALUE_BYTES)
+end
 
 function BehaviorExchange.scalar(value)
   return type(value) == "string" or type(value) == "number" or type(value) == "boolean"
@@ -486,12 +527,11 @@ function BehaviorExchange.path(policy, arguments)
     if type(value) == "number" or type(value) == "boolean" then
       text = tostring(value)
     end
-    local safe = type(text) == "string" and #text <= BehaviorExchange.MAX_PATH_VALUE
-      and text:match(BehaviorExchange.PATH_VALUE) ~= nil and text ~= "." and text ~= ".."
-    if not safe then
-      BehaviorBoundary.invalid("A path variable may use only letters, digits and - _ . ~")
+    local written = BehaviorExchange.written_value(text)
+    if written == nil then
+      BehaviorBoundary.invalid("A path variable may not be empty, '.' or '..', be longer than 256 bytes, or hold a slash, a backslash or a control character.")
     end
-    path = path:gsub("{" .. name:gsub("%p", "%%%0") .. "}", text)
+    path = path:gsub("{" .. name:gsub("%p", "%%%0") .. "}", (written:gsub("%%", "%%%%")))
   end
   return path
 end
@@ -941,9 +981,13 @@ function BehaviorContext:exchange(policy, descriptor, execution)
   if BehaviorContext.READS[policy.method] and descriptor.body ~= nil then
     BehaviorBoundary.invalid("HTTP reads cannot contain a request body.")
   end
+  local path = BehaviorExchange.written_path(policy.path)
+  if path == nil then
+    BehaviorBoundary.invalid("The request path is not a safe origin-relative path.")
+  end
   local request = {
     method = policy.method,
-    path = policy.path,
+    path = path,
     query = setmetatable(query, YonJson.OBJECT),
     headers = setmetatable(headers, YonJson.OBJECT),
     body = descriptor.body,

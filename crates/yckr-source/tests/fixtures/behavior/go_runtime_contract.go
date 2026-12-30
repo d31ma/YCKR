@@ -872,7 +872,7 @@ func checkValueSizeLimits() {
 }
 
 func checkUnsafeHttpRequests() {
-	for _, path := range []string{"//evil.test/", "/%2e%2e/escape", "/%252e/escape", "/x?query", "/x\\path", "/%ff"} {
+	for _, path := range []string{"//evil.test/", "/%2e%2e/escape", "/a%2Fb", "/x?query", "/x\\path", "/%ff"} {
 		expect(!behaviorSafePath(path), "unsafe path "+path)
 	}
 	http := &BehaviorHttpPolicy{Client: "catalog", Method: "GET", Path: "/products"}
