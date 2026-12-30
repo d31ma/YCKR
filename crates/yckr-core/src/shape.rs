@@ -9,6 +9,9 @@ pub enum Shape {
     Integer,
     Number,
     Boolean,
+    DateTime,
+    Date,
+    Time,
     List(Box<Shape>),
     Optional(Box<Shape>),
     Model(String),
@@ -33,6 +36,11 @@ impl Shape {
             Self::Integer => String::from("a whole number"),
             Self::Number => String::from("a number"),
             Self::Boolean => String::from("true or false"),
+            Self::DateTime => {
+                String::from("a date and time in ISO 8601 text, such as 2026-12-29T18:22:30Z")
+            }
+            Self::Date => String::from("a date in ISO 8601 text, such as 2026-12-29"),
+            Self::Time => String::from("a time in ISO 8601 text, such as 18:22:30"),
             Self::List(item) => format!("a list of {}", item.plain_name()),
             Self::Optional(inner) => format!("{} or null", inner.plain_name()),
             Self::Model(name) => format!("a {name} object"),
