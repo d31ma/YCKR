@@ -68,8 +68,8 @@ object Behaviors {
             for ((name, index) in pathVariables) {
                 val value = arguments.getOrNull(index)
                 val text = if (value is String || value is Number || value is Boolean) value.toString() else null
-                if (text == null || !Regex("[A-Za-z0-9._~-]{1,256}").matches(text) || text == "." || text == "..") fail("http-request")
-                filled = filled.replace("{$name}", text)
+                val written = writtenValue(text) ?: fail("http-request")
+                filled = filled.replace("{$name}", written)
             }
             return Exchange(client, method, filled, query, headers, body, pathVariables)
         }
@@ -509,7 +509,7 @@ object Behaviors {
             if (request.keys.any { it !in setOf("query", "headers", "body") }) fail("http-request")
             validateRequest(request)
             if (metadata.method in setOf("GET", "HEAD") && request.containsKey("body")) fail("http-request")
-            request["method"] = metadata.method; request["path"] = metadata.path
+            request["method"] = metadata.method; request["path"] = writtenPath(metadata.path) ?: fail("http-request")
             request["redirect"] = "error"; request["credentials"] = "omit"; request["maxResponseBytes"] = 1048576
             return java.util.Collections.unmodifiableMap(request)
         }
@@ -556,7 +556,7 @@ object Behaviors {
     class RestCall internal constructor(
         private val context: Context, private val name: String, private val method: String, private val path: String) {
         private val descriptor = mutableMapOf<String, Any?>("query" to mutableMapOf<String, Any?>(), "headers" to mutableMapOf<String, Any?>())
-        init { if (!safePath(path)) fail("http-request") }
+        init { if (writtenPath(path) == null) fail("http-request") }
         @Suppress("UNCHECKED_CAST")
         fun query(values: Map<String, Any?>): RestCall {
             (descriptor["query"] as MutableMap<String, Any?>).putAll(values); return this
@@ -571,10 +571,54 @@ object Behaviors {
         }
         fun retrieve(): Any? = context.restExchange(name, method, path, descriptor)
     }
-    private fun safePath(path: String): Boolean {
-        if (!path.startsWith("/") || path.startsWith("//") || path.length > 2048) return false
-        if (path.any { it <= ' ' || it == '\\' || it == '?' || it == '#' || it == '%' }) return false
-        return path.split("/").none { it == "." || it == ".." }
+    internal fun writtenPath(path: String): String? {
+        val rooted = path.startsWith("/") && !path.startsWith("//")
+        if (!rooted || !boundedText(path, 2048) || refusedByte(path.toByteArray(Charsets.UTF_8), "\\?#")) return null
+        if (!path.split("/").all { safePart(it.toByteArray(Charsets.UTF_8)) }) return null
+        return percentWritten(path, "-._~!$&'()*+,;=:@/%")
+    }
+    internal fun writtenValue(text: String?): String? {
+        if (text.isNullOrEmpty() || !boundedText(text, 256) || !safeBytes(text.toByteArray(Charsets.UTF_8))) return null
+        return percentWritten(text, "-._~")
+    }
+    private fun boundedText(text: String, limit: Int): Boolean {
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        return bytes.size <= limit && bytes.toString(Charsets.UTF_8) == text
+    }
+    private fun safePart(part: ByteArray): Boolean {
+        val decoded = decodedPart(part) ?: return false
+        return decoded.toString(Charsets.UTF_8).toByteArray(Charsets.UTF_8).contentEquals(decoded) && safeBytes(decoded)
+    }
+    private fun safeBytes(text: ByteArray): Boolean {
+        val dots = text.size in 1..2 && text.all { it.toInt() == 46 }
+        return !dots && !refusedByte(text, "/\\")
+    }
+    private fun refusedByte(text: ByteArray, refused: String): Boolean =
+        text.any { it.toInt() in 0..31 || it.toInt() == 127 || refused.indexOf(it.toInt().toChar()) >= 0 }
+    private fun decodedPart(part: ByteArray): ByteArray? {
+        val decoded = mutableListOf<Byte>()
+        var index = 0
+        while (index < part.size) {
+            val encoded = part[index].toInt() == 37
+            val current = if (encoded) percentByte(part, index) else part[index].toInt()
+            if (current == null) return null
+            decoded.add(current.toByte())
+            index += if (encoded) 3 else 1
+        }
+        return decoded.toByteArray()
+    }
+    private fun percentByte(part: ByteArray, index: Int): Int? {
+        if (index + 2 >= part.size) return null
+        val digits = "0123456789abcdef"
+        val high = digits.indexOf(part[index + 1].toInt().toChar().lowercaseChar())
+        val low = digits.indexOf(part[index + 2].toInt().toChar().lowercaseChar())
+        return if (high < 0 || low < 0) null else high * 16 + low
+    }
+    private fun percentWritten(text: String, marks: String): String = text.toByteArray(Charsets.UTF_8).joinToString("") {
+        val code = it.toInt() and 255
+        val character = code.toChar()
+        val kept = character in 'a'..'z' || character in 'A'..'Z' || character in '0'..'9' || character in marks
+        if (kept) character.toString() else "%" + "0123456789ABCDEF"[code shr 4] + "0123456789ABCDEF"[code and 15]
     }
     class Repository internal constructor(private val context: Context, private val entity: Entity) {
         fun find(input: Map<String, Any?> = emptyMap()): Any? = context.persist(entity, "find", "page", page(input, 20, 100, arrayOf(entity.id)))

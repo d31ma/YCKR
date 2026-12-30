@@ -120,8 +120,8 @@ final class BehaviorBoundary {
         foreach(($policy['pathVariables']??[]) as $name=>$index) {
             $value=$args[$index]??null;
             $text=is_bool($value)?($value?'true':'false'):((is_int($value)||is_float($value))?(string)$value:$value);
-            if(!is_string($text)||!preg_match('/^[A-Za-z0-9._~-]{1,256}$/D',$text)||$text==='.'||$text==='..')self::invalid('A path variable may use only letters, digits and - _ . ~');
-            $path=str_replace('{'.$name.'}',$text,$path);
+            $written=self::writtenValue($text)??self::invalid("A path variable may not be empty, '.' or '..', be longer than 256 bytes, or hold a slash, a backslash or a control character.");
+            $path=str_replace('{'.$name.'}',$written,$path);
         }
         return $path;
     }
@@ -143,11 +143,17 @@ final class BehaviorBoundary {
         $delay=min($policy['delayMs']*($policy['multiplier']**$attempt),$policy['maxDelayMs']);
         return (int)round($delay+(mt_rand()/mt_getrandmax())*$policy['jitterMs']);
     }
-    public static function safePath(string $path): bool {
-        if(!str_starts_with($path,'/')||str_starts_with($path,'//')||strlen($path)>2048)return false;
-        if(strpbrk($path,"\\?#%")!==false||preg_match('/[\x00-\x20]/',$path))return false;
-        foreach(explode('/',$path) as $part)if($part==='.'||$part==='..')return false;
-        return true;
+    public static function writtenPath(string $path): ?string {
+        if(!str_starts_with($path,'/')||str_starts_with($path,'//')||strlen($path)>2048||!preg_match('//u',$path))return null;
+        if(preg_match('/[\\\\?#\x00-\x1f\x7f]|%(?![0-9A-Fa-f]{2})/',$path))return null;
+        foreach(explode('/',$path) as $part)if(!self::safeText(rawurldecode($part)))return null;
+        return preg_replace_callback('~[^A-Za-z0-9._\~!$&\'()*+,;=:@/%-]~',fn($byte)=>rawurlencode($byte[0]),$path);
+    }
+    public static function writtenValue(mixed $text): ?string {
+        return is_string($text)&&$text!==''&&strlen($text)<=256&&self::safeText($text)?rawurlencode($text):null;
+    }
+    private static function safeText(string $text): bool {
+        return $text!=='.'&&$text!=='..'&&preg_match('//u',$text)===1&&!preg_match('~[/\\\\\x00-\x1f\x7f]~',$text);
     }
     public static function entityId(mixed $id): void {
         if(!((is_string($id)&&$id!==''&&strlen($id)<=256)||(is_int($id)&&abs($id)<=9007199254740991)))self::invalid('Invalid entity identifier.');
@@ -329,7 +335,8 @@ final class BehaviorContext {
             if(in_array(strtolower($name),['host','connection','content-length','transfer-encoding','cookie'],true))BehaviorBoundary::invalid('HTTP header is transport-owned.');
         }
         if(in_array($policy['method'],['GET','HEAD'],true)&&array_key_exists('body',$descriptor))BehaviorBoundary::invalid('HTTP reads cannot contain a request body.');
-        $request=array_merge($descriptor,['method'=>$policy['method'],'path'=>$policy['path'],'query'=>$query,'headers'=>$headers,'redirect'=>'error','credentials'=>'omit','maxResponseBytes'=>1048576,'signal'=>$execution->signal,'deadline'=>$execution->deadline]);
+        $path=BehaviorBoundary::writtenPath($policy['path'])??BehaviorBoundary::invalid('The request path is not a safe origin-relative path.');
+        $request=array_merge($descriptor,['method'=>$policy['method'],'path'=>$path,'query'=>$query,'headers'=>$headers,'redirect'=>'error','credentials'=>'omit','maxResponseBytes'=>1048576,'signal'=>$execution->signal,'deadline'=>$execution->deadline]);
         return BehaviorBoundary::copy(BehaviorBoundary::adapter($this->adapter('http',$policy['client'],'exchange'),[$request,$execution],$execution));
     }
     private function mutate(array $record,array $metadata,array $args,callable $original,BehaviorExecution $execution): mixed {
@@ -444,7 +451,7 @@ final class BehaviorRestCall {
     private array $descriptor=['query'=>[],'headers'=>[]];
     public function __construct(private readonly BehaviorContext $context,private readonly string $name,
         private readonly string $method,private readonly string $path) {
-        if(!BehaviorBoundary::safePath($path))BehaviorBoundary::invalid('RestClient requires a bounded origin-relative path without query, fragment or backslash.');
+        if(BehaviorBoundary::writtenPath($path)===null)BehaviorBoundary::invalid('RestClient requires a bounded origin-relative path without query, fragment or backslash.');
     }
     public function query(array $values): self { $this->descriptor['query']=array_merge($this->descriptor['query'],BehaviorBoundary::copy($values,4096)); return $this; }
     public function header(string $key,string $value): self { $this->descriptor['headers'][$key]=$value; return $this; }

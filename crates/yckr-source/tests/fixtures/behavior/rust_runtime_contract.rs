@@ -1017,7 +1017,7 @@ fn check_unsafe_http_requests() {
     for path in [
         "//evil.test/",
         "/%2e%2e/escape",
-        "/%252e/escape",
+        "/a%2Fb",
         "/x?query",
         "/x\\path",
         "/%ff",

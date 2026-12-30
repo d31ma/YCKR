@@ -479,11 +479,8 @@ final class BehaviorContext {
             case .number(let value): text = value.rounded() == value && abs(value) < 1e15 ? String(Int64(value)) : String(value)
             default: throw BehaviorError("HTTP_ARGUMENT")
             }
-            let allowed = !text.isEmpty && text.utf8.count <= 256 && text != "." && text != ".." && text.utf8.allSatisfy { byte in
-                (byte >= 48 && byte <= 57) || (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122) || byte == 46 || byte == 95 || byte == 126 || byte == 45
-            }
-            guard allowed else { throw BehaviorError("HTTP_ARGUMENT") }
-            path = BehaviorPlatform.replaced(path, "{\(name)}", text)
+            guard let written = writtenValue(text) else { throw BehaviorError("HTTP_ARGUMENT") }
+            path = BehaviorPlatform.replaced(path, "{\(name)}", written)
         }
         var exchange = try policy.members; exchange["path"] = .string(path)
         var copy = try metadata.members; copy["httpExchange"] = .object(exchange)
@@ -588,7 +585,8 @@ final class BehaviorContext {
         try execution.check(); let result = try await body(); try execution.check(); _ = try result.encoded()
         guard metadata.has("httpExchange") else { return result }; try result.keys(["query", "headers", "body"]); try validateHTTP(result)
         let policy = metadata.get("httpExchange"); if ["GET", "HEAD"].contains(try policy.get("method").text) && result.has("body") { throw BehaviorError("HTTP_BODY") }
-        var request = try result.members; if request["query"] == nil { request["query"] = .object([:]) }; if request["headers"] == nil { request["headers"] = .object([:]) }; request["method"] = policy.get("method"); request["path"] = policy.get("path"); request["redirect"] = .string("error"); request["credentials"] = .string("omit"); request["deadline"] = .number(Double(execution.deadline)); request["maxResponseBytes"] = .number(1_048_576)
+        guard let path = Self.writtenPath(try policy.get("path").text) else { throw BehaviorError("HTTP_PATH") }
+        var request = try result.members; if request["query"] == nil { request["query"] = .object([:]) }; if request["headers"] == nil { request["headers"] = .object([:]) }; request["method"] = policy.get("method"); request["path"] = .string(path); request["redirect"] = .string("error"); request["credentials"] = .string("omit"); request["deadline"] = .number(Double(execution.deadline)); request["maxResponseBytes"] = .number(1_048_576)
         guard let client = adapters.http[try policy.get("client").text] else {
             let reading = BehaviorBrowserRead.current; request["publicRead"] = .bool(reading.publicRead); request["revalidate"] = .bool(reading.revalidate)
             return try await adapter(execution, { [request] in try await BehaviorPlatform.exchange(.object(request)) })
@@ -641,10 +639,55 @@ final class BehaviorContext {
             return try await self.exchange(client, .object(request), execution)
         }
     }
-    fileprivate static func safePath(_ path: String) -> Bool {
-        guard path.hasPrefix("/"), !path.hasPrefix("//"), path.utf8.count <= 2048 else { return false }
-        if path.unicodeScalars.contains(where: { $0.value <= 32 || "\\?#%".unicodeScalars.contains($0) }) { return false }
-        return !path.split(separator: "/", omittingEmptySubsequences: false).contains { $0 == "." || $0 == ".." }
+    fileprivate static func writtenPath(_ path: String) -> String? {
+        let bytes = Array(path.utf8)
+        guard bytes.first == 47, bytes.dropFirst().first != 47, bytes.count <= 2048, !refusedByte(bytes, "\\?#") else { return nil }
+        guard bytes.split(separator: 47, omittingEmptySubsequences: false).allSatisfy({ safePart(Array($0)) }) else { return nil }
+        return percentWritten(bytes, "-._~!$&'()*+,;=:@/%")
+    }
+    fileprivate static func writtenValue(_ text: String) -> String? {
+        let bytes = Array(text.utf8)
+        guard !bytes.isEmpty, bytes.count <= 256, safeBytes(bytes) else { return nil }
+        return percentWritten(bytes, "-._~")
+    }
+    private static func safePart(_ part: [UInt8]) -> Bool {
+        guard let decoded = decodedPart(part), Array(String(decoding: decoded, as: UTF8.self).utf8) == decoded else { return false }
+        return safeBytes(decoded)
+    }
+    private static func safeBytes(_ text: [UInt8]) -> Bool { text != [46] && text != [46, 46] && !refusedByte(text, "/\\") }
+    private static func refusedByte(_ text: [UInt8], _ refused: String) -> Bool {
+        text.contains { byte in byte < 32 || byte == 127 || refused.utf8.contains(byte) }
+    }
+    private static func decodedPart(_ part: [UInt8]) -> [UInt8]? {
+        var decoded: [UInt8] = []
+        var index = 0
+        while index < part.count {
+            let encoded = part[index] == 37
+            guard let byte = encoded ? percentByte(part, index) : part[index] else { return nil }
+            decoded.append(byte)
+            index += encoded ? 3 : 1
+        }
+        return decoded
+    }
+    private static func percentByte(_ part: [UInt8], _ index: Int) -> UInt8? {
+        guard index + 2 < part.count, let high = digit(part[index + 1]), let low = digit(part[index + 2]) else { return nil }
+        return high * 16 + low
+    }
+    private static func digit(_ byte: UInt8) -> UInt8? {
+        switch byte {
+        case 48...57: return byte - 48
+        case 65...70: return byte - 55
+        case 97...102: return byte - 87
+        default: return nil
+        }
+    }
+    private static func percentWritten(_ text: [UInt8], _ marks: String) -> String {
+        let digits = Array("0123456789ABCDEF".utf8)
+        let written = text.flatMap { byte -> [UInt8] in
+            let kept = (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte) || marks.utf8.contains(byte)
+            return kept ? [byte] : [37, digits[Int(byte >> 4)], digits[Int(byte & 15)]]
+        }
+        return String(decoding: written, as: UTF8.self)
     }
     func repository(_ entity: Any.Type) throws -> BehaviorRepository { BehaviorRepository(context: self, mapping: try Behaviors.entity(entity)) }
     static func mapValue(_ plan: BehaviorJSON, _ value: BehaviorJSON) throws -> BehaviorJSON {
@@ -749,8 +792,8 @@ struct BehaviorRestCall {
     private var fields: [String: BehaviorJSON] = [:]
     private var payload: BehaviorJSON?
     init(_ context: BehaviorContext, _ name: String, _ method: String, _ path: String) throws {
-        guard BehaviorContext.safePath(path) else { throw BehaviorError("HTTP_PATH") }
-        self.context = context; self.name = name; self.method = method; self.path = path
+        guard let written = BehaviorContext.writtenPath(path) else { throw BehaviorError("HTTP_PATH") }
+        self.context = context; self.name = name; self.method = method; self.path = written
     }
     func query(_ values: [String: BehaviorJSON]) -> BehaviorRestCall {
         var next = self
