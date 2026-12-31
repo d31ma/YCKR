@@ -2,7 +2,7 @@ use super::RouteCalls;
 use super::javascript_value::JavaScriptValue;
 use crate::yon::built_in_errors::BuiltInErrors;
 use std::fmt::Write as _;
-use yckr_core::plan::{ParameterSource, Plan, Route};
+use yckr_core::plan::{ParameterSource, Plan, Route, RouteParameter};
 
 pub(super) struct JavaScriptRoutes;
 
@@ -41,7 +41,7 @@ impl JavaScriptRoutes {
                     RouteCalls::pattern(route),
                     if errors { "await " } else { "" },
                     route.method,
-                    Self::arguments(route, typed)
+                    Self::route_arguments(route, typed)
                 );
             }
             output
@@ -58,17 +58,38 @@ impl JavaScriptRoutes {
         output
     }
 
-    fn arguments(route: &Route, typed: bool) -> String {
+    pub(super) fn job_arguments(route: &Route, typed: bool, frame: &str) -> String {
+        Self::arguments(route, &Self::request(typed, frame), |_, _| {
+            format!("{frame}.arguments?.[0]")
+        })
+    }
+
+    fn route_arguments(route: &Route, typed: bool) -> String {
+        Self::arguments(
+            route,
+            &Self::request(typed, "request"),
+            |parameter, index| JavaScriptValue::argument(route, parameter, index),
+        )
+    }
+
+    fn request(typed: bool, frame: &str) -> String {
+        if typed {
+            return format!("(globalThis as any).YonHttp.request({frame})");
+        }
+        format!("YonHttp.request({frame})")
+    }
+
+    fn arguments(
+        route: &Route,
+        request: &str,
+        value: impl Fn(&RouteParameter, usize) -> String,
+    ) -> String {
         let mut arguments = Vec::new();
         for (index, parameter) in route.parameters.iter().enumerate() {
             if parameter.source == ParameterSource::Request {
-                arguments.push(String::from(if typed {
-                    "(globalThis as any).YonHttp.request(request)"
-                } else {
-                    "YonHttp.request(request)"
-                }));
+                arguments.push(request.to_owned());
             } else {
-                arguments.push(JavaScriptValue::argument(route, parameter, index));
+                arguments.push(value(parameter, index));
             }
         }
         arguments.join(", ")

@@ -88,6 +88,30 @@ impl RouteCalls {
         }
     }
 
+    pub fn frame_arguments(extension: &str, route: &Route, frame: &str, request: &str) -> String {
+        Self::takes_job_input(route)
+            .then(|| Self::frame_job_arguments(extension, route, frame))
+            .flatten()
+            .unwrap_or_else(|| request.to_owned())
+    }
+
+    fn frame_job_arguments(extension: &str, route: &Route, frame: &str) -> Option<String> {
+        match extension {
+            "js" => Some(javascript::JavaScriptRoutes::job_arguments(
+                route, false, frame,
+            )),
+            "ts" => Some(javascript::JavaScriptRoutes::job_arguments(
+                route, true, frame,
+            )),
+            "py" => Some(python::PythonRoutes::job_arguments(route, frame)),
+            "php" => Some(php::PhpRoutes::job_arguments(route, frame)),
+            "dart" => Some(dart::DartRoutes::job_arguments(route)),
+            "rs" => Some(rust::RustRoutes::job_arguments(route)),
+            "go" => Some(go::GoRoutes::arguments(route)),
+            _ => None,
+        }
+    }
+
     pub fn verb_plan(plan: &Plan, extension: &str) -> Result<Plan, String> {
         let mut routes: Vec<Route> = Vec::new();
         for route in &plan.routes {
