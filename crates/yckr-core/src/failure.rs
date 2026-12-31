@@ -241,6 +241,28 @@ mod tests {
     }
 
     #[test]
+    fn a_place_at_the_end_of_the_file_prints_the_line_and_the_column() {
+        let root = project("view.html", "<p>\n</p>");
+        for end in [8, 9] {
+            let failure = refused_at("view.html", 8, end).located(root.path());
+            assert!(
+                failure.to_string().contains("  --> view.html:2:5\n"),
+                "{failure}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_missing_file_has_no_line_for_its_first_character() {
+        let root = project("view.html", "<p>");
+        let failure = refused_at("missing.html", 0, 1).located(root.path());
+        assert!(
+            failure.to_string().contains("  --> missing.html\n"),
+            "{failure}"
+        );
+    }
+
+    #[test]
     fn a_span_of_the_whole_file_prints_only_the_file() {
         for end in [0, "view.html".len()] {
             let failure = refused_at("view.html", 0, end);

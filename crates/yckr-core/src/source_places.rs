@@ -59,19 +59,17 @@ impl SourcePlaces {
         file: &str,
         offsets: &[u64],
     ) -> BTreeMap<u64, SourcePosition> {
-        let source = directory
-            .and_then(|directory| directory.read_to_string(file).ok())
-            .unwrap_or_default();
+        let source = directory.and_then(|directory| directory.read_to_string(file).ok());
         offsets
             .iter()
-            .filter_map(|&offset| Self::position(&source, offset).map(|found| (offset, found)))
+            .filter_map(|&offset| {
+                let found = Self::position(source.as_deref()?, offset)?;
+                Some((offset, found))
+            })
             .collect()
     }
 
     fn position(source: &str, offset: u64) -> Option<SourcePosition> {
-        let offset = usize::try_from(offset).ok()?;
-        (offset < source.len())
-            .then(|| SourcePosition::at(source, offset))
-            .flatten()
+        SourcePosition::at(source, usize::try_from(offset).ok()?)
     }
 }
