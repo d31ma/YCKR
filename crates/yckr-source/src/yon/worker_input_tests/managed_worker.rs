@@ -20,7 +20,7 @@ impl ManagedWorker {
     const PARAMETERS: &'static str = "PARAMETERS";
     const READER: &'static str = "YonModels.";
 
-    fn program(&self, marker: &str, parameters: &str, listener: &str) -> String {
+    pub(super) fn program(&self, marker: &str, parameters: &str, listener: &str) -> String {
         let worker = self
             .worker
             .replace(Self::MARKER, marker)
