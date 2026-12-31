@@ -1,9 +1,16 @@
 mod csharp_worker;
+mod dart_worker;
 mod fsharp_worker;
+mod go_worker;
 mod groovy_worker;
 mod java_worker;
+mod javascript_worker;
 mod kotlin_worker;
 mod managed_worker;
+mod php_worker;
+mod python_worker;
+mod rust_worker;
+mod typescript_worker;
 
 use crate::handler_declaration::{DeclaredHandler, OwnedSourceRoot};
 use std::path::Path;
@@ -308,4 +315,167 @@ fn an_fsharp_worker_that_takes_no_model_keeps_its_call() {
 #[test]
 fn an_fsharp_timed_worker_keeps_its_call() {
     fsharp_worker::FsharpWorker::WORKER.assert_keeps_its_timed_call();
+}
+
+#[test]
+fn a_javascript_job_worker_that_needs_a_service_gets_its_model() {
+    javascript_worker::JavascriptWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn a_javascript_job_worker_whose_service_listens_to_events_gets_its_model() {
+    javascript_worker::JavascriptWorker::LISTENING.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn a_javascript_worker_that_takes_no_model_keeps_its_call() {
+    javascript_worker::JavascriptWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn a_javascript_timed_worker_keeps_its_call() {
+    javascript_worker::JavascriptWorker::WORKER.assert_keeps_its_timed_call();
+}
+
+#[test]
+fn a_typescript_job_worker_that_needs_a_service_gets_its_model() {
+    typescript_worker::TypescriptWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn a_typescript_job_worker_whose_service_listens_to_events_gets_its_model() {
+    typescript_worker::TypescriptWorker::LISTENING.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn a_typescript_worker_that_takes_no_model_keeps_its_call() {
+    typescript_worker::TypescriptWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn a_typescript_timed_worker_keeps_its_call() {
+    typescript_worker::TypescriptWorker::WORKER.assert_keeps_its_timed_call();
+}
+
+#[test]
+fn a_python_job_worker_that_needs_a_service_gets_its_model() {
+    python_worker::PythonWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn a_python_job_worker_whose_service_listens_to_events_gets_its_model() {
+    python_worker::PythonWorker::LISTENING.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn a_python_worker_that_takes_no_model_keeps_its_call() {
+    python_worker::PythonWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn a_python_timed_worker_keeps_its_call() {
+    python_worker::PythonWorker::WORKER.assert_keeps_its_timed_call();
+}
+
+#[test]
+fn a_php_job_worker_that_needs_a_service_gets_its_model() {
+    php_worker::PhpWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn a_php_job_worker_whose_service_listens_to_events_gets_its_model() {
+    php_worker::PhpWorker::LISTENING.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn a_php_worker_that_takes_no_model_keeps_its_call() {
+    php_worker::PhpWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn a_dart_job_worker_that_needs_a_service_gets_its_model() {
+    dart_worker::DartWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn a_dart_job_worker_whose_service_listens_to_events_gets_its_model() {
+    dart_worker::DartWorker::WORKER.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn a_dart_worker_that_takes_no_model_keeps_its_call() {
+    dart_worker::DartWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn a_dart_timed_worker_keeps_its_call() {
+    dart_worker::DartWorker::WORKER.assert_keeps_its_timed_call();
+}
+
+#[test]
+fn a_rust_job_worker_that_needs_a_service_gets_its_model() {
+    rust_worker::RustWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn a_rust_job_worker_whose_service_listens_to_events_gets_its_model() {
+    rust_worker::RustWorker::WORKER.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn a_rust_worker_that_takes_no_model_keeps_its_call() {
+    rust_worker::RustWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn a_rust_timed_worker_keeps_its_call() {
+    rust_worker::RustWorker::WORKER.assert_keeps_its_timed_call();
+}
+
+#[test]
+fn a_go_job_worker_that_needs_a_service_gets_its_model() {
+    go_worker::GoWorker::WORKER.assert_takes_its_model();
+}
+
+#[test]
+fn a_go_job_worker_whose_service_listens_to_events_gets_its_model() {
+    go_worker::GoWorker::WORKER.assert_takes_its_model_beside_a_listener();
+}
+
+#[test]
+fn a_go_worker_that_takes_no_model_keeps_its_call() {
+    go_worker::GoWorker::WORKER.assert_keeps_its_call_without_an_input();
+}
+
+#[test]
+fn a_go_timed_worker_keeps_its_call() {
+    go_worker::GoWorker::WORKER.assert_keeps_its_timed_call();
+}
+
+#[test]
+fn a_typescript_job_worker_reads_an_open_frame() {
+    typescript_worker::TypescriptWorker::assert_reads_an_open_frame();
+}
+
+#[test]
+fn a_rust_job_worker_names_the_frame_it_reads() {
+    rust_worker::RustWorker::assert_names_the_frame_it_reads();
+}
+
+#[test]
+#[should_panic(expected = "a PHP method takes no request parameter")]
+fn a_php_job_worker_that_takes_only_the_request_is_refused() {
+    php_worker::PhpWorker::program_with_only_the_request();
+}
+
+#[test]
+#[should_panic(expected = "a PHP method takes no request parameter")]
+fn a_php_timed_worker_that_takes_a_model_is_refused() {
+    php_worker::PhpWorker::timed_program_with_a_model();
+}
+
+#[test]
+#[should_panic(expected = "Only one parameter may be left unmarked")]
+fn a_go_job_worker_that_takes_the_request_and_a_model_is_refused() {
+    go_worker::GoWorker::program_with_the_request_and_a_model();
 }
