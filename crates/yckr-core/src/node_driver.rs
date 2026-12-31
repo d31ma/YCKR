@@ -33,6 +33,9 @@ impl NodeDriver {
             found || !Self::in_continuous_integration(),
             "node is installed in CI, so this test must run there instead of skipping"
         );
+        if !found {
+            crate::tool_skip::ToolSkip::report("node");
+        }
         found
     }
 

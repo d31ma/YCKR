@@ -110,9 +110,7 @@ async fn csharp_test_http_client_fakes_compile_and_execute_per_construction() {
         Err(yckr_core::external_command::ToolError::Spawn(error))
             if error.kind() == std::io::ErrorKind::NotFound =>
         {
-            eprintln!(
-                "deferring C# HTTPClient typed Test construction execution: dotnet is unavailable"
-            );
+            yckr_core::tool_skip::ToolSkip::report("dotnet");
             return;
         }
         Err(error) => panic!("C# SDK availability probe failed: {error}"),

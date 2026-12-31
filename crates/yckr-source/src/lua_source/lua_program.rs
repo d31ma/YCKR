@@ -1,6 +1,7 @@
 use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
+use yckr_core::tool_skip::ToolSkip;
 
 pub struct LuaProgram {
     folder: tempfile::TempDir,
@@ -21,7 +22,7 @@ impl LuaProgram {
             .output()
             .is_ok_and(|output| output.status.success());
         if !available {
-            eprintln!("skipping: lua is unavailable");
+            ToolSkip::report(super::LuaSource::RUNTIME);
         }
         available
     }

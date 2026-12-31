@@ -1,4 +1,6 @@
+use crate::language_tools::LanguageTools;
 use std::process::{Command, Output, Stdio};
+use yckr_core::tool_skip::ToolSkip;
 
 pub struct LanguageProgram {
     folder: tempfile::TempDir,
@@ -6,8 +8,8 @@ pub struct LanguageProgram {
 }
 
 impl LanguageProgram {
-    pub fn new(tool: &str, version: &str, lines: &[String]) -> Option<Self> {
-        Self::available(tool, version).then(|| Self::with_table(lines))
+    pub fn new(tool: &str, lines: &[String]) -> Option<Self> {
+        Self::available(tool).then(|| Self::with_table(lines))
     }
 
     pub fn file(&self, name: &str, parts: &[&str]) {
@@ -55,16 +57,20 @@ impl LanguageProgram {
             .expect("language tool")
     }
 
-    fn available(tool: &str, version: &str) -> bool {
-        let available = Command::new(tool)
+    pub fn answers(tool: &str, version: &str) -> bool {
+        Command::new(tool)
             .arg(version)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
-            .is_ok_and(|status| status.success());
+            .is_ok_and(|status| status.success())
+    }
+
+    fn available(tool: &str) -> bool {
+        let available = LanguageTools::is_available(tool);
         if !available {
-            eprintln!("skipping: {tool} is unavailable");
+            ToolSkip::report(tool);
         }
         available
     }

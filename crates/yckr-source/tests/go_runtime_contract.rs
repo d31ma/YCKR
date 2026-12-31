@@ -23,6 +23,9 @@ impl GoContract {
             available || !required,
             "go is required for the Go behavior tests in CI"
         );
+        if !available {
+            yckr_core::tool_skip::ToolSkip::report("go");
+        }
         available
     }
 

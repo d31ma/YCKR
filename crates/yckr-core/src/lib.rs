@@ -304,6 +304,7 @@ pub mod swift_platform;
 pub mod system_version;
 pub mod target_floor;
 pub mod test_profile;
+pub mod tool_skip;
 pub mod topic_access;
 pub mod topic_table;
 pub mod topics;

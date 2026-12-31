@@ -65,10 +65,14 @@ pub(super) fn runtime(
 #[allow(clippy::expect_used)]
 mod tests {
     fn dotnet_is_available() -> bool {
-        std::process::Command::new("dotnet")
+        let available = std::process::Command::new("dotnet")
             .arg("--version")
             .output()
-            .is_ok()
+            .is_ok();
+        if !available {
+            yckr_core::tool_skip::ToolSkip::report("dotnet");
+        }
+        available
     }
 
     fn annotated_source() -> String {

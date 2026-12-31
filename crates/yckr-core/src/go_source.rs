@@ -599,7 +599,7 @@ mod tests {
             )))
             .expect("test profile");
             assert!(!profile.is_ci(), "Go is required in CI");
-            eprintln!("skipping Go formatting and vet: Go is unavailable");
+            crate::tool_skip::ToolSkip::report("go");
             return;
         }
         let project = tempfile::tempdir().expect("tooling project");

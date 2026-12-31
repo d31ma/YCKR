@@ -1,12 +1,15 @@
 #![allow(clippy::expect_used)]
 
 mod language_program;
+mod language_tools;
 mod path_table;
 
 use language_program::LanguageProgram;
+use language_tools::LanguageTools;
 use path_table::PathTable;
 use yckr_core::java_builtins::JavaBuiltins;
 use yckr_core::kotlin_builtins::KotlinBuiltins;
+use yckr_core::tool_skip::ToolSkip;
 use yckr_source::shared_runtimes::SharedRuntimes;
 
 struct Sources;
@@ -86,8 +89,27 @@ impl Sources {
 }
 
 #[test]
+fn the_missing_language_tools_are_counted_and_named() {
+    let missing = LanguageTools::missing();
+    println!("{}", LanguageTools::summary(&missing));
+    missing.into_iter().for_each(ToolSkip::report);
+}
+
+#[test]
+fn the_summary_holds_the_count_and_the_name_of_each_missing_tool() {
+    assert_eq!(
+        LanguageTools::summary(&["lua", "php"]),
+        "language tools: 11 found, 2 missing [lua, php]"
+    );
+    assert_eq!(
+        LanguageTools::summary(&[]),
+        "language tools: 13 found, 0 missing []"
+    );
+}
+
+#[test]
 fn javascript_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("node", "--version", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("node", &PathTable::lines()) else {
         return;
     };
     let driver = include_str!("../fixtures/request_paths/rules.cjs");
@@ -97,7 +119,7 @@ fn javascript_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn rust_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("rustc", "--version", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("rustc", &PathTable::lines()) else {
         return;
     };
     let driver = include_str!("../fixtures/request_paths/rules.rs");
@@ -111,7 +133,7 @@ fn rust_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn go_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("go", "version", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("go", &PathTable::lines()) else {
         return;
     };
     program.file("go.mod", &["module rules\n\ngo 1.27\n"]);
@@ -123,7 +145,7 @@ fn go_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn java_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("java", "-version", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("java", &PathTable::lines()) else {
         return;
     };
     let runtime = Sources::without_sections(SharedRuntimes::JAVA_BEHAVIOR);
@@ -134,7 +156,7 @@ fn java_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn kotlin_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("kotlinc", "-version", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("kotlinc", &PathTable::lines()) else {
         return;
     };
     let runtime = Sources::without_sections(Sources::KOTLIN);
@@ -149,7 +171,7 @@ fn kotlin_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn swift_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("swiftc", "--version", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("swiftc", &PathTable::lines()) else {
         return;
     };
     let runtime = Sources::native(SharedRuntimes::SWIFT_BEHAVIOR);
@@ -171,7 +193,7 @@ fn swift_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn dart_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("dart", "--version", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("dart", &PathTable::lines()) else {
         return;
     };
     let runtime = Sources::native(Sources::DART);
@@ -185,7 +207,7 @@ fn dart_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn csharp_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("dotnet", "--version", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("dotnet", &PathTable::lines()) else {
         return;
     };
     let runtime = Sources::native(SharedRuntimes::CSHARP_BEHAVIOR);
@@ -204,7 +226,7 @@ fn csharp_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn python_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("python3", "--version", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("python3", &PathTable::lines()) else {
         return;
     };
     let driver = include_str!("../fixtures/request_paths/rules.py");
@@ -214,7 +236,7 @@ fn python_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn ruby_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("ruby", "--version", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("ruby", &PathTable::lines()) else {
         return;
     };
     let driver = include_str!("../fixtures/request_paths/rules.rb");
@@ -224,7 +246,7 @@ fn ruby_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn php_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("php", "--version", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("php", &PathTable::lines()) else {
         return;
     };
     let driver = include_str!("../fixtures/request_paths/rules.php");
@@ -234,7 +256,7 @@ fn php_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn lua_writes_request_paths_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("lua", "-v", &PathTable::lines()) else {
+    let Some(program) = LanguageProgram::new("lua", &PathTable::lines()) else {
         return;
     };
     let driver = include_str!("../fixtures/request_paths/rules.lua");
@@ -251,8 +273,7 @@ fn lua_writes_request_paths_by_the_shared_table() {
 
 #[test]
 fn cpp_writes_path_values_by_the_shared_table() {
-    let Some(program) = LanguageProgram::new("clang++", "--version", &PathTable::value_lines())
-    else {
+    let Some(program) = LanguageProgram::new("clang++", &PathTable::value_lines()) else {
         return;
     };
     program.file("rules.cpp", Sources::CPP);

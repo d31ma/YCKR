@@ -18,3 +18,9 @@ package(yckr-source) & (
 )
 '''
 test-group = 'dotnet'
+
+# This test counts and names the missing language tools. Its line is shown at the end of each run,
+# because the tests of a missing tool pass without running it.
+[[profile.default.overrides]]
+filter = 'package(yckr-source) & binary(request_path_rules) & test(=the_missing_language_tools_are_counted_and_named)'
+success-output = 'final'
