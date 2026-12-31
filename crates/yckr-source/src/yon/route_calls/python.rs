@@ -22,7 +22,11 @@ impl PythonRoutes {
                 BuiltInErrors::route_case(plan, "py", Self::BUILT_IN_CASE)
             );
             for route in RouteCalls::routes_for(plan, verb) {
-                let call = format!("controller.{}({})", route.method, Self::arguments(route));
+                let call = format!(
+                    "controller.{}({})",
+                    route.method,
+                    Self::route_arguments(route)
+                );
                 let _ = writeln!(
                     output,
                     "{indent}    if route == {}:",
@@ -52,20 +56,32 @@ impl PythonRoutes {
         output
     }
 
-    fn arguments(route: &Route) -> String {
+    pub(super) fn job_arguments(route: &Route, frame: &str) -> String {
+        Self::arguments(route, frame, |_| {
+            format!("({frame}.get(\"arguments\") or [None])[0]")
+        })
+    }
+
+    fn route_arguments(route: &Route) -> String {
+        Self::arguments(route, "request", |index| format!("values[{index}]"))
+    }
+
+    fn arguments(route: &Route, frame: &str, value: impl Fn(usize) -> String) -> String {
         let mut arguments = Vec::new();
         for (index, parameter) in route.parameters.iter().enumerate() {
             if parameter.source == ParameterSource::Request {
-                arguments.push(String::from("YonHttp.request(request)"));
-            } else if RouteCalls::needs_conversion("py", &parameter.type_text) {
-                arguments.push(format!(
-                    "YonModels.read({}, values[{index}])",
-                    parameter.type_text
-                ));
+                arguments.push(format!("YonHttp.request({frame})"));
             } else {
-                arguments.push(format!("values[{index}]"));
+                arguments.push(Self::read(&parameter.type_text, value(index)));
             }
         }
         arguments.join(", ")
+    }
+
+    fn read(type_text: &str, value: String) -> String {
+        if RouteCalls::needs_conversion("py", type_text) {
+            return format!("YonModels.read({type_text}, {value})");
+        }
+        value
     }
 }

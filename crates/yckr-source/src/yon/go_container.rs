@@ -238,6 +238,7 @@ impl GoContainer {
             (true, true) => "request",
             (true, false) => "yonNativeRequest(request)",
         };
+        let arguments = RouteCalls::frame_arguments("go", route, "request", argument);
         let mut errors = Vec::new();
         for (index, _) in RouteCalls::error_owners(plan) {
             errors.push(format!("container.resolve_{index}()"));
@@ -252,7 +253,7 @@ impl GoContainer {
             route,
             &format!("{container}.resolve_{controller}()"),
             ".",
-            argument,
+            &arguments,
             &errors,
         );
         let _ = writeln!(

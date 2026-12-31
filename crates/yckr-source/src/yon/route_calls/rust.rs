@@ -8,6 +8,7 @@ use yckr_core::plan::{ParameterSource, Plan, Route};
 pub(super) struct RustRoutes;
 
 impl RustRoutes {
+    const JOB_INPUT: &'static str = "request.arguments().first().cloned().unwrap_or(Json::Null)";
     const BUILT_IN_CASE: &'static str = "    if request.route() == \"{route}\" {\n        if let Some(error) = __yon_built_in_error__(&value(0)) { return __yon_handle_error__(error.as_ref(), request{arguments}); }\n    }\n";
 
     pub const STREAM_SHAPE_HELP: &'static str = "A Rust @StreamRoute method returns impl Iterator<Item = Model>, or impl Iterator<Item = Result<Model, E>> when the stream can fail; Box<dyn Iterator<Item = Model>> works too";
@@ -31,12 +32,16 @@ impl RustRoutes {
                         RouteCalls::pattern(route),
                         Self::stream_call(&route.returns),
                         route.method,
-                        Self::arguments(route)
+                        Self::route_arguments(route)
                     );
                     continue;
                 }
                 if RustResult::returned_by(route) {
-                    let call = format!("controller.{}({})", route.method, Self::arguments(route));
+                    let call = format!(
+                        "controller.{}({})",
+                        route.method,
+                        Self::route_arguments(route)
+                    );
                     output.push_str(&RustResult::arm(plan, route, &call));
                     continue;
                 }
@@ -45,7 +50,7 @@ impl RustRoutes {
                     "        {} => yon_response(controller.{}({})),",
                     RouteCalls::pattern(route),
                     route.method,
-                    Self::arguments(route)
+                    Self::route_arguments(route)
                 );
             }
             output.push_str("        _ => __YonAnswer::json(\"{\\\"error\\\":\\\"No controller method answers this route.\\\"}\").status(500),\n    }\n}\n");
@@ -81,13 +86,21 @@ impl RustRoutes {
         ))
     }
 
-    fn arguments(route: &Route) -> String {
+    pub(super) fn job_arguments(route: &Route) -> String {
+        Self::arguments(route, |_| Self::JOB_INPUT.to_owned())
+    }
+
+    fn route_arguments(route: &Route) -> String {
+        Self::arguments(route, |index| format!("value({index})"))
+    }
+
+    fn arguments(route: &Route, value: impl Fn(usize) -> String) -> String {
         let mut arguments = Vec::new();
         for (index, parameter) in route.parameters.iter().enumerate() {
             if parameter.source == ParameterSource::Request {
                 arguments.push(String::from("&yon_native_request(request)"));
             } else {
-                arguments.push(format!("YonRead::read(&value({index}))"));
+                arguments.push(format!("YonRead::read(&{})", value(index)));
             }
         }
         arguments.join(", ")

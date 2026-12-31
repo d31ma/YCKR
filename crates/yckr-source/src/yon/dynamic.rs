@@ -323,7 +323,7 @@ fn javascript_route(
     let modifier = if route.streaming { "async *" } else { "" };
     let argument_type = if !typed {
         String::new()
-    } else if route.dispatcher {
+    } else if route.dispatcher || super::route_calls::RouteCalls::takes_job_input(route) {
         String::from(": any")
     } else if route.takes_request {
         format!(": Parameters<{}['{}']>[0]", plan.controller, route.method)
@@ -336,6 +336,13 @@ fn javascript_route(
         (true, false, false) => "YonHttp.request(__yon_request__)",
         (true, false, true) => "(globalThis as any).YonHttp.request(__yon_request__)",
     };
+    let extension = if typed { "ts" } else { "js" };
+    let arguments = super::route_calls::RouteCalls::frame_arguments(
+        extension,
+        route,
+        "__yon_request__",
+        request,
+    );
     let errors = super::route_calls::RouteCalls::error_owners(plan)
         .iter()
         .map(|(index, _)| format!("__yon_resolve_{index}__(__yon_cache__)"))
@@ -344,7 +351,7 @@ fn javascript_route(
         route,
         &format!("__yon_resolve_{controller}__(__yon_cache__)"),
         ".",
-        request,
+        &arguments,
         &errors,
     );
     let action = if route.streaming { "yield*" } else { "return" };
@@ -442,6 +449,8 @@ fn python_route(output: &mut String, plan: &Plan, route: &Route, controller: usi
         (true, true) => "__yon_request__",
         (true, false) => "YonHttp.request(__yon_request__)",
     };
+    let arguments =
+        super::route_calls::RouteCalls::frame_arguments("py", route, "__yon_request__", request);
     let action = if route.streaming {
         "yield from"
     } else {
@@ -455,7 +464,7 @@ fn python_route(output: &mut String, plan: &Plan, route: &Route, controller: usi
         route,
         &format!("__yon_resolve_{controller}__(__yon_cache__)"),
         ".",
-        request,
+        &arguments,
         &errors,
     );
     let _ = write!(
@@ -516,6 +525,8 @@ fn php_route(output: &mut String, plan: &Plan, route: &Route, controller: usize)
     } else {
         ""
     };
+    let arguments =
+        super::route_calls::RouteCalls::frame_arguments("php", route, "$__yon_request__", request);
     let action = if route.streaming {
         "yield from"
     } else {
@@ -529,7 +540,7 @@ fn php_route(output: &mut String, plan: &Plan, route: &Route, controller: usize)
         route,
         &format!("__yon_resolve_{controller}__($__yon_cache__)"),
         "->",
-        request,
+        &arguments,
         &errors,
     );
     let _ = write!(

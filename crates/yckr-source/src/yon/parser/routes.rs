@@ -21,7 +21,10 @@ impl MappedRoutes {
     const WORKER_METHOD: &'static str = "POST";
     const WORKER_MARKER: &'static str = "Schedule";
     const JOB_INPUT_SYNTAX: &'static str = "rb";
-    const JOB_ONLY_INPUT_SYNTAXES: [&'static str; 3] = ["java", "kt", "cs"];
+    const JOB_ONLY_INPUT_SYNTAXES: [&'static str; 10] = [
+        "java", "kt", "cs", "js", "ts", "py", "php", "dart", "rs", "go",
+    ];
+    const MODEL_ALONE_SYNTAX: &'static str = "go";
     const REQUEST: &'static str = "request";
     const JOB_WORKER_SHAPE: &'static str = "A job worker that declares Needs builds its Handler like a controller, so POST must be one instance method that takes at most one model, the job input, for example `void POST(Mirror mirror)`";
     const WORKER_SHAPE: &'static str = "A worker that declares Needs builds its Handler like a controller, so POST must be one instance method that takes no parameters, for example `void POST()` and not `static void POST()`";
@@ -87,9 +90,19 @@ impl MappedRoutes {
         parameters: &mut [RouteParameter],
     ) {
         let worker = markers.written == Self::WORKER_MARKER;
-        if [worker, Self::reads_job_input(input)] == [true, true] {
+        let reads = Self::reads_job_input(input);
+        let fits = Self::fits_beside_others(input, parameters);
+        if [worker, reads, fits] == [true, true, true] {
             Self::mark_unnamed_request(parameters);
         }
+    }
+
+    fn fits_beside_others(input: &Input<'_>, parameters: &[RouteParameter]) -> bool {
+        [
+            input.extension != Self::MODEL_ALONE_SYNTAX,
+            parameters.len() == 1,
+        ]
+        .contains(&true)
     }
 
     fn reads_job_input(input: &Input<'_>) -> bool {
@@ -1108,6 +1121,7 @@ impl MethodMarkers {
         parameters: &[RouteParameter],
         pattern: &str,
     ) -> Result<(), Failure> {
+        self.check_php_request(input, start, parameters)?;
         parameters
             .iter()
             .try_for_each(|parameter| Self::check_parameter(input, start, parameter, pattern))?;
@@ -1192,19 +1206,34 @@ impl MethodMarkers {
             .count()
     }
 
+    fn check_php_request(
+        &self,
+        input: &Input<'_>,
+        start: usize,
+        parameters: &[RouteParameter],
+    ) -> Result<(), Failure> {
+        let refused = [
+            input.extension == "php",
+            Self::count_from(parameters, ParameterSource::Request) > 0,
+            !self.takes_job_input(parameters),
+        ];
+        RouteMarker::require(refused != [true, true, true], || {
+            input.failure(start, RouteMarker::PHP_REQUEST_ADVICE)
+        })
+    }
+
+    fn takes_job_input(&self, parameters: &[RouteParameter]) -> bool {
+        let worker = self.written == MappedRoutes::WORKER_MARKER;
+        let bodies = Self::count_from(parameters, ParameterSource::Body);
+        [worker, bodies == 1] == [true, true]
+    }
+
     fn check_parameter(
         input: &Input<'_>,
         start: usize,
         parameter: &RouteParameter,
         pattern: &str,
     ) -> Result<(), Failure> {
-        let php_request = [
-            parameter.source == ParameterSource::Request,
-            input.extension == "php",
-        ] == [true, true];
-        RouteMarker::require(!php_request, || {
-            input.failure(start, RouteMarker::PHP_REQUEST_ADVICE)
-        })?;
         if parameter.source == ParameterSource::Path {
             Self::check_path_variable(input, start, parameter, pattern)
         } else {

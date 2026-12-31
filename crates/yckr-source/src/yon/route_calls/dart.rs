@@ -7,6 +7,8 @@ use yckr_core::plan::{ParameterSource, Plan, Route};
 pub(super) struct DartRoutes;
 
 impl DartRoutes {
+    const JOB_INPUT: &'static str =
+        "(request.arguments().isEmpty ? null : request.arguments().first)";
     const BUILT_IN_CASE: &'static str = "  if (route == '{route}') return __yon_handle_error__(__yon_built_in_error__(values), request{arguments});\n";
 
     pub(super) fn functions(plan: &Plan) -> String {
@@ -22,7 +24,11 @@ impl DartRoutes {
                 plan.controller
             );
             for route in RouteCalls::routes_for(plan, verb) {
-                let call = format!("controller.{}({})", route.method, Self::arguments(route));
+                let call = format!(
+                    "controller.{}({})",
+                    route.method,
+                    Self::route_arguments(route)
+                );
                 let body = match route.returns.as_str() {
                     "void" => format!("{{ {call}; return null; }}"),
                     "Future<void>" => format!("{{ await {call}; return null; }}"),
@@ -48,7 +54,15 @@ impl DartRoutes {
         output
     }
 
-    fn arguments(route: &Route) -> String {
+    pub(super) fn job_arguments(route: &Route) -> String {
+        Self::arguments(route, |_| Self::JOB_INPUT.to_owned())
+    }
+
+    fn route_arguments(route: &Route) -> String {
+        Self::arguments(route, |index| format!("value({index})"))
+    }
+
+    fn arguments(route: &Route, value: impl Fn(usize) -> String) -> String {
         let mut arguments = Vec::new();
         for (index, parameter) in route.parameters.iter().enumerate() {
             if parameter.source == ParameterSource::Request {
@@ -56,7 +70,7 @@ impl DartRoutes {
                 continue;
             }
             let shape = TypeText::shape("dart", &parameter.type_text).unwrap_or_default();
-            arguments.push(DartValues::read(&shape, &format!("value({index})")));
+            arguments.push(DartValues::read(&shape, &value(index)));
         }
         arguments.join(", ")
     }

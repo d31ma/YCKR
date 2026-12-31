@@ -79,7 +79,7 @@ impl GoRoutes {
             .collect()
     }
 
-    fn arguments(route: &Route) -> String {
+    pub(super) fn arguments(route: &Route) -> String {
         let mut arguments = Vec::new();
         for (index, parameter) in route.parameters.iter().enumerate() {
             if parameter.source == ParameterSource::Request {

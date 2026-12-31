@@ -26,7 +26,7 @@ impl PhpRoutes {
                     "        case {}: return $controller->{}({});",
                     RouteCalls::pattern(route),
                     route.method,
-                    Self::arguments(route)
+                    Self::route_arguments(route)
                 );
             }
             output.push_str("    }\n    throw new \\RuntimeException('No controller method answers this route.');\n");
@@ -42,24 +42,34 @@ impl PhpRoutes {
         output
     }
 
-    fn arguments(route: &Route) -> String {
+    pub(super) fn job_arguments(route: &Route, frame: &str) -> String {
+        Self::arguments(route, frame, |_| format!("{frame}->arguments()[0] ?? null"))
+    }
+
+    fn route_arguments(route: &Route) -> String {
+        Self::arguments(route, "$request", |index| format!("$values[{index}]"))
+    }
+
+    fn arguments(route: &Route, frame: &str, value: impl Fn(usize) -> String) -> String {
         let mut arguments = Vec::new();
         for (index, parameter) in route.parameters.iter().enumerate() {
             if parameter.source == ParameterSource::Request {
-                arguments.push(String::from("$request"));
+                arguments.push(frame.to_owned());
                 continue;
             }
-            let value = format!("$values[{index}]");
-            let converts = RouteCalls::needs_conversion("php", &parameter.type_text);
-            let class = parameter.type_text.trim_start_matches('?');
-            let single = !class.contains(['<', '[']) && class != "array";
-            let argument = match PhpDoc::list_item(&parameter.type_text) {
-                Some(item) if converts => format!("YonModels::readList({item}::class, {value})"),
-                _ if converts && single => format!("YonModels::read({class}::class, {value})"),
-                _ => value,
-            };
-            arguments.push(argument);
+            arguments.push(Self::read(&parameter.type_text, value(index)));
         }
         arguments.join(", ")
+    }
+
+    fn read(type_text: &str, value: String) -> String {
+        let converts = RouteCalls::needs_conversion("php", type_text);
+        let class = type_text.trim_start_matches('?');
+        let single = !class.contains(['<', '[']) && class != "array";
+        match PhpDoc::list_item(type_text) {
+            Some(item) if converts => format!("YonModels::readList({item}::class, {value})"),
+            _ if converts && single => format!("YonModels::read({class}::class, {value})"),
+            _ => value,
+        }
     }
 }

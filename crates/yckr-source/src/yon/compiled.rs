@@ -743,6 +743,7 @@ fn dart_container(plan: &Plan, dependencies: &[Vec<usize>], controller: usize) -
             (true, true) => "request",
             (true, false) => "_yonShelfRequest(request)",
         };
+        let arguments = RouteCalls::frame_arguments("dart", route, "request", argument);
         let errors = RouteCalls::error_owners(plan)
             .iter()
             .map(|(index, _)| format!("container.resolve_{index}()"))
@@ -751,7 +752,7 @@ fn dart_container(plan: &Plan, dependencies: &[Vec<usize>], controller: usize) -
             route,
             &format!("container.resolve_{controller}()"),
             ".",
-            argument,
+            &arguments,
             &errors,
         );
         let _ = writeln!(
@@ -849,11 +850,13 @@ fn rust_container(plan: &Plan, dependencies: &[Vec<usize>], controller: usize) -
             (true, true) => "request",
             (true, false) => "&yon_native_request(request)",
         };
-        let parameter = if route.takes_request {
+        let reads_frame = [route.takes_request, RouteCalls::takes_job_input(route)];
+        let parameter = if reads_frame.contains(&true) {
             "request"
         } else {
             "_request"
         };
+        let arguments = RouteCalls::frame_arguments("rs", route, "request", argument);
         let errors = rust_error_handlers(plan);
         if errors.is_empty() {
             let invocation = RouteCalls::invocation(
@@ -862,7 +865,7 @@ fn rust_container(plan: &Plan, dependencies: &[Vec<usize>], controller: usize) -
                     route,
                     &format!("__YonContainer::default().resolve_{controller}()"),
                 ),
-                argument,
+                &arguments,
             );
             let _ = writeln!(
                 generated,
@@ -874,7 +877,7 @@ fn rust_container(plan: &Plan, dependencies: &[Vec<usize>], controller: usize) -
         let controller_value =
             RouteCalls::borrowed(route, &format!("container.resolve_{controller}()"));
         let invocation =
-            RouteCalls::invocation_errors(route, &controller_value, ".", argument, &errors);
+            RouteCalls::invocation_errors(route, &controller_value, ".", &arguments, &errors);
         let _ = writeln!(
             generated,
             "    fn {}({parameter}: &__YonFrame) -> __YonAnswer {{\n        let mut container = __YonContainer::default();\n        yon_response({invocation})\n    }}",
