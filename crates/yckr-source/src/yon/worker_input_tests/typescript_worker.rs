@@ -51,6 +51,10 @@ export class Handler {
             "request: Request, mirror: Mirror",
             ".POST(YonHttp.request(request), request.arguments?.[0]);",
         ],
+        without_an_input: [
+            ["request: Request", ".POST(YonHttp.request(request));"],
+            ["", ".POST();"],
+        ],
         ..Self::WORKER
     };
     const OPEN_FRAME: &'static str = "static POST(__yon_request__: any)";

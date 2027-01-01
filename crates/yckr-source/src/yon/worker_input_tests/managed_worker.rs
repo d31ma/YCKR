@@ -69,6 +69,15 @@ impl ManagedWorker {
         }
     }
 
+    pub(super) fn assert_takes_the_native_request_beside_a_listener(&self) {
+        let [parameters, call] = self.without_an_input[0];
+        for marker in self.markers {
+            let program = self.program(marker, parameters, self.listener);
+            WorkerCase::assert_calls(&program, self.drain);
+            WorkerCase::assert_calls(&program, call);
+        }
+    }
+
     pub(super) fn assert_keeps_its_timed_call(&self) {
         let program = self.program(self.markers[1], self.model_only[0], "");
         WorkerCase::assert_calls(&program, self.timed);
