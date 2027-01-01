@@ -3,6 +3,9 @@ use yckr_core::plan::{ParameterSource, Plan, Route};
 use yckr_core::shape::Shape;
 
 mod csharp;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod csharp_task_tests;
 mod dart;
 mod go;
 mod java;
