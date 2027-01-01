@@ -45,6 +45,7 @@ These are refused at build time with YCKR1504:
 
 - two or more models in a job worker's POST;
 - a parameter before `request`;
+- a request parameter with another name than `request`, for example `POST(HttpExchange exchange)`;
 - a job input without a written type;
 - a POST input in a worker without `@Job` (a scheduled worker's POST still takes no parameters, also in C++ and in a
   worker that declares `Needs`);

@@ -16,6 +16,10 @@ mod job_model_check;
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod job_model_check_tests;
+mod job_request_check;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod job_request_check_tests;
 mod job_workers;
 mod project_discovery;
 mod role_source;
@@ -56,6 +60,7 @@ use included_folders::IncludedFolders;
 use job_check::JobCheck;
 use job_input_check::JobInputCheck;
 use job_model_check::JobModelCheck;
+use job_request_check::JobRequestCheck;
 use job_workers::JobWorkers;
 use role_source::RoleSource;
 use snapshot_context::SnapshotContext;
