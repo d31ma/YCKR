@@ -610,9 +610,17 @@ fn managed_route(
         .collect::<Vec<_>>();
     let invocation =
         RouteCalls::invocation_errors(route, &format!("c.p{controller}"), ".", &arguments, &errors);
+    let [call, answer] = if RouteCalls::answers_nothing(route) {
+        [format!("{invocation};"), String::from("null")]
+    } else {
+        [
+            format!("var result = {invocation};"),
+            String::from("result"),
+        ]
+    };
     let _ = writeln!(
         out,
-        "events.{drain}(); var result = {invocation}; events.{drain}(); return result; }} finally {{ events.{}(); }} }}",
+        "events.{drain}(); {call} events.{drain}(); return {answer}; }} finally {{ events.{}(); }} }}",
         syntax.close
     );
     Ok(())
