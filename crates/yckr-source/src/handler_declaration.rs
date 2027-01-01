@@ -11,6 +11,10 @@ use yckr_core::failure::{diagnostic, source_span};
 use yckr_core::type_place_finder::TypePlaceFinder;
 use yckr_core::type_refusal::TypeRefusal;
 
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod worker_start_tests;
+
 pub struct DeclaredHandler {
     project_root: PathBuf,
     relative_path: String,
@@ -165,6 +169,7 @@ impl DeclaredHandler {
         let job_input = job_reader
             .then(|| job_input_function(relative_source, &portable, contents))
             .flatten();
+        let start_writer = needs_start_writer(relative_source, &portable, contents);
         let middleware = is_middleware(relative_source);
         if middleware {
             crate::annotation_layout::validate(relative_source, contents)?;
@@ -214,7 +219,7 @@ impl DeclaredHandler {
                 route_type_failure(source_root.path(), &portable, &written, &refusal)
             })?;
         let lowered = lowered.or_else(|| job_reader.then(|| program.clone()));
-        let needs_readers = !routes.is_empty() || job_reader;
+        let needs_readers = !routes.is_empty() || job_reader || start_writer;
         let lowered =
             with_model_converters(lowered, source_root.path(), relative_source, needs_readers)?;
         let lowered = with_job_input(lowered, job_input.as_deref());
@@ -471,6 +476,16 @@ pub fn needs_job_reader(relative_source: &Path, portable: &str, contents: &str) 
         "rs" | "dart" | "rb" | "lua"
     );
     generated && takes_job_input(relative_source, portable, contents)
+}
+
+fn needs_start_writer(relative_source: &Path, portable: &str, contents: &str) -> bool {
+    let generated = matches!(lowercase_extension(relative_source).as_str(), "rs" | "dart");
+    generated
+        && crate::yon::WorkerRoot::is_worker(relative_source)
+        && matches!(
+            crate::worker_job_start::WorkerJobStart::declared(portable, contents),
+            Ok(Some(_))
+        )
 }
 
 pub fn takes_job_input(relative_source: &Path, portable: &str, contents: &str) -> bool {
