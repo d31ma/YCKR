@@ -9,6 +9,7 @@ impl JobInput {
     const CODE: u16 = 1504;
     const RECEIVERS: [&'static str; 2] = ["self", "this"];
     const REQUEST: &'static str = "request";
+    const REQUEST_MODULES: [&'static str; 3] = ["request.", "request::", "request\\"];
     const LATE_REQUEST: &'static str = "A job worker's POST takes `request` first, then the job input, for example `def POST(request, mirror: Mirror)`; a parameter before `request` is not allowed";
     const TOO_MANY: &'static str =
         "A job worker's POST takes at most one model, the job input, after an optional `request`";
@@ -126,7 +127,7 @@ impl JobInput {
         let late = parameters
             .iter()
             .skip(1)
-            .any(|written| Self::names_any(written, &[Self::REQUEST]));
+            .any(|written| Self::names_the_request(written));
         if late {
             return Err(Self::failure(relative, at, Self::LATE_REQUEST));
         }
@@ -136,7 +137,7 @@ impl JobInput {
     fn inputs(parameters: Vec<String>) -> Vec<String> {
         parameters
             .into_iter()
-            .filter(|written| !Self::names_any(written, &[Self::REQUEST]))
+            .filter(|written| !Self::names_the_request(written))
             .collect()
     }
 
@@ -161,6 +162,13 @@ impl JobInput {
             b')' | b']' | b'}' | b'>' => -1,
             _ => 0,
         }
+    }
+
+    fn names_the_request(written: &str) -> bool {
+        let without_modules = Self::REQUEST_MODULES
+            .iter()
+            .fold(written.to_owned(), |text, module| text.replace(module, ""));
+        Self::names_any(&without_modules, &[Self::REQUEST])
     }
 
     fn names_any(written: &str, names: &[&str]) -> bool {
@@ -264,6 +272,44 @@ mod tests {
             .map(|(relative, source)| input(relative, source))
             .collect();
         assert_eq!(found, vec![Ok(Some(String::from("Mirror"))); cases.len()]);
+    }
+
+    #[test]
+    fn a_module_named_request_is_not_the_request_parameter() {
+        let cases = [
+            (
+                "server/workers/mirror.py",
+                "class Handler:\n    @staticmethod\n    def POST(incoming: urllib.request.Request):\n        return {}\n",
+                Some("urllib.request.Request"),
+            ),
+            (
+                "server/workers/mirror.py",
+                "class Handler:\n    @staticmethod\n    def POST(request, mirror: shop.request.Mirror):\n        return {}\n",
+                Some("shop.request.Mirror"),
+            ),
+            (
+                "server/workers/mirror.py",
+                "class Handler:\n    @staticmethod\n    def POST(request: urllib.request.Request):\n        return {}\n",
+                None,
+            ),
+            (
+                "server/workers/mirror.rs",
+                "struct Handler;\nimpl Handler { fn POST(incoming: http::request::Parts) {} }\n",
+                Some("http::request::Parts"),
+            ),
+            (
+                "server/workers/mirror.rs",
+                "struct Handler;\nimpl Handler { fn POST(request: http::request::Parts) {} }\n",
+                None,
+            ),
+        ];
+        for (relative, source, expected) in cases {
+            assert_eq!(
+                input(relative, source),
+                Ok(expected.map(String::from)),
+                "{source}"
+            );
+        }
     }
 
     #[test]

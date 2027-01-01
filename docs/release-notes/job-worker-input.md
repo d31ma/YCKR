@@ -45,10 +45,12 @@ These are refused at build time with YCKR1504:
 
 - two or more models in a job worker's POST;
 - a parameter before `request`;
-- a request parameter with another name than `request`, for example `POST(HttpExchange exchange)`;
+- a request parameter with another name than `request`, for example `POST(HttpExchange exchange)`, also when its type
+  is written with its module, for example `def POST(incoming: urllib.request.Request)`;
 - a job input without a written type;
 - a POST input in a worker without `@Job` (a scheduled worker's POST still takes no parameters, also in C++ and in a
-  worker that declares `Needs`);
+  worker that declares `Needs`). A request with another name counts as such an input, so
+  `def POST(incoming: urllib.request.Request)` is refused here too, the same as `def POST(incoming: Request)`;
 - a route with `@StartsJob` that returns another type than the job's input, or that starts a job whose POST takes no
   input.
 
