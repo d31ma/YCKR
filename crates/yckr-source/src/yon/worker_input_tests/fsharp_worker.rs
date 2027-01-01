@@ -1,4 +1,5 @@
 use super::managed_worker::ManagedWorker;
+use super::void_worker::VoidWorker;
 
 pub(super) struct FsharpWorker;
 
@@ -42,5 +43,18 @@ type Handler(names: MirrorNamesService) =
         ],
         timed: ".POST(YonHttp.Request(request));",
         drain: "events.Drain();",
+    };
+    pub(super) const WITHOUT_AN_ANSWER: VoidWorker = VoidWorker {
+        worker: ManagedWorker {
+            worker: r"open System.Net.Http
+
+MARKER
+type Handler(names: MirrorNamesService) =
+    member this.POST(PARAMETERS) : unit = names.Expected() |> ignore
+",
+            ..Self::WORKER
+        },
+        direct: ".POST(YonHttp.Request(request));\n        return null;",
+        listening: ".POST(YonHttp.Request(request)); events.Drain(); return null;",
     };
 }

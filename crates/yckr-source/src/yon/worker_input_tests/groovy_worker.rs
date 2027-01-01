@@ -1,4 +1,5 @@
 use super::managed_worker::ManagedWorker;
+use super::void_worker::VoidWorker;
 
 pub(super) struct GroovyWorker;
 
@@ -43,5 +44,22 @@ class Handler {
         ],
         timed: ".POST(Yon.exchange(request));",
         drain: "events.drain();",
+    };
+    pub(super) const WITHOUT_AN_ANSWER: VoidWorker = VoidWorker {
+        worker: ManagedWorker {
+            worker: r"import com.sun.net.httpserver.HttpExchange
+
+MARKER
+class Handler {
+    @Needs
+    MirrorNamesService names
+
+    void POST(PARAMETERS) { names.expected() }
+}
+",
+            ..Self::WORKER
+        },
+        direct: ".POST(Yon.exchange(request));\n        return null;",
+        listening: ".POST(Yon.exchange(request)); events.drain(); return null;",
     };
 }
