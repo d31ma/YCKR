@@ -21,10 +21,14 @@ mod job_request_check;
 #[allow(clippy::expect_used)]
 mod job_request_check_tests;
 mod job_workers;
+mod language_forms;
 mod project_discovery;
 mod role_source;
 mod route_graph;
 mod route_node;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod route_task_tests;
 mod scheduled_worker;
 mod snapshot_context;
 #[cfg(test)]
@@ -32,6 +36,9 @@ mod snapshot_context;
 mod source_place_tests;
 mod source_root_step;
 mod source_walk;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod task_starter;
 mod view_kind;
 mod view_route;
 mod view_source;

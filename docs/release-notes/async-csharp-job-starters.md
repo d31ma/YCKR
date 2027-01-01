@@ -17,7 +17,7 @@ class Handler
 The task finishes first. Its value is the input of the job, and an empty value starts no job. A task without a value, or
 a task of another type, is still refused with YC1505. The message now names the forms that C# and F# accept.
 
-A route with `StartsJob` does not change: it returns the model itself.
+For a route with `StartsJob`, see [An async C# or F# route may start a job](async-csharp-job-routes.md).
 
 ## For code that uses YCKR
 

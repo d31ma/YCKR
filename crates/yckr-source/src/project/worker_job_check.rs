@@ -1,3 +1,4 @@
+use super::language_forms::LanguageForms;
 use super::{DeclaredJob, ScheduledWorker};
 use crate::worker_job_start::WorkerJobStart;
 use yckr_core::failure::{Failure, diagnostic};
@@ -72,20 +73,11 @@ impl WorkerJobCheck {
         )
     }
 
-    fn help(path: &str) -> String {
-        let language = path.rsplit_once('.').map_or("", |(_, extension)| extension);
-        let forms = Self::FORMS
-            .iter()
-            .find(|(named, _)| *named == language)
-            .map_or("", |(_, forms)| forms);
-        format!("{}{forms}", Self::HELP)
-    }
-
     fn refused(path: &str, message: String) -> Diagnostic {
         diagnostic(
             Failure::yckr_code(WorkerJobStart::CODE),
             message,
-            Some(Self::help(path)),
+            Some(LanguageForms::help(path, Self::HELP, &Self::FORMS)),
             None,
         )
     }
