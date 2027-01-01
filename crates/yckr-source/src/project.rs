@@ -37,6 +37,9 @@ mod view_route;
 mod view_source;
 mod worker_job_check;
 mod worker_schedules;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod worker_task_tests;
 
 pub use declared_job::DeclaredJob;
 pub use handler_node::HandlerNode;
