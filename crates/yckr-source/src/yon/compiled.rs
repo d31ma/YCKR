@@ -727,9 +727,14 @@ fn managed_route(
         &arguments,
         &errors,
     );
+    let body = if RouteCalls::answers_nothing(route) {
+        format!("{invocation};\n        return null;")
+    } else {
+        format!("return {invocation};")
+    };
     let _ = writeln!(
         generated,
-        "    public static {result_type} {}(__YonFrame request){throws} {{\n        var container = new __YonContainer();\n        return {invocation};\n    }}",
+        "    public static {result_type} {}(__YonFrame request){throws} {{\n        var container = new __YonContainer();\n        {body}\n    }}",
         route.verb
     );
 }
