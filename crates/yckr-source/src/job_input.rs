@@ -267,6 +267,44 @@ mod tests {
     }
 
     #[test]
+    fn a_module_named_request_is_not_the_request_parameter() {
+        let cases = [
+            (
+                "server/workers/mirror.py",
+                "class Handler:\n    @staticmethod\n    def POST(incoming: urllib.request.Request):\n        return {}\n",
+                Some("urllib.request.Request"),
+            ),
+            (
+                "server/workers/mirror.py",
+                "class Handler:\n    @staticmethod\n    def POST(request, mirror: shop.request.Mirror):\n        return {}\n",
+                Some("shop.request.Mirror"),
+            ),
+            (
+                "server/workers/mirror.py",
+                "class Handler:\n    @staticmethod\n    def POST(request: urllib.request.Request):\n        return {}\n",
+                None,
+            ),
+            (
+                "server/workers/mirror.rs",
+                "struct Handler;\nimpl Handler { fn POST(incoming: http::request::Parts) {} }\n",
+                Some("http::request::Parts"),
+            ),
+            (
+                "server/workers/mirror.rs",
+                "struct Handler;\nimpl Handler { fn POST(request: http::request::Parts) {} }\n",
+                None,
+            ),
+        ];
+        for (relative, source, expected) in cases {
+            assert_eq!(
+                input(relative, source),
+                Ok(expected.map(String::from)),
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
     fn a_job_post_without_a_model_has_no_input() {
         let found = input(
             "server/workers/mirror.py",

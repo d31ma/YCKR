@@ -53,6 +53,15 @@ impl RequestWorker {
         parameter: ["incoming: Request", "request: Request"],
         kind: "Request",
     };
+    const PYTHON_MODULE: Self = Self {
+        relative: "server/workers/mirror.py",
+        source: "import urllib.request\n\n\n@job({\"mostseconds\":60})\nclass Handler:\n    @staticmethod\n    def POST(PARAMETER):\n        return {}\n",
+        parameter: [
+            "incoming: urllib.request.Request",
+            "request: urllib.request.Request",
+        ],
+        kind: "Request",
+    };
     const DART: Self = Self {
         relative: "server/workers/mirror.dart",
         source: "import 'package:shelf/shelf.dart';\n\n@Job({\"mostseconds\":60})\nclass Handler {\n  Object? POST(PARAMETER) => null;\n}\n",
@@ -68,13 +77,20 @@ impl RequestWorker {
         ],
         kind: "Request",
     };
+    const RUST_MODULE: Self = Self {
+        parameter: [
+            "incoming: &http::request::Request<Vec<u8>>",
+            "request: &http::request::Request<Vec<u8>>",
+        ],
+        ..Self::RUST
+    };
     const GO: Self = Self {
         relative: "server/workers/mirror.go",
         source: "import \"net/http\"\n\n// @Job({\"mostseconds\":60})\ntype Handler struct{}\n\nfunc (Handler) POST(PARAMETER) any { return nil }\n",
         parameter: ["incoming *http.Request", "request *http.Request"],
         kind: "Request",
     };
-    const EVERY: [Self; 10] = [
+    const EVERY: [Self; 12] = [
         Self::JAVA,
         Self::GROOVY,
         Self::KOTLIN,
@@ -82,8 +98,10 @@ impl RequestWorker {
         Self::FSHARP,
         Self::TYPESCRIPT,
         Self::PYTHON,
+        Self::PYTHON_MODULE,
         Self::DART,
         Self::RUST,
+        Self::RUST_MODULE,
         Self::GO,
     ];
     const MODEL: [&'static str; 2] = [
@@ -125,6 +143,25 @@ fn a_job_worker_that_names_the_request_starts() {
     for worker in RequestWorker::EVERY {
         let started = worker.started(worker.parameter[1], &[]);
         assert_eq!(started, Ok(1), "{}", worker.relative);
+    }
+}
+
+#[test]
+fn a_worker_without_a_job_marker_is_refused_for_both_ways_to_write_the_type() {
+    for worker in [RequestWorker::PYTHON, RequestWorker::PYTHON_MODULE] {
+        let plain = RequestWorker {
+            source: worker
+                .source
+                .split_once("@job({\"mostseconds\":60})\n")
+                .expect("marker")
+                .1,
+            ..worker
+        };
+        let refused = plain
+            .started(plain.parameter[0], &[])
+            .expect_err(plain.parameter[0]);
+        assert!(refused.contains("no @Job marker"), "{refused}");
+        assert_eq!(plain.started(plain.parameter[1], &[]), Ok(0));
     }
 }
 

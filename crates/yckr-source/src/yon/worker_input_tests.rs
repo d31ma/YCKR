@@ -584,3 +584,8 @@ fn a_csharp_worker_whose_post_returns_nothing_answers_nothing() {
 fn an_fsharp_worker_whose_post_returns_nothing_answers_nothing() {
     fsharp_worker::FsharpWorker::WITHOUT_AN_ANSWER.assert_answers_nothing_after_the_call();
 }
+
+#[test]
+fn a_kotlin_worker_whose_post_returns_nothing_answers_null() {
+    kotlin_worker::KotlinWorker::assert_answers_null_for_unit();
+}
