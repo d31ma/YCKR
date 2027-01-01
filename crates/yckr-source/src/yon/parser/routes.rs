@@ -334,6 +334,7 @@ impl MappedRoutes {
             result.extend(self.declared_parameter(input, start, index, at, piece)?);
         }
         Self::mark_job_input(input, markers, &mut result);
+        super::go_worker_input::GoWorkerInput::check(input, start, &result)?;
         markers.check_parameters(input, start, &result, pattern)?;
         Ok(result)
     }

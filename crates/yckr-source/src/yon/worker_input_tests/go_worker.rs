@@ -53,4 +53,11 @@ func (worker *Handler) POST(PARAMETERS) string {
     pub(super) fn program_with_the_request_and_a_model() -> String {
         Self::WORKER.program(Self::WORKER.markers[0], Self::REQUEST_AND_MODEL, "")
     }
+
+    pub(super) fn refusal_of_the_request_and_a_model() -> String {
+        std::panic::catch_unwind(Self::program_with_the_request_and_a_model)
+            .expect_err("refused worker")
+            .downcast::<String>()
+            .map_or_else(|_| String::new(), |message| *message)
+    }
 }

@@ -10,6 +10,7 @@ mod access_marker;
 #[allow(clippy::expect_used, clippy::panic)]
 mod access_tests;
 mod errors;
+mod go_worker_input;
 mod helper_providers;
 mod helper_sources;
 pub(super) use helper_sources::HelperSources;

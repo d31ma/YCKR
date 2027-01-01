@@ -475,7 +475,15 @@ fn a_php_timed_worker_that_takes_a_model_is_refused() {
 }
 
 #[test]
-#[should_panic(expected = "Only one parameter may be left unmarked")]
-fn a_go_job_worker_that_takes_the_request_and_a_model_is_refused() {
-    go_worker::GoWorker::program_with_the_request_and_a_model();
+fn a_go_job_worker_that_takes_the_request_and_a_model_is_told_to_take_the_model_alone() {
+    let refusal = go_worker::GoWorker::refusal_of_the_request_and_a_model();
+    for expected in [
+        "A Go job worker that declares Needs takes one parameter in POST",
+        "POST(mirror Mirror)",
+    ] {
+        assert!(refusal.contains(expected), "{expected}\n{refusal}");
+    }
+    for unrelated in ["@FromPath", "@FromBody", "@RequestRoute"] {
+        assert!(!refusal.contains(unrelated), "{unrelated}\n{refusal}");
+    }
 }
