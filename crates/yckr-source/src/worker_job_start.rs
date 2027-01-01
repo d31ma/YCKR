@@ -1,8 +1,8 @@
 use crate::Failure;
 use crate::lua_source::LuaView;
 use crate::own_line_marker::OwnLineMarker;
-use crate::yon::WorkerRoot;
 use crate::yon::parser::WorkerReturns;
+use crate::yon::{CSharpTask, WorkerRoot};
 use std::ops::Range;
 use std::path::Path;
 use yckr_core::cpp_source::CppSource;
@@ -56,7 +56,8 @@ impl WorkerJobStart {
         let job =
             JobRule::job_name(arguments).ok_or_else(|| Self::failure(relative, at, Self::NAME))?;
         let returns = returns.ok_or_else(|| Self::failure(relative, at, Self::PLACE))?;
-        let input = OptionalType::value(language, returns);
+        let finished = CSharpTask::result(language, returns.trim());
+        let input = OptionalType::value(language, finished);
         Self::refuse_when(input.is_empty(), relative, at, Self::UNTYPED)?;
         Ok(Self { job, input })
     }

@@ -1,7 +1,6 @@
 use super::{DeclaredJob, ScheduledWorker};
 use crate::worker_job_start::WorkerJobStart;
 use yckr_core::failure::{Failure, diagnostic};
-use yckr_core::optional_type::OptionalType;
 use yckr_diagnostics::Diagnostic;
 
 pub(super) struct WorkerJobCheck;
@@ -9,9 +8,24 @@ pub(super) struct WorkerJobCheck;
 impl WorkerJobCheck {
     const HELP: &'static str = "The job name is the file name of a worker in server/workers that has a @Job marker, and the value that the scheduled worker's POST returns is the one model that the job's POST takes.";
 
-    const GO_FORMS: &'static str = " In Go, POST returns Model, *Model, (Model, error) or (*Model, error). A nil model or an error starts no job.";
-
-    const RUST_FORMS: &'static str = " In Rust, POST returns Model, Option<Model>, Result<Model, E> or Result<Option<Model>, E>. None or an error starts no job.";
+    const FORMS: [(&'static str, &'static str); 4] = [
+        (
+            "go",
+            " In Go, POST returns Model, *Model, (Model, error) or (*Model, error). A nil model or an error starts no job.",
+        ),
+        (
+            "rs",
+            " In Rust, POST returns Model, Option<Model>, Result<Model, E> or Result<Option<Model>, E>. None or an error starts no job.",
+        ),
+        (
+            "cs",
+            " In C#, POST returns Model, Model?, Task<Model?> or ValueTask<Model?>. An empty value starts no job.",
+        ),
+        (
+            "fs",
+            " In F#, POST returns Model, Model option, Task<Model option> or ValueTask<Model option>. None starts no job.",
+        ),
+    ];
 
     pub(super) fn check(
         workers: &[ScheduledWorker],
@@ -60,9 +74,11 @@ impl WorkerJobCheck {
 
     fn help(path: &str) -> String {
         let language = path.rsplit_once('.').map_or("", |(_, extension)| extension);
-        let go_forms = ["", Self::GO_FORMS][usize::from(OptionalType::is_go(language))];
-        let rust_forms = ["", Self::RUST_FORMS][usize::from(OptionalType::is_rust(language))];
-        format!("{}{go_forms}{rust_forms}", Self::HELP)
+        let forms = Self::FORMS
+            .iter()
+            .find(|(named, _)| *named == language)
+            .map_or("", |(_, forms)| forms);
+        format!("{}{forms}", Self::HELP)
     }
 
     fn refused(path: &str, message: String) -> Diagnostic {
