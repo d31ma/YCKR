@@ -741,9 +741,10 @@ fn kotlin_route(
         .collect::<Vec<_>>();
     let invocation =
         RouteCalls::invocation_errors(route, &format!("c.p{controller}"), ".", &arguments, &errors);
+    let answer = RouteCalls::kotlin_answer(route);
     let _ = writeln!(
         out,
-        "events.drain()\nval result = {invocation}\nevents.drain()\nreturn result\n}} finally {{ events.close() }} }}"
+        "events.drain()\nval result: Any? = {invocation}\nevents.drain()\nreturn {answer}\n}} finally {{ events.close() }} }}"
     );
     Ok(())
 }

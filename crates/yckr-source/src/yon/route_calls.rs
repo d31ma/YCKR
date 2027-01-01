@@ -25,6 +25,8 @@ pub struct RouteCalls;
 
 impl RouteCalls {
     const NOTHING: [&'static str; 2] = ["void", "unit"];
+    const KOTLIN_RESULT: &'static str = "result";
+    const KOTLIN_RESULT_OR_NULL: &'static str = "if (result === kotlin.Unit) null else result";
 
     pub fn error_owners(plan: &Plan) -> Vec<(usize, &str)> {
         let mut owners = Vec::new();
@@ -63,6 +65,13 @@ impl RouteCalls {
 
     pub fn answers_nothing(route: &Route) -> bool {
         Self::NOTHING.contains(&route.returns.as_str())
+    }
+
+    pub fn kotlin_answer(route: &Route) -> &'static str {
+        if route.dispatcher {
+            return Self::KOTLIN_RESULT;
+        }
+        Self::KOTLIN_RESULT_OR_NULL
     }
 
     pub fn takes_job_input(route: &Route) -> bool {

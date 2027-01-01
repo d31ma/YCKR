@@ -814,9 +814,10 @@ fn kotlin_container(plan: &Plan, dependencies: &[Vec<usize>], controller: usize)
             &arguments,
             &errors,
         );
+        let answer = RouteCalls::kotlin_answer(route);
         let _ = writeln!(
             generated,
-            "    fun {}(request: __YonFrame): {result_type} {{ val container = __YonContainer(); return {invocation} }}",
+            "    fun {}(request: __YonFrame): {result_type} {{ val container = __YonContainer(); val result: {result_type} = {invocation}; return {answer} }}",
             route.verb
         );
     }
