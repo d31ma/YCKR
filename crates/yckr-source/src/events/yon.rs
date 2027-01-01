@@ -113,8 +113,16 @@ pub fn lower(
         runtime.push_str(yckr_core::go_source::GoFile::MARKER);
         runtime.push_str("events\n");
     }
-    runtime.push_str(runtime_source(extension)?);
+    runtime.push_str(&runtime_with_imports(extension, &source, plan)?);
     Ok(format!("{source}\n{runtime}\n{container}"))
+}
+
+fn runtime_with_imports(extension: &str, source: &str, plan: &Plan) -> Result<String, String> {
+    let runtime = runtime_source(extension)?;
+    if extension == "go" {
+        return crate::yon::GoJobInput::with_imports(runtime, source, plan);
+    }
+    Ok(runtime.to_owned())
 }
 
 fn is_async_language(extension: &str) -> bool {

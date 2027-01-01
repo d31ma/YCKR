@@ -67,7 +67,8 @@ impl GoContainer {
         dependencies: &[Vec<usize>],
         controller: usize,
     ) -> Result<String, String> {
-        let mut text = format!("{}container\npackage main\n", GoFile::MARKER);
+        let imports = crate::yon::GoJobInput::imports(stripped, plan)?;
+        let mut text = format!("{}container\npackage main\n{imports}", GoFile::MARKER);
         text.push_str(&Self::providers(plan, dependencies));
         text.push_str("\ntype Handler struct{}\n");
         for route in &plan.routes {

@@ -6,6 +6,8 @@ mod error_calls;
 pub mod go_container;
 mod go_imports;
 pub use go_imports::GoImports;
+mod go_job_input;
+pub use go_job_input::GoJobInput;
 mod go_stream_result;
 pub use go_stream_result::GoStreamResult;
 mod manual_helpers;

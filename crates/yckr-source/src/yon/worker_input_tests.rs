@@ -1,6 +1,7 @@
 mod csharp_worker;
 mod dart_worker;
 mod fsharp_worker;
+mod go_package_model;
 mod go_worker;
 mod groovy_worker;
 mod java_worker;
