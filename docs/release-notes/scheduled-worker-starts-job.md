@@ -30,6 +30,21 @@ marker `@starts_job`), `?Mirror` (PHP), `Mirror?` (Kotlin, C#, Dart), `Mirror op
 (Rust), `# @return [Mirror, nil]` (Ruby), `Mirror|nil` (Lua), `std::optional<Mirror>` (C++). In Java and Groovy every
 model may be null. In JavaScript write `/** @returns {Mirror | null} */`.
 
+In Rust and Dart the program of such a worker also holds the generated converters of the models in `server/models`, as
+a controller and a job worker with an input do. So `POST` can return the model itself:
+
+```rust
+#[Schedule({"fixedDelaySeconds":30})]
+struct Handler {}
+impl Handler {
+    #[StartsJob("mirror")]
+    fn POST() -> Option<Mirror> { next_mirror() }
+}
+```
+
+A Rust worker that has its own `impl From<Mirror> for Json` or `impl YonRead for Mirror` does not compile now, because
+the program holds each of them twice. Remove your own one.
+
 Refused at build time with YC1505:
 
 - the job does not exist, or its `POST` takes no input;
@@ -67,3 +82,5 @@ Refused at build time with YC1504:
 - `Job` has the new public fields `start_with_server: bool` and `restart_after_seconds: Option<u64>`. Code that builds a
   `Job` value itself must set them.
 - The lowered worker source no longer holds the `StartsJob` marker, so no language runtime needs to know it.
+- The lowered source of a Dart worker that starts a job holds `Object? __yon_json(Object? value)`. The Dart runtime must
+  pass the value that `POST` returns through it before it writes JSON.
