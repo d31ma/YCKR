@@ -479,3 +479,76 @@ fn a_php_timed_worker_that_takes_a_model_is_refused() {
 fn a_go_job_worker_that_takes_the_request_and_a_model_is_refused() {
     go_worker::GoWorker::program_with_the_request_and_a_model();
 }
+
+#[test]
+fn a_java_worker_whose_service_listens_to_events_gets_the_native_request() {
+    java_worker::JavaWorker::WORKER.assert_takes_the_native_request_beside_a_listener();
+}
+
+#[test]
+fn a_groovy_worker_whose_service_listens_to_events_gets_the_native_request() {
+    groovy_worker::GroovyWorker::WORKER.assert_takes_the_native_request_beside_a_listener();
+}
+
+#[test]
+fn a_kotlin_worker_whose_service_listens_to_events_gets_the_native_request() {
+    kotlin_worker::KotlinWorker::WORKER.assert_takes_the_native_request_beside_a_listener();
+}
+
+#[test]
+fn a_csharp_worker_whose_service_listens_to_events_gets_the_native_request() {
+    csharp_worker::CsharpWorker::WORKER.assert_takes_the_native_request_beside_a_listener();
+}
+
+#[test]
+fn an_fsharp_worker_whose_service_listens_to_events_gets_the_native_request() {
+    fsharp_worker::FsharpWorker::WORKER.assert_takes_the_native_request_beside_a_listener();
+}
+
+#[test]
+fn a_javascript_worker_whose_service_listens_to_events_gets_the_native_request() {
+    javascript_worker::JavascriptWorker::LISTENING.assert_takes_the_native_request_beside_a_listener();
+}
+
+#[test]
+fn a_typescript_worker_whose_service_listens_to_events_gets_the_native_request() {
+    typescript_worker::TypescriptWorker::LISTENING.assert_takes_the_native_request_beside_a_listener();
+}
+
+#[test]
+fn a_python_worker_whose_service_listens_to_events_gets_the_native_request() {
+    python_worker::PythonWorker::LISTENING.assert_takes_the_native_request_beside_a_listener();
+}
+
+#[test]
+fn a_dart_worker_whose_service_listens_to_events_gets_the_native_request() {
+    dart_worker::DartWorker::WORKER.assert_takes_the_native_request_beside_a_listener();
+}
+
+#[test]
+fn a_rust_worker_whose_service_listens_to_events_gets_the_native_request() {
+    rust_worker::RustWorker::WORKER.assert_takes_the_native_request_beside_a_listener();
+}
+
+#[test]
+fn a_go_worker_whose_service_listens_to_events_gets_the_native_request() {
+    go_worker::GoWorker::WORKER.assert_takes_the_native_request_beside_a_listener();
+}
+
+#[test]
+fn a_ruby_worker_whose_service_listens_to_events_gets_the_native_request() {
+    for case in [WorkerCase::REQUEST_ONLY, WorkerCase::REQUEST_AND_MODEL] {
+        let program = case.ruby_program(WorkerCase::JOB, WorkerCase::LISTENER);
+        WorkerCase::assert_calls(&program, "bus.drain");
+        WorkerCase::assert_calls(&program, case.ruby);
+    }
+}
+
+#[test]
+fn a_lua_worker_whose_service_listens_to_events_gets_the_native_request() {
+    for case in [WorkerCase::REQUEST_ONLY, WorkerCase::REQUEST_AND_MODEL] {
+        let program = case.lua_program(WorkerCase::JOB, WorkerCase::LUA_LISTENER);
+        WorkerCase::assert_calls(&program, "bus:drain()");
+        WorkerCase::assert_calls(&program, case.lua);
+    }
+}

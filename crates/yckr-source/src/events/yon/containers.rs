@@ -66,10 +66,6 @@ fn listener_method<'a>(
     Ok(method)
 }
 
-fn request_argument(route: &Route, name: &'static str) -> &'static str {
-    if route.takes_request { name } else { "" }
-}
-
 fn javascript(plan: &Plan, events: &EventModule) -> Result<String, String> {
     let mut out = String::new();
     for (i, provider) in plan.providers.iter().enumerate() {
@@ -151,8 +147,8 @@ fn javascript_route(
         route.verb
     );
     javascript_setup(out, plan, events)?;
-    let request = request_argument(route, "request");
-    let arguments = RouteCalls::frame_arguments("js", route, "request", request);
+    let request = RouteCalls::request_argument("js", route, "request");
+    let arguments = RouteCalls::frame_arguments("js", route, "request", &request);
     let errors = RouteCalls::error_owners(plan)
         .iter()
         .map(|(index, _)| format!("cache[{index}]"))
@@ -247,8 +243,8 @@ fn python_route(
         route.verb
     );
     python_setup(out, plan, events)?;
-    let request = request_argument(route, "request");
-    let arguments = RouteCalls::frame_arguments("py", route, "request", request);
+    let request = RouteCalls::request_argument("py", route, "request");
+    let arguments = RouteCalls::frame_arguments("py", route, "request", &request);
     let errors = RouteCalls::error_owners(plan)
         .iter()
         .map(|(index, _)| format!("cache[{index}]"))
@@ -403,7 +399,8 @@ fn ruby_route(
         route.verb
     );
     ruby_setup(out, plan, events)?;
-    let request = RouteCalls::ruby_arguments(route, request_argument(route, "request"));
+    let request =
+        RouteCalls::ruby_arguments(route, &RouteCalls::request_argument("rb", route, "request"));
     let errors = RouteCalls::error_owners(plan)
         .iter()
         .map(|(index, _)| format!("YonGenerated.resolve_{index}(cache)"))
@@ -436,8 +433,8 @@ fn php_route(
         topic_arguments(events)
     );
     php_setup(out, plan, events)?;
-    let request = request_argument(route, "$request");
-    let arguments = RouteCalls::frame_arguments("php", route, "$request", request);
+    let request = RouteCalls::request_argument("php", route, "$request");
+    let arguments = RouteCalls::frame_arguments("php", route, "$request", &request);
     let errors = RouteCalls::error_owners(plan)
         .iter()
         .map(|(index, _)| format!("$c->cache[{index}]"))
@@ -604,8 +601,8 @@ fn managed_route(
     );
     managed_setup(out, syntax, plan, events)?;
     let extension = if syntax.is_java { "java" } else { "cs" };
-    let request = request_argument(route, "request");
-    let arguments = RouteCalls::worker_arguments(extension, &plan.controller, route, request);
+    let request = RouteCalls::request_argument(extension, route, "request");
+    let arguments = RouteCalls::worker_arguments(extension, &plan.controller, route, &request);
     let drain = syntax.drain;
     let errors = RouteCalls::error_owners(plan)
         .iter()
@@ -728,8 +725,8 @@ fn kotlin_route(
         topic_arguments(events)
     );
     kotlin_setup(out, plan, events)?;
-    let request = request_argument(route, "request");
-    let arguments = RouteCalls::worker_arguments("kt", &plan.controller, route, request);
+    let request = RouteCalls::request_argument("kt", route, "request");
+    let arguments = RouteCalls::worker_arguments("kt", &plan.controller, route, &request);
     let errors = RouteCalls::error_owners(plan)
         .iter()
         .map(|(index, _)| format!("c.p{index}"))
@@ -840,8 +837,8 @@ fn dart_route(
         dart_topics(events)
     );
     dart_setup(out, plan, events)?;
-    let request = request_argument(route, "request");
-    let arguments = RouteCalls::frame_arguments("dart", route, "request", request);
+    let request = RouteCalls::request_argument("dart", route, "request");
+    let arguments = RouteCalls::frame_arguments("dart", route, "request", &request);
     let errors = RouteCalls::error_owners(plan)
         .iter()
         .map(|(index, _)| format!("c.p{index}"))
@@ -989,8 +986,8 @@ fn rust_route(
         topic_arguments(events)
     );
     rust_setup(out, plan, events)?;
-    let request = request_argument(route, "request");
-    let arguments = RouteCalls::frame_arguments("rs", route, "request", request);
+    let request = RouteCalls::request_argument("rs", route, "request");
+    let arguments = RouteCalls::frame_arguments("rs", route, "request", &request);
     let controller_value = RouteCalls::borrowed(route, &format!("c.get{controller}()"));
     let mut errors = Vec::new();
     for (index, _) in RouteCalls::error_owners(plan) {
@@ -1167,8 +1164,8 @@ fn go_route(
     );
     go_setup(out, plan, events)?;
     out.push_str("\tevents.drain()\n");
-    let request = request_argument(route, "request");
-    let arguments = RouteCalls::frame_arguments("go", route, "request", request);
+    let request = RouteCalls::request_argument("go", route, "request");
+    let arguments = RouteCalls::frame_arguments("go", route, "request", &request);
     let mut errors = Vec::new();
     for (index, _) in RouteCalls::error_owners(plan) {
         errors.push(format!("c.get{index}()"));

@@ -56,6 +56,10 @@ export class Handler {
             "request, mirror",
             ".POST(YonHttp.request(request), request.arguments?.[0]);",
         ],
+        without_an_input: [
+            ["request", ".POST(YonHttp.request(request));"],
+            ["", ".POST();"],
+        ],
         ..Self::WORKER
     };
 }
