@@ -1,5 +1,6 @@
 use super::root_error_type::RootErrorType;
 use super::{ErrorCalls, Plan, RouteCalls};
+use crate::yon::CSharpTask;
 use std::fmt::Write as _;
 
 pub(super) fn functions(plan: &Plan) -> String {
@@ -31,10 +32,12 @@ pub(super) fn functions(plan: &Plan) -> String {
         };
         let _ = writeln!(
             source,
-            "            case {position}: return Answer(handler{index}.{}(({}) error{request}), {});",
+            "            case {position}: return Answer(Finished(handler{index}.{}(({}) error{request})), {});",
             method.method, method.error_type, method.status
         );
     }
-    source.push_str("            default: throw error;\n        }\n    }\n    static bool IsCheckRejection(System.Exception error) { for (var cause = error; cause != null; cause = cause.InnerException) { if (cause.Data[\"violations\"] is string) return true; } return false; }\n    static int Distance(System.Type actual, System.Type wanted) { int distance = 0; while (actual != null && actual != wanted) { actual = actual.BaseType; distance++; } return distance; }\n    static object Answer(object result, int status) {\n        if (result is System.Net.Http.HttpResponseMessage message) {\n            var response = YonHttp.Answer(message);\n            return (int)message.StatusCode == 200 ? response.Status(status) : response;\n        }\n        return __YonAnswer.Json(System.Text.Json.JsonSerializer.Serialize(YonModels.Answer(result))).Status(status);\n    }\n}\n");
+    source.push_str("            default: throw error;\n        }\n    }\n    static bool IsCheckRejection(System.Exception error) { for (var cause = error; cause != null; cause = cause.InnerException) { if (cause.Data[\"violations\"] is string) return true; } return false; }\n    static int Distance(System.Type actual, System.Type wanted) { int distance = 0; while (actual != null && actual != wanted) { actual = actual.BaseType; distance++; } return distance; }\n    static object Answer(object result, int status) {\n        if (result is System.Net.Http.HttpResponseMessage message) {\n            var response = YonHttp.Answer(message);\n            return (int)message.StatusCode == 200 ? response.Status(status) : response;\n        }\n        return __YonAnswer.Json(System.Text.Json.JsonSerializer.Serialize(YonModels.Answer(result))).Status(status);\n    }\n");
+    source.push_str(CSharpTask::FINISHED);
+    source.push_str("}\n");
     source
 }

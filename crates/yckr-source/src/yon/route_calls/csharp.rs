@@ -1,4 +1,5 @@
 use super::RouteCalls;
+use crate::yon::CSharpTask;
 use crate::yon::built_in_errors::BuiltInErrors;
 use std::fmt::Write as _;
 use yckr_core::plan::{ParameterSource, Plan, Route};
@@ -7,12 +8,6 @@ pub(super) struct CSharpRoutes;
 
 impl CSharpRoutes {
     const BUILT_IN_CASE: &'static str = "        if (route == \"{route}\") return __YonErrors.Handle(__YonBuiltInErrors.Create(values), request{arguments});\n";
-    const FINISHED: &'static str = "    static object Finished(object result) => result;
-    static object Finished(System.Threading.Tasks.Task running) { running.GetAwaiter().GetResult(); return null; }
-    static object Finished<T>(System.Threading.Tasks.Task<T> running) => running.GetAwaiter().GetResult();
-    static object Finished(System.Threading.Tasks.ValueTask running) { running.GetAwaiter().GetResult(); return null; }
-    static object Finished<T>(System.Threading.Tasks.ValueTask<T> running) => running.GetAwaiter().GetResult();
-";
 
     pub(super) fn functions(plan: &Plan) -> String {
         let mut output = String::from("\nstatic class __YonRoutes\n{\n");
@@ -53,7 +48,7 @@ impl CSharpRoutes {
             }
             output.push_str("    }\n");
         }
-        output.push_str(Self::FINISHED);
+        output.push_str(CSharpTask::FINISHED);
         output.push_str("}\n");
         output
     }

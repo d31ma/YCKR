@@ -3,6 +3,9 @@ use std::fmt::Write as _;
 use yckr_core::plan::Plan;
 
 mod csharp;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod csharp_task_tests;
 mod dart;
 mod go;
 mod java;

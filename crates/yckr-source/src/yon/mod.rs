@@ -1,6 +1,8 @@
 pub mod built_in_error;
 pub mod built_in_errors;
 mod compiled;
+mod csharp_task;
+pub use csharp_task::CSharpTask;
 pub mod dynamic;
 mod error_calls;
 pub mod go_container;
