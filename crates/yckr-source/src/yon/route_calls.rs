@@ -24,6 +24,8 @@ mod rust_result_tests;
 pub struct RouteCalls;
 
 impl RouteCalls {
+    const NOTHING: [&'static str; 2] = ["void", "unit"];
+
     pub fn error_owners(plan: &Plan) -> Vec<(usize, &str)> {
         let mut owners = Vec::new();
         for (index, provider) in plan.providers.iter().enumerate() {
@@ -57,6 +59,10 @@ impl RouteCalls {
 
     pub fn present(plan: &Plan) -> bool {
         plan.routes.iter().any(|route| route.pattern.is_some())
+    }
+
+    pub fn answers_nothing(route: &Route) -> bool {
+        Self::NOTHING.contains(&route.returns.as_str())
     }
 
     pub fn takes_job_input(route: &Route) -> bool {

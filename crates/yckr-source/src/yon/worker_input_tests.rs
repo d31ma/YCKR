@@ -11,6 +11,7 @@ mod php_worker;
 mod python_worker;
 mod rust_worker;
 mod typescript_worker;
+mod void_worker;
 
 use crate::handler_declaration::{DeclaredHandler, OwnedSourceRoot};
 use std::path::Path;
@@ -553,4 +554,24 @@ fn a_lua_worker_whose_service_listens_to_events_gets_the_native_request() {
         WorkerCase::assert_calls(&program, "bus:drain()");
         WorkerCase::assert_calls(&program, case.lua);
     }
+}
+
+#[test]
+fn a_java_worker_whose_post_returns_nothing_answers_nothing() {
+    java_worker::JavaWorker::WITHOUT_AN_ANSWER.assert_answers_nothing_after_the_call();
+}
+
+#[test]
+fn a_groovy_worker_whose_post_returns_nothing_answers_nothing() {
+    groovy_worker::GroovyWorker::WITHOUT_AN_ANSWER.assert_answers_nothing_after_the_call();
+}
+
+#[test]
+fn a_csharp_worker_whose_post_returns_nothing_answers_nothing() {
+    csharp_worker::CsharpWorker::WITHOUT_AN_ANSWER.assert_answers_nothing_after_the_call();
+}
+
+#[test]
+fn an_fsharp_worker_whose_post_returns_nothing_answers_nothing() {
+    fsharp_worker::FsharpWorker::WITHOUT_AN_ANSWER.assert_answers_nothing_after_the_call();
 }
