@@ -11,6 +11,7 @@ mod managed_worker;
 mod php_worker;
 mod python_worker;
 mod rust_worker;
+mod task_worker;
 mod typescript_worker;
 mod void_worker;
 
@@ -588,4 +589,14 @@ fn an_fsharp_worker_whose_post_returns_nothing_answers_nothing() {
 #[test]
 fn a_kotlin_worker_whose_post_returns_nothing_answers_null() {
     kotlin_worker::KotlinWorker::assert_answers_null_for_unit();
+}
+
+#[test]
+fn a_csharp_worker_finishes_its_task_before_its_events_are_sent() {
+    task_worker::TaskWorker::CSHARP.assert_finishes_before_its_events_are_sent();
+}
+
+#[test]
+fn an_fsharp_worker_finishes_its_task_before_its_events_are_sent() {
+    task_worker::TaskWorker::FSHARP.assert_finishes_before_its_events_are_sent();
 }

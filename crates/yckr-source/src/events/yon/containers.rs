@@ -1,6 +1,7 @@
 use super::{EventModule, Plan, Write, index, quote};
 use crate::events::EventModuleExt;
 use crate::events::{EventListener, EventType};
+use crate::yon::CSharpTask;
 use crate::yon::route_calls::RouteCalls;
 use yckr_core::event_method::EventMethod;
 use yckr_core::plan::Route;
@@ -468,6 +469,7 @@ struct ManagedSyntax {
     delivery: &'static str,
     body: &'static str,
     receive: &'static str,
+    tasks: &'static str,
     is_java: bool,
 }
 
@@ -487,6 +489,7 @@ impl ManagedSyntax {
         delivery: "delivery",
         body: "body",
         receive: "receiveDelivery",
+        tasks: "",
         is_java: true,
     };
     const CSHARP: Self = Self {
@@ -504,8 +507,20 @@ impl ManagedSyntax {
         delivery: "Delivery",
         body: "Body",
         receive: "ReceiveDelivery",
+        tasks: CSharpTask::FINISHED,
         is_java: false,
     };
+
+    fn answered(&self, route: &Route, invocation: &str) -> [String; 2] {
+        let result = format!("var result = {invocation};");
+        if [self.is_java, route.dispatcher].contains(&true) {
+            return [result, String::from("result")];
+        }
+        [
+            format!("{result} var finished = __EventContainer.Finished(result);"),
+            String::from("finished"),
+        ]
+    }
 }
 
 fn managed(extension: &str, plan: &Plan, events: &EventModule) -> Result<String, String> {
@@ -526,6 +541,7 @@ fn managed(extension: &str, plan: &Plan, events: &EventModule) -> Result<String,
             provider.name, provider.name, provider.name, syntax.add
         );
     }
+    out.push_str(syntax.tasks);
     out.push_str("}\nclass Handler {\n");
     for route in &plan.routes {
         managed_route(&mut out, syntax, plan, events, route)?;
@@ -613,10 +629,7 @@ fn managed_route(
     let [call, answer] = if RouteCalls::answers_nothing(route) {
         [format!("{invocation};"), String::from("null")]
     } else {
-        [
-            format!("var result = {invocation};"),
-            String::from("result"),
-        ]
+        syntax.answered(route, &invocation)
     };
     let _ = writeln!(
         out,
