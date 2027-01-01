@@ -65,7 +65,7 @@ impl MappedRoutes {
     }
 
     fn check_worker_inputs(input: &Input<'_>, start: usize, route: &Route) -> Result<(), Failure> {
-        let most = usize::from(Self::may_take_input(input)?);
+        let most = usize::from(Self::reads_job_input(input));
         let shape = [Self::WORKER_SHAPE, Self::JOB_WORKER_SHAPE][most];
         let inputs = route
             .parameters
@@ -76,12 +76,6 @@ impl MappedRoutes {
             return Err(input.failure(start, shape));
         }
         Ok(())
-    }
-
-    fn may_take_input(input: &Input<'_>) -> Result<bool, Failure> {
-        let relative = input.path.to_string_lossy().replace('\\', "/");
-        let job = crate::job::Job::declared(&relative, input.source)?.is_some();
-        Ok([job, Self::reads_job_input(input)].contains(&true))
     }
 
     fn mark_job_input(
