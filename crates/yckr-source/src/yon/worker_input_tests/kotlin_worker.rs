@@ -1,3 +1,4 @@
+use super::WorkerCase;
 use super::managed_worker::ManagedWorker;
 
 pub(super) struct KotlinWorker;
@@ -44,4 +45,27 @@ class Handler {
         timed: ".POST(Yon.exchange(request))",
         drain: "events.drain()",
     };
+    const WITHOUT_AN_ANSWER: ManagedWorker = ManagedWorker {
+        worker: r"MARKER
+class Handler {
+    @Needs
+    val names: MirrorNamesService
+
+    fun POST(PARAMETERS) { names.expected() }
+}
+",
+        ..Self::WORKER
+    };
+    const ANSWER: &'static str = "return if (result === kotlin.Unit) null else result";
+
+    pub(super) fn assert_answers_null_for_unit() {
+        let worker = Self::WITHOUT_AN_ANSWER;
+        for marker in worker.markers {
+            for listener in ["", worker.listener] {
+                let program = worker.program(marker, "", listener);
+                WorkerCase::assert_calls(&program, "val result: Any? = c");
+                WorkerCase::assert_calls(&program, Self::ANSWER);
+            }
+        }
+    }
 }
