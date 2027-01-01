@@ -67,6 +67,26 @@ impl RouteCalls {
         [route.pattern.is_none(), read] == [true, true]
     }
 
+    pub fn request_argument(extension: &str, route: &Route, frame: &str) -> String {
+        match (route.takes_request, route.dispatcher) {
+            (false, _) => String::new(),
+            (true, true) => frame.to_owned(),
+            (true, false) => Self::native_request(extension, frame),
+        }
+    }
+
+    fn native_request(extension: &str, frame: &str) -> String {
+        match extension {
+            "java" | "kt" => format!("Yon.exchange({frame})"),
+            "cs" => format!("YonHttp.Request({frame})"),
+            "js" | "ts" | "py" | "rb" => format!("YonHttp.request({frame})"),
+            "dart" => format!("_yonShelfRequest({frame})"),
+            "rs" => format!("&yon_native_request({frame})"),
+            "go" => format!("yonNativeRequest({frame})"),
+            _ => frame.to_owned(),
+        }
+    }
+
     pub fn worker_arguments(
         extension: &str,
         controller: &str,

@@ -60,6 +60,10 @@ class Handler:
             "self, request, mirror: Mirror",
             r#".POST(YonHttp.request(request), YonModels.read(Mirror, (request.get("arguments") or [None])[0]))"#,
         ],
+        without_an_input: [
+            ["self, request", ".POST(YonHttp.request(request))"],
+            ["self", ".POST()"],
+        ],
         ..Self::WORKER
     };
 }
