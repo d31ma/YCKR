@@ -107,3 +107,30 @@ impl CppPrelude {
         .concat()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::CppPrelude;
+
+    fn answered_codes() -> Vec<&'static str> {
+        CppPrelude::PAGE
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("return coded("))
+            .filter_map(|answer| answer.split('"').nth(3))
+            .collect()
+    }
+
+    #[test]
+    fn a_page_answers_native_faults_with_codes_without_a_tool_name() {
+        assert_eq!(
+            answered_codes(),
+            [
+                "NATIVE_ROUTE",
+                "NATIVE_SERVICE",
+                "NATIVE_OWNER",
+                "NATIVE_OWNER",
+                "NATIVE_SERVICE",
+            ]
+        );
+    }
+}

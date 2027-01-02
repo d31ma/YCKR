@@ -336,13 +336,13 @@ private:
 
     static std::string identityProblem(const json::JsonNode& request) {
         if (!present(request["route"])) {
-            return coded("Missing companion route.", "TY_NATIVE_ROUTE");
+            return coded("Missing companion route.", "NATIVE_ROUTE");
         }
         if (!present(request["service"])) {
-            return coded("Missing companion name.", "TY_NATIVE_SERVICE");
+            return coded("Missing companion name.", "NATIVE_SERVICE");
         }
         if (!isOwnerId(request["owner"])) {
-            return coded("Missing native owner identity.", "TY_NATIVE_OWNER");
+            return coded("Missing native owner identity.", "NATIVE_OWNER");
         }
         return std::string();
     }
@@ -357,7 +357,7 @@ private:
         }
         TacOwner* found = owner(id);
         if (found == nullptr || !found->matches(request)) {
-            return coded("Stale native owner.", "TY_NATIVE_OWNER");
+            return coded("Stale native owner.", "NATIVE_OWNER");
         }
         if (operation == "dispose") {
             disposeOwner(id);
@@ -387,7 +387,7 @@ private:
         }
         auto registered = services.find(request["service"].getValue<std::string>());
         if (registered == services.end()) {
-            return coded("Unknown native service.", "TY_NATIVE_SERVICE");
+            return coded("Unknown native service.", "NATIVE_SERVICE");
         }
         if (owners.size() >= MAX_OWNERS) {
             return failure("Too many native activations.");
