@@ -38,6 +38,9 @@ mod source_root_step;
 mod source_walk;
 #[cfg(test)]
 #[allow(clippy::expect_used)]
+mod stop_task_tests;
+#[cfg(test)]
+#[allow(clippy::expect_used)]
 mod task_starter;
 mod view_kind;
 mod view_route;

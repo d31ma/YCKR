@@ -1,5 +1,6 @@
 use super::{Declaration, Input};
 use crate::Failure;
+use crate::yon::CSharpTask;
 use yckr_core::job_rule::JobRule;
 
 pub(super) struct JobMarker;
@@ -95,7 +96,7 @@ impl JobMarker {
     ) -> Result<(), Failure> {
         stops.map_or(Ok(()), |_| {
             Self::refuse_unless(
-                JobRule::returns_text(returns),
+                JobRule::returns_text(CSharpTask::result(input.extension, returns.trim())),
                 input,
                 start,
                 Self::STOPPER_RETURNS,

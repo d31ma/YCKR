@@ -11,11 +11,13 @@ pub(super) struct TaskStarter {
     pub(super) accepted: &'static [&'static str],
     pub(super) refused: &'static [&'static str],
     pub(super) code: &'static str,
+    pub(super) reason: &'static str,
     pub(super) forms: &'static str,
 }
 
 impl TaskStarter {
     const RETURNS: &'static str = "RETURNS";
+    const REASON: &'static str = "takes a Mirror";
 
     pub(super) const CSHARP: Self = Self {
         extension: "cs",
@@ -45,6 +47,7 @@ impl TaskStarter {
             "Task<Task<Mirror>>",
         ],
         code: "YC1505",
+        reason: Self::REASON,
         forms: "In C#, POST returns Model, Model?, Task<Model?> or ValueTask<Model?>",
     };
 
@@ -75,6 +78,7 @@ impl TaskStarter {
             "Task<Task<Mirror>>",
         ],
         code: "YC1505",
+        reason: Self::REASON,
         forms: "In F#, POST returns Model, Model option, Task<Model option> or ValueTask<Model option>",
     };
 
@@ -118,7 +122,7 @@ impl TaskStarter {
             .iter()
             .flat_map(RouteNode::handlers)
             .flat_map(|handler| handler.source().routes())
-            .filter_map(|route| route.starts_job.as_deref());
+            .filter_map(|route| route.starts_job.as_deref().or(route.stops_job.as_deref()));
         workers.chain(routes).map(str::to_owned).collect()
     }
 
@@ -137,7 +141,7 @@ impl TaskStarter {
         for returns in self.refused {
             let rendered = self.started(returns).expect_err(returns);
             assert!(rendered.contains(self.code), "{returns}: {rendered}");
-            assert!(rendered.contains("takes a Mirror"), "{returns}: {rendered}");
+            assert!(rendered.contains(self.reason), "{returns}: {rendered}");
             assert!(rendered.contains(self.forms), "{returns}: {rendered}");
         }
     }
