@@ -543,9 +543,16 @@ impl TextValue {
                 "false" => Some(Value::Bool(false)),
                 _ => None,
             },
+            Shape::DateTime => Self::checked_text(text, IsoText::is_date_time),
+            Shape::Date => Self::checked_text(text, IsoText::is_date),
+            Shape::Time => Self::checked_text(text, IsoText::is_time),
             Shape::List(_) | Shape::Model(_) => None,
             _ => Some(Value::String(text.to_owned())),
         }
+    }
+
+    fn checked_text(text: &str, is_right: fn(&str) -> bool) -> Option<Value> {
+        is_right(text).then(|| Value::String(text.to_owned()))
     }
 
     pub fn plain_name(shape: &Shape) -> String {
@@ -675,18 +682,28 @@ impl RouteTypes {
             _ => {}
         }
         let inner = shape.inner();
-        let scalar = matches!(
-            inner,
-            Shape::Any | Shape::Text | Shape::Integer | Shape::Number | Shape::Boolean
-        );
+        let scalar = matches!(inner, Shape::Any) || Self::is_one_text_value(inner);
         let query_list = source == ParameterSource::Query
-            && matches!(inner, Shape::List(item) if matches!(**item, Shape::Text | Shape::Integer | Shape::Number | Shape::Boolean));
+            && matches!(inner, Shape::List(item) if Self::is_one_text_value(item));
         if scalar || query_list {
             return Ok(());
         }
         Err(format!(
             "The parameter '{name}' reads text from the request, so its type must be text, a number, or true or false. Use @FromBody for an object or a list"
         ))
+    }
+
+    const fn is_one_text_value(shape: &Shape) -> bool {
+        matches!(
+            shape,
+            Shape::Text
+                | Shape::Integer
+                | Shape::Number
+                | Shape::Boolean
+                | Shape::DateTime
+                | Shape::Date
+                | Shape::Time
+        )
     }
 
     fn check_body_file_text(name: &str, shape: &Shape) -> Result<(), String> {
