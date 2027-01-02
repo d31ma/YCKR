@@ -1,5 +1,6 @@
-use super::{ModelTable, RouteTypes};
+use super::{ModelTable, RouteTypes, TextValue};
 use crate::plan::{ParameterSource, Route, RouteParameter};
+use crate::shape::Shape;
 use serde_json::{Value, json};
 
 struct DateFields;
@@ -29,6 +30,25 @@ impl DateFields {
     fn checked(name: &str, value: &Value) -> Result<(), String> {
         let shape = crate::shape::Shape::Model(String::from("Visit"));
         Self::table().check(&shape, &Self::visit(name, value), "body")
+    }
+
+    fn route(source: ParameterSource, type_text: &str) -> Result<Shape, String> {
+        let root = Self::project("server/models");
+        let mut routes = [Route {
+            method: String::from("getVisits"),
+            returns: String::from("str"),
+            parameters: vec![RouteParameter {
+                source,
+                name: String::from("when"),
+                code_name: String::from("when"),
+                type_text: String::from(type_text),
+                shape: Shape::Any,
+            }],
+            ..Route::default()
+        }];
+        RouteTypes::resolve("py", root.path(), "", &mut routes)
+            .map_err(|refusal| format!("{refusal:?}"))?;
+        Ok(routes[0].parameters[0].shape.clone())
     }
 }
 
@@ -134,4 +154,82 @@ fn an_event_model_of_the_server_may_hold_dates() {
     let table = ModelTable::read_realm(root.path(), "server", "py").expect("server models");
     let described = table.event_models("Visit");
     assert!(described.is_ok(), "{:?}", described.err());
+}
+
+#[test]
+fn a_python_route_reads_a_date_from_each_text_place() {
+    let places = [
+        ParameterSource::Path,
+        ParameterSource::Query,
+        ParameterSource::Header,
+        ParameterSource::Cookie,
+    ];
+    let types = [
+        ("date", Shape::Date),
+        ("datetime", Shape::DateTime),
+        ("time", Shape::Time),
+        ("date | None", Shape::Optional(Box::new(Shape::Date))),
+    ];
+    for source in places {
+        for (type_text, shape) in &types {
+            assert_eq!(
+                DateFields::route(source, type_text).as_ref(),
+                Ok(shape),
+                "{source:?} {type_text}"
+            );
+        }
+    }
+}
+
+#[test]
+fn only_a_query_reads_a_list_of_dates() {
+    for (type_text, item) in [
+        ("list[date]", Shape::Date),
+        ("list[datetime]", Shape::DateTime),
+        ("list[time]", Shape::Time),
+    ] {
+        assert_eq!(
+            DateFields::route(ParameterSource::Query, type_text),
+            Ok(Shape::List(Box::new(item)))
+        );
+        let refused = DateFields::route(ParameterSource::Path, type_text)
+            .expect_err("a list of dates in a path");
+        assert!(refused.contains("reads text from the request"), "{refused}");
+    }
+}
+
+#[test]
+fn right_date_text_of_a_request_is_kept() {
+    let cases = [
+        (Shape::Date, "2024-02-29"),
+        (Shape::Time, "08:30"),
+        (Shape::Time, "08:30:15+01:00"),
+        (Shape::DateTime, "2026-12-29T18:22:30"),
+        (Shape::DateTime, "2026-12-29T18:22:30Z"),
+        (Shape::DateTime, "2026-12-29T18:22:30.123456789+01:00"),
+        (Shape::Optional(Box::new(Shape::Date)), "2026-12-29"),
+    ];
+    for (shape, text) in cases {
+        assert_eq!(
+            TextValue::convert(&shape, text),
+            Some(json!(text)),
+            "{shape:?} {text}"
+        );
+    }
+}
+
+#[test]
+fn wrong_date_text_of_a_request_is_refused() {
+    let cases = [
+        (Shape::Date, "2026-02-30"),
+        (Shape::Date, "2026-12-29T18:22:30Z"),
+        (Shape::Date, ""),
+        (Shape::Time, "25:00"),
+        (Shape::DateTime, "2026-12-29"),
+        (Shape::DateTime, "2026-12-29T18:22:30 01:00"),
+        (Shape::Optional(Box::new(Shape::Date)), "tomorrow"),
+    ];
+    for (shape, text) in cases {
+        assert_eq!(TextValue::convert(&shape, text), None, "{shape:?} {text}");
+    }
 }
